@@ -41,7 +41,7 @@ HIGHS_URL = "https://github.com/ERGO-Code/HiGHS/releases/download/v{ver}/highs-{
 HIGHS_SOURCE_URL = "https://github.com/ERGO-Code/HiGHS/archive/refs/tags/v{ver}.tar.gz"
 MACOS_MIN = "14.0"                                    # as numpy in the computing core of LogisticsLab
 PYCMPL_REPO = "https://github.com/MikeSteglich/pyCmpl.git"
-PYCMPL_DEFAULT = "v3.0.0"
+PYCMPL_DEFAULT = "v3.1.0"
 
 # Dateien aus Cmpl2/bin, die unveraendert in die Distribution gehen
 BIN_FILES = ["modules.opt", "solversel.opt", "cmplstd.cmpl", "gurobiCmpl.py"]
