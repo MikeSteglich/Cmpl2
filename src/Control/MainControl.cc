@@ -84,7 +84,6 @@ namespace cmpl
 		if (_data && _data->globStrings())
 			_data->globStrings()->setModp(NULL, "global strings");
 
-        delete[] _printBuffer;
 	}
 
 
@@ -96,9 +95,6 @@ namespace cmpl
 	 */
 	void MainControl::init(MainControl *ctrl, MainData *data, const char *name)
 	{
-		_printBufferCap = 1000;
-		_printBuffer = new char[_printBufferCap];
-
 		ModuleBase::init(ctrl, data, name);
 		_errHandler.init(ctrl);
 
@@ -1706,28 +1702,26 @@ namespace cmpl
 	 */
 	const char *MainControl::printBuffer(const char *format, ...)
 	{
-		va_list args;
-		va_start (args, format);
-
-        //TODO: _printBuffer braucht Schutz bei Multithreading
+		// own buffer for every thread, so the result is valid until the next call within the same thread
+		static thread_local vector<char> buf(1000);
 
 		while (true) {
-			int n = vsnprintf(_printBuffer, _printBufferCap, format, args);
+			va_list args;
+			va_start (args, format);
+			int n = vsnprintf(buf.data(), buf.size(), format, args);
+			va_end (args);
+
 			if (n < 0)
 				errHandler().internalError("internal formatted print error");
 
-			if (n < _printBufferCap)
+			if (n < (int)buf.size())
 				break;
 
 			// if buffer is to small then get a new buffer large enough
-			delete _printBuffer;
-
-			_printBufferCap = n + 1;
-			_printBuffer = new char[_printBufferCap];
+			buf.resize(n + 1);
 		}
 
-		va_end (args);
-		return _printBuffer;
+		return buf.data();
 	}
 
 

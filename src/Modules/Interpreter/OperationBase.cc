@@ -40,6 +40,12 @@
 #include "../../CommonData/IntCode.hh"
 
 
+namespace
+{
+    /// mutex for creating the replacement variable or the logical formula of a conditional value (recursive because of nested conditional values)
+    std::recursive_mutex _condValMtx;
+}
+
 namespace cmpl
 {
     /************** OperationBase **********/
@@ -3345,6 +3351,9 @@ namespace cmpl
      */
     bool ValFormulaCondOp::checkCreateNumericVar(ExecContext *ctx, unsigned se, CmplVal *nv)
     {
+        // the same conditional value can be used by several threads
+        lock_guard<recursive_mutex> lck(_condValMtx);
+
         bool res = false;
 
         if (!_numericVar) {
@@ -3408,6 +3417,9 @@ namespace cmpl
                 ctx->valueError("argument for operation must be boolean", ev, se);
             return false;
         }
+
+        // the same conditional value can be used by several threads
+        lock_guard<recursive_mutex> lck(_condValMtx);
 
         if (!_binaryFormula) {
             // every part has the logical formula: val || !pC || nC1 || nC2 ...

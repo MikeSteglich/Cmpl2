@@ -949,7 +949,7 @@ namespace cmpl
     unsigned SosFunction::createSOS(ExecContext *ctx, StackValue *arg, CmplVal &vda)
     {
         // because internal a LinearSos::SOSStore-pointer to an element in vector is used here, the whole function must be protected
-        LockGuard<mutex>(true, _ext->_accMtx);
+        LockGuard<mutex> lck(true, _ext->_accMtx);
 
         unsigned indexSOS = _ext->_storeSos.size();
 
@@ -1136,7 +1136,7 @@ namespace cmpl
         }
 
         // because internal a LinearSos::SOSStore-pointer to an element in vector is used here, the remaining function must be protected
-        LockGuard<mutex>(true, _ext->_accMtx);
+        LockGuard<mutex> lck(true, _ext->_accMtx);
         LinearSos::SOSStore *sos = getSOSForThis(ctx, true);
 
         sos->name = nm1;
@@ -1157,7 +1157,7 @@ namespace cmpl
     bool SosContFunctionAdd::operCall(ExecContext *ctx, StackValue *arg)
     {
         // because internal a LinearSos::SOSStore-pointer to an element in vector is used here, the whole function must be protected
-        LockGuard<mutex>(true, _ext->_accMtx);
+        LockGuard<mutex> lck(true, _ext->_accMtx);
 
         CmplVal sos;
         callForArrayAggr(ctx, sos, arg);
@@ -1221,7 +1221,7 @@ namespace cmpl
     bool SosContFunctionAsString::operCall(ExecContext *ctx, StackValue *arg)
     {
         // because internal a LinearSos::SOSStore-pointer to an element in vector is used here, the whole function must be protected
-        LockGuard<mutex>(true, _ext->_accMtx);
+        LockGuard<mutex> lck(true, _ext->_accMtx);
         LinearSos::SOSStore *sos = getSOSForThis(ctx, false);
 
         ostringstream o;

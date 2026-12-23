@@ -32,6 +32,7 @@
 #ifndef SETBASE_HH
 #define SETBASE_HH
 
+#include <atomic>
 #include <vector>
 
 #include "CmplVal.hh"
@@ -651,9 +652,9 @@ namespace cmpl
         unsigned long _baseCnt;	///< count of set <code>_base</code> (length of arrays <code>_array</code>, <code>_index</code> and <code>_indexUseOrder</code>)
 
         CmplVal *_array;		///< per element of <code>_base</code> the set for the remaining dimensions (length is count of elements of set <code>_base</code>) (elements can be of any finite set type, or TP_EMPTY if no remaining dimension)
-		unsigned long *_index;	///< cumulated count of elements in subsets in <code>_array</code> / NULL: not computed yet
+		atomic<unsigned long *> _index;	///< cumulated count of elements in subsets in <code>_array</code> / NULL: not computed yet
 
-        unsigned long *_indexUseOrder;	///< only used if _base has an user order: like <code>_index</code>, but in user order of _base / NULL: not computed yet
+        atomic<unsigned long *> _indexUseOrder;	///< only used if _base has an user order: like <code>_index</code>, but in user order of _base / NULL: not computed yet
         bool _subOrder;			///< user order on a subset (_base or _array)
 
 		unsigned _minRank;		///< minimal rank in this tuple set. if 0, then the set contains in addition to the elements coded in <code>_base</code> and <code>_array</code> also the null tuple
@@ -837,7 +838,7 @@ namespace cmpl
         /**
          * get _index, fill it if neccessary
          */
-        unsigned long *index()									{ return _index ?: fillIndex(); }
+        unsigned long *index()									{ return _index.load() ?: fillIndex(); }
 
     protected:
         /**
@@ -848,7 +849,7 @@ namespace cmpl
         /**
          * get _indexUseOrder, fill it if neccessary
          */
-        unsigned long *indexUseOrder()							{ return _indexUseOrder ?: fillIndexUseOrder(); }
+        unsigned long *indexUseOrder()							{ return _indexUseOrder.load() ?: fillIndexUseOrder(); }
 
     public:
         /**

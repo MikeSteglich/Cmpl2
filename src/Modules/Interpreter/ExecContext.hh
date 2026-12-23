@@ -34,6 +34,8 @@
 
 #include <map>
 #include <set>
+#include <mutex>
+#include <atomic>
 
 #include "../../CommonData/CmplVal.hh"
 #include "../../CommonData/IntCode.hh"
@@ -135,10 +137,10 @@ namespace cmpl
         bool _assNextRhs;							///< current assign: next right hand side value needed
         bool _assOrdered;                           ///< current assign: ordered assign
 
-        volatile bool _cancel;                      ///< cancel flag
-        volatile bool _cancelCont;                  ///< control command for cancel is "continue"
-        volatile unsigned _cancelCbLvl;             ///< nesting codeblock level for cancel
-        recursive_mutex _cancelMtx;                 ///< mutex for setting cancel flag
+        atomic<bool> _cancel;                       ///< cancel flag
+        atomic<bool> _cancelCont;                   ///< control command for cancel is "continue"
+        atomic<unsigned> _cancelCbLvl;              ///< nesting codeblock level for cancel
+        recursive_mutex _cancelMtx;                 ///< mutex for setting cancel flag and for changing the codeblock context stack
 
 
     public:

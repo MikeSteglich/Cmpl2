@@ -1677,6 +1677,9 @@ namespace cmpl
      */
     void ExecContext::pushCBContext(CodeBlockContext *cb, unsigned se)
     {
+        // the codeblock context stack is also used by setCancel(), called from other threads
+        LockGuard<recursive_mutex> lck(true, _cancelMtx);
+
         if (_cbContextTop == _cbContextCap) {
             _cbContextCap = ARR_NEWCAP(_cbContextCap);
             ARR_REALLOC(_cbContext, CBContextNmPref, _cbContextTop, _cbContextCap);
@@ -1712,8 +1715,11 @@ namespace cmpl
             internalError("missing code block context object stack element");
 
          CBContextNmPref& curCB = _cbContext[_cbContextTop - 1];
-        if (!curCB.cbContext)
-            curCB.cbContext = CodeBlockContext::newContextAdd(this, cd);
+        if (!curCB.cbContext) {
+            CodeBlockContext *cb = CodeBlockContext::newContextAdd(this, cd);
+            LockGuard<recursive_mutex> lck(true, _cancelMtx);
+            curCB.cbContext = cb;
+        }
 
         return curCB.cbContext;
     }
@@ -1750,11 +1756,18 @@ namespace cmpl
     {
         while (cnt && _cbContextTop) {
             cnt--;
-            _cbContextTop--;
 
-            if (_cbContext[_cbContextTop].cbContext) {
-                delete _cbContext[_cbContextTop].cbContext;
+            CodeBlockContext *cb;
+            {
+                // take the object from the stack within the lock, so that setCancel() called from other threads cannot use it anymore
+                LockGuard<recursive_mutex> lck(true, _cancelMtx);
+                _cbContextTop--;
+                cb = _cbContext[_cbContextTop].cbContext;
+                _cbContext[_cbContextTop].cbContext = NULL;
             }
+
+            if (cb)
+                delete cb;
 
             PROTO_MOD_OUTL(_modp, "popCBContext: " << (_cbContextTop+1) << " (" << se << ')');
         }

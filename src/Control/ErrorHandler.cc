@@ -94,7 +94,7 @@ namespace cmpl
 	{
 
         try {
-            LockGlobalGuard(true, LockGlobalGuard::errLock);
+            LockGlobalGuard lckE(true, LockGlobalGuard::errLock);
 
             if (!cont && level == ERROR_LVL_WARN && MAX_WARN_COUNT >= 0 && _ctrl->data()->warnCnt() > MAX_WARN_COUNT)
                 return;
@@ -102,7 +102,7 @@ namespace cmpl
             _ctrl->data()->addError(level, cont, msg, orgExc, _curModule, _execStep, loc);
 
             if (_errOut || (!_errOut && !_cmplMsgOut) || ((_errOut || _cmplMsgOut) && ERROR_LVL_FATAL)) {
-                LockGlobalGuard(true, LockGlobalGuard::coutLock);
+                LockGlobalGuard lckO(true, LockGlobalGuard::coutLock);
                 ostream *oOut = openOutput();
     
                 if (!cont) {
@@ -144,7 +144,7 @@ namespace cmpl
             }
         }
         catch (exception& e) {
-            LockGlobalGuard(true, LockGlobalGuard::coutLock);
+            LockGlobalGuard lckO(true, LockGlobalGuard::coutLock);
             cerr << "Fatal cmpl error: Exception in error handling: " << e.what() << endl;
             level = ERROR_LVL_FATAL;
         }

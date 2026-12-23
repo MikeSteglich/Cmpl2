@@ -254,8 +254,22 @@ namespace cmpl
         if (_startIter) {
             CodeBlockIteration cbIter(_execContext, this, _startIter, -1);
             _startIterObj = &cbIter;
-            CmplArray *res = cbIter.run();
-            _startIterObj = NULL;
+
+            CmplArray *res;
+            try {
+                res = cbIter.run();
+            }
+            catch (...) {
+                LockGuard<recursive_mutex> lck(true, _cancelMtx);
+                _startIterObj = NULL;
+                throw;
+            }
+
+            {
+                // lock is needed, because the iteration object can be still in use by setCancel() called from another thread
+                LockGuard<recursive_mutex> lck(true, _cancelMtx);
+                _startIterObj = NULL;
+            }
 
             if (res) {
                 //TODO: kuenftig erstmal als TP_ARRAY_COMP, erst spaeter bei Bedarf umwandeln
@@ -319,7 +333,7 @@ namespace cmpl
                 _cancel = true;
                 _execContext->setCancel(cmd, _lvl);
                 if (_startIterObj)
-                    _startIterObj->setCancel(cmd, _lvl);
+                    _startIterObj.load()->setCancel(cmd, _lvl);
             }
         }
     }
@@ -338,7 +352,7 @@ namespace cmpl
 
             _cancel = true;
             if (_startIterObj)
-                _startIterObj->setCancel(cmd, dstLvl);
+                _startIterObj.load()->setCancel(cmd, dstLvl);
         }
     }
 
@@ -998,16 +1012,16 @@ namespace cmpl
     CodeBlockIteration::~CodeBlockIteration()
     {
         if (_result)
-            delete _result;
+            delete _result.load();
 
         // don't delete _assignInfo here, because it is deleted with the CBHeaderIterInfo object which created this CodeBlockIteration object
         _assignInfo = NULL;
         _set.dispose();
 
         if (_excModule)
-            delete _excModule;
+            delete _excModule.load();
         if (_excFatal)
-            delete _excFatal;
+            delete _excFatal.load();
     }
 
 
@@ -1068,6 +1082,9 @@ namespace cmpl
         }
         catch (exception& ex) {
             if (_thdInfo) {
+                // wait for the threads before locking, because they can need the lock themselves
+                CBThreadInfo::joinAll(this);
+
                 LockGuard<mutex> lck(true, _thdInfoMtx);
                 delete[] _thdInfo;
                 _thdInfo = NULL;
@@ -1075,8 +1092,8 @@ namespace cmpl
             throw;
         }
 
-        // all threads are ended, so discarding volatile is safe
-        CmplArray *r = const_cast<CmplArray *>(_result);
+        // all threads are ended
+        CmplArray *r = _result;
         _result = NULL;
 
         // if execution is cancelled then discard result
@@ -1086,11 +1103,11 @@ namespace cmpl
         // rethrow exception
         if (_excModule || _excFatal) {
             if (_excFatal) {
-                FatalException *e = const_cast<FatalException *>(_excFatal);
+                FatalException *e = _excFatal;
                 throw FatalException(*e);
             }
             else {
-                ModuleException *e = const_cast<ModuleException *>(_excModule);
+                ModuleException *e = _excModule;
                 throw ModuleException(*e);
             }
         }
@@ -1234,9 +1251,12 @@ namespace cmpl
      */
     void CodeBlockIteration::setException(ModuleException& ex)
     {
-        LockGuard<mutex>(true, _thdInfoMtx);
-        if (!_excModule && !_excFatal)
-            _excModule = new ModuleException(ex);
+        {
+            // hold the lock only for setting the exception, because setCancel() needs the same lock
+            LockGuard<mutex> lck(true, _thdInfoMtx);
+            if (!_excModule && !_excFatal)
+                _excModule = new ModuleException(ex);
+        }
 
         try {
             _cbContext->setCancel(ICS_CBC_BREAK, 0);
@@ -1250,9 +1270,12 @@ namespace cmpl
      */
     void CodeBlockIteration::setException(FatalException& ex)
     {
-        LockGuard<mutex>(true, _thdInfoMtx);
-        if (!_excFatal)
-            _excFatal = new FatalException(ex);
+        {
+            // hold the lock only for setting the exception, because setCancel() needs the same lock
+            LockGuard<mutex> lck(true, _thdInfoMtx);
+            if (!_excFatal)
+                _excFatal = new FatalException(ex);
+        }
 
         try {
             _cbContext->setCancel(ICS_CBC_BREAK, 0);
@@ -1294,12 +1317,9 @@ namespace cmpl
             } catch (...) { }
         }
 
-        if (_nextIterMtx)
-            delete _nextIterMtx;
-
         if (_execCtx) {
-            _execCtx->disposeIterCopy();
-            delete _execCtx;
+            _execCtx.load()->disposeIterCopy();
+            delete _execCtx.load();
         }
 
         _curIter.dispose();
@@ -1398,7 +1418,7 @@ namespace cmpl
                     thdInfo->_execCtx = cbIter->_execCtx->newAsIterCopy(lsdt);
                 }
                 else {
-                    thdInfo->_execCtx->reinitIterCopy();
+                    thdInfo->_execCtx.load()->reinitIterCopy();
                 }
 
                 // execution of the iteration step
@@ -1465,10 +1485,7 @@ namespace cmpl
      */
     void CBThreadInfo::setNextIter(CodeBlockIteration *ni)
     {
-        if (!_nextIterMtx)
-            _nextIterMtx = new mutex();
-
-        LockGuard<mutex> lck(true, *_nextIterMtx);
+        LockGuard<mutex> lck(true, _nextIterMtx);
         _nextIter = ni;
     }
 
@@ -1483,14 +1500,12 @@ namespace cmpl
         CBThreadInfo *t = cbIter->_thdInfo;
         for (unsigned i = 0; i < cbIter->_thdInfoSize; i++, t++) {
             if (t->_execCtx)
-                t->_execCtx->setCancel(cmd, dstLvl);
+                t->_execCtx.load()->setCancel(cmd, dstLvl);
 
             if (t->_nextIter) {
-                // if _nextIter is set, then also _nextIterMtx exists
-                LockGuard<mutex> lck(true, *(t->_nextIterMtx));
+                LockGuard<mutex> lck(true, t->_nextIterMtx);
                 if (t->_nextIter) {
-                    // discarding volatile is safe because in lock
-                    const_cast<CodeBlockIteration *>(t->_nextIter)->setCancel(cmd, dstLvl);
+                    t->_nextIter.load()->setCancel(cmd, dstLvl);
                 }
             }
         }

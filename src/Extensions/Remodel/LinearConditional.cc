@@ -284,6 +284,7 @@ namespace cmpl
             newOptCon(modp, om, NULL, se, lf, (_nameCondCon ? &nmc : NULL), (_nameCondCon ? &ind : NULL));
             if (_nameCondVar) {
                 CmplVal nmv(TP_STR, (intType)_nameCondVar);
+                LockGuard<mutex> lckT(needLock(), om->cols().accMtx());
                 nv->setInValueTree(&(om->cols()), nmv, ind);
             }
         }

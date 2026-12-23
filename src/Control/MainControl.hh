@@ -325,8 +325,6 @@ namespace cmpl
 		/****** functions for formatted output ****/
 
 	private:
-		char *_printBuffer;					///< global buffer for formatted output
-		int _printBufferCap;				///< capacity of buffer _printBuffer
 
 	public:
 		/**
@@ -613,10 +611,10 @@ namespace cmpl
 
 /****** macro definitions for output to the protocol file ****/
 #if PROTO
-#define PROTO_OUT(a)            { if (modp()) { ostream *__p = modp()->protoStream(); if (__p) { LockGlobalGuard(true, LockGlobalGuard::coutLock); *__p << a; __p->flush(); } } }
-#define PROTO_OUTL(a)           { if (modp()) { ostream *__p = modp()->protoStream(); if (__p) { LockGlobalGuard(true, LockGlobalGuard::coutLock); *__p << a << endl; } } }
-#define PROTO_MOD_OUT(m,a)      { if (m->modp()) { ostream *__p = m->modp()->protoStream(); if (__p) { LockGlobalGuard(true, LockGlobalGuard::coutLock); *__p << a; __p->flush(); } } }
-#define PROTO_MOD_OUTL(m,a)     { if (m->modp()) { ostream *__p = m->modp()->protoStream(); if (__p) { LockGlobalGuard(true, LockGlobalGuard::coutLock); *__p << a << endl; } } }
+#define PROTO_OUT(a)            { if (modp()) { ostream *__p = modp()->protoStream(); if (__p) { LockGlobalGuard __lck(true, LockGlobalGuard::coutLock); *__p << a; __p->flush(); } } }
+#define PROTO_OUTL(a)           { if (modp()) { ostream *__p = modp()->protoStream(); if (__p) { LockGlobalGuard __lck(true, LockGlobalGuard::coutLock); *__p << a << endl; } } }
+#define PROTO_MOD_OUT(m,a)      { if (m->modp()) { ostream *__p = m->modp()->protoStream(); if (__p) { LockGlobalGuard __lck(true, LockGlobalGuard::coutLock); *__p << a; __p->flush(); } } }
+#define PROTO_MOD_OUTL(m,a)     { if (m->modp()) { ostream *__p = m->modp()->protoStream(); if (__p) { LockGlobalGuard __lck(true, LockGlobalGuard::coutLock); *__p << a << endl; } } }
 #else
 #define PROTO_OUT(a)
 #define PROTO_OUTL(a)

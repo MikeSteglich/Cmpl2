@@ -40,7 +40,7 @@ namespace cmpl
      * @param cf            pointer to flag for cancel waiting / NULL: no such flag
      * @return              false if canceled by <code>cf</code>
 	 */
-    bool ThreadHandler::waitIncThread(volatile bool *cf)
+    bool ThreadHandler::waitIncThread(atomic<bool> *cf)
 	{
 		if (!hasThreading())
             return true;

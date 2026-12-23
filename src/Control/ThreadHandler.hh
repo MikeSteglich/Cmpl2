@@ -30,6 +30,7 @@
 #ifndef THREADHANDLER_HH
 #define THREADHANDLER_HH
 
+#include <atomic>
 #include <mutex>
 #include <condition_variable>
 #include <chrono>
@@ -87,7 +88,7 @@ namespace cmpl
          * @param cf            pointer to flag for cancel waiting / NULL: no such flag
          * @return              false if canceled by <code>cf</code>
          */
-        bool waitIncThread(volatile bool *cf = NULL);
+        bool waitIncThread(atomic<bool> *cf = NULL);
 
 		/**
 		 * decreases count of running worker threads

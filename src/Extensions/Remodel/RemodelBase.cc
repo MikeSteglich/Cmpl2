@@ -265,6 +265,7 @@ namespace cmpl
         // set name and tuple
         if (nmi) {
             CmplVal cn(TP_STR, (intType)nmi);
+            LockGuard<mutex> lckT(needLock(), om->cols().accMtx());
             if (tpl && *tpl) {
                 v->setInValueTree(&(om->cols()), cn, *tpl);
             }
@@ -298,6 +299,7 @@ namespace cmpl
             unsigned nmi = addStorePrefixString(modp, nm, om->rows().size(), true, &f);
             if (nmi) {
                 CmplVal cn(TP_STR, (intType)nmi);
+                LockGuard<mutex> lckT(needLock(), om->rows().accMtx());
                 if (tpl && *tpl) {
                     c->setInValueTree(&(om->rows()), cn, *tpl);
                 }

@@ -77,7 +77,7 @@ namespace cmpl
         IntCode::IcElem *_icStart;                  ///< starting command of the codeblock within the intermediary code
         unsigned _lvl;                              ///< position of this codeblock context object within the codeblock context stack of the execution context
 
-        int _execPart;                              ///< number of executed part of this codeblock (first executed part if condition over optimization variables) / -1: up to now no part is executed
+        atomic<int> _execPart;                      ///< number of executed part of this codeblock (first executed part if condition over optimization variables) / -1: up to now no part is executed
         int _curPart;                               ///< number of current part of this codeblock / -1: before first part
         unsigned _curBodyCode;                      ///< start address of the body of the current part of this codeblock / 0: not known yet
 
@@ -91,15 +91,15 @@ namespace cmpl
         CmplValAuto _curVarCondition;               ///< condition over optimization variables for current part of the codeblock (must be boolean TP_FORMULA or TP_OPT_VAR) / TP_EMPTY: no such condition
 
         CBHeaderIterInfo *_startIter;               ///< initial iteration info for current part of this codeblock / NULL: no iteration
-        CodeBlockIteration *_startIterObj;          ///< initial iteration object for current part of this codeblock (only set while executing a codeblock body with iteration)
+        atomic<CodeBlockIteration *> _startIterObj; ///< initial iteration object for current part of this codeblock (only set while executing a codeblock body with iteration)
         vector<CodeBlockHeaderBase *> _headers;     ///< headers of the current part of this codeblock (only headers not fully processed yet)
 
         intType _nmPrefStart;                       ///< value of row/rcol name prefix at start of this codeblock / -1: not specified
         unsigned _nmPrefStartSet;                   ///< type of setting the name prefix: 0: not new set / 1: set by name before the codeblock / 2: set by using $curDestName
 
         volatile CmplVal _cbResult;                 ///< codeblock result value / TP_BLANK: not initialized or not needed
-        volatile bool _cancel;                      ///< cancel execution of this codeblock (triggered by codeblock control command)
-        volatile int _ctrlCmd;                      ///< control command (one of ICS_CBC_BREAK, ICS_CBC_CONTINUE, ICS_CBC_REPEAT) / 0: no one
+        atomic<bool> _cancel;                       ///< cancel execution of this codeblock (triggered by codeblock control command)
+        atomic<int> _ctrlCmd;                       ///< control command (one of ICS_CBC_BREAK, ICS_CBC_CONTINUE, ICS_CBC_REPEAT) / 0: no one
         recursive_mutex _cancelMtx;                 ///< mutex for synchronizing access to _cbResult and _cancel
 
 
@@ -723,10 +723,10 @@ namespace cmpl
         int _nextHead;                          ///< number of next non-processed codeblock header / -1: no such codeblock header
         CodeBlockIteration *_nextIter;			///< next codeblock iteration / NULL: no next iteration or iteration in separate threads
 
-        volatile CmplArray *_result;            ///< result array / NULL: not needed or not initialized
+        atomic<CmplArray *> _result;            ///< result array / NULL: not needed or not initialized
 
-        volatile ModuleException *_excModule;   ///< pointer to module exception thrown by separate thread
-        volatile FatalException *_excFatal;     ///< pointer to fatal exception thrown by separate thread
+        atomic<ModuleException *> _excModule;   ///< pointer to module exception thrown by separate thread
+        atomic<FatalException *> _excFatal;     ///< pointer to fatal exception thrown by separate thread
 
     public:
         /**
@@ -788,23 +788,24 @@ namespace cmpl
         /**
          * init result array
          */
-        inline void initResult()                                        { LockGuard<mutex>((_thdInfo != NULL), _thdInfoMtx); if (!_result) { _result = new CmplArray(_set, TP_NULL); } }
+        inline void initResult()                                        { LockGuard<mutex> lck((_thdInfo != NULL), _thdInfoMtx); if (!_result) { _result = new CmplArray(_set, TP_NULL); } }
+                                                                            // the lock guard must be a named object, otherwise the lock is released immediately and concurrent threads overwrite the result array of each other
 
         /**
          * set value in the result array
          * @param i                 index of element in the result array
          * @param v                 value
          */
-        inline void setResult(unsigned long i, CmplVal& v)              { if (!_result) { initResult(); } CmplArray *r = const_cast<CmplArray *>(_result); r->at(i)->moveFrom(v, true); }
-                                                                            // _result is changed only in initialization, so after that discarding volatile is safe
+        inline void setResult(unsigned long i, CmplVal& v)              { if (!_result) { initResult(); } CmplArray *r = _result; r->at(i)->moveFrom(v, true); }
+                                                                            // _result is changed only in initialization, and each thread writes only its own element
 
         /**
          * set subarray as value in the result array
          * @param i                 index of element in the result array
          * @param v                 subarray
          */
-        inline void setResult(unsigned long i, CmplArray *a)            { if (!_result) { initResult(); } CmplArray *r = const_cast<CmplArray *>(_result); r->at(i)->dispSet(TP_ARRAY_COMP, a); }
-                                                                            // _result is changed only in initialization, so after that discarding volatile is safe
+        inline void setResult(unsigned long i, CmplArray *a)            { if (!_result) { initResult(); } CmplArray *r = _result; r->at(i)->dispSet(TP_ARRAY_COMP, a); }
+                                                                            // _result is changed only in initialization, and each thread writes only its own element
 
         /**
          * set exception thrown by separate thread
@@ -834,18 +835,18 @@ namespace cmpl
         friend class CodeBlockIteration;
 
     private:
-        volatile bool _used;                    ///< this object is currently in use
+        atomic<bool> _used;                     ///< this object is currently in use
         thread *_thread;                        ///< started thread
-        ExecContext *_execCtx;                  ///< execution context to use in the thread / NULL: not initialized
+        atomic<ExecContext *> _execCtx;         ///< execution context to use in the thread / NULL: not initialized
         CmplVal _curIter;                       ///< current iteration value
 
-        volatile CodeBlockIteration *_nextIter; ///< next codeblock iteration / NULL: no next iteration
-        mutex *_nextIterMtx;                    ///< mutex for synchronizing access to _nextIter (only set if _nextIter is first used)
+        atomic<CodeBlockIteration *> _nextIter; ///< next codeblock iteration / NULL: no next iteration
+        mutex _nextIterMtx;                     ///< mutex for synchronizing access to _nextIter
 
         /**
          * constructor
          */
-        CBThreadInfo(): _used(false), _thread(NULL), _execCtx(NULL), _nextIter(NULL), _nextIterMtx(NULL)	{ }
+        CBThreadInfo(): _used(false), _thread(NULL), _execCtx(NULL), _nextIter(NULL)	{ }
 
         /**
          * destructor

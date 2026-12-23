@@ -94,6 +94,8 @@ namespace cmpl
 	 */
     unsigned StringStore::searchInsert(const char *str, bool free, bool insert, bool &found)
 	{
+		unique_lock<mutex> lck(_accMtx);
+
 		unsigned i, iu, io;
 		int comp;
 		const char *s;
@@ -137,7 +139,6 @@ namespace cmpl
 		if (_len == _cap) {
 			// grow the arrays
 			unsigned newcap = ARR_NEWCAP(_cap);
-			PROTO_OUTL("    grow strings array from " << _cap << " to " << newcap);
 			_cap = newcap;
 
 			ARR_REALLOC(_strings_ind, const char *, _len, _cap);
@@ -161,14 +162,17 @@ namespace cmpl
 			s = str;
 		}
 
-		PROTO_OUTL("    insert string '" << s << "' as #" << _len);
-
 		// insert string
 		_strings_ind[_len] = s;
 		_strings_sort[iu] = s;
 		_index[iu] = _len++;
+		unsigned res = _len - 1;
 
-		return (_len-1);
+		// protocol output only after releasing the lock, because it uses another lock
+		lck.unlock();
+		PROTO_OUTL("    insert string '" << s << "' as #" << res);
+
+		return res;
 	}
 
 	/**

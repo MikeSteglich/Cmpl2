@@ -660,6 +660,7 @@ namespace cmpl
 	 */
 	const SyntaxElement *Interpreter::syntaxElement(unsigned id)
 	{
+		lock_guard<mutex> lck(_syntaxElemsMtx);
 		if (!_syntaxElems) {
 			_syntaxElems = new map<unsigned, const SyntaxElement *>();
 			_syntaxStructure->fillMap(_syntaxElems);

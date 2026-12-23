@@ -80,10 +80,23 @@ namespace cmpl
     bool StackValue::indexation(ExecContext *ctx, StackValue *ind)
     {
         // check for special operation on data type
-        CmplVal *v = simpleValue();
-        if (v && (v->t == TP_DATA_TYPE || v->t == TP_FUNCTION)) {
+        CmplValAuto vf;
+        {
+            // the value of a symbol can be changed concurrently by another thread
+            SymbolValue *sym = (_val.t == TP_SYMBOL_VAL ? (SymbolValue *)(_val.v.p) : NULL);
+            LockGuard<mutex> lckS((ctx->needLock() && sym), (sym ? &(sym->accMtx()) : NULL));
+
+            ValueStore *vs = (sym && sym->hasValueStore() ? sym->valueStore() : NULL);
+            LockGuard<mutex> lckV((ctx->needLock() && vs), (vs ? &(vs->accMtx()) : NULL));
+
+            CmplVal *v = simpleValue();
+            if (v && (v->t == TP_DATA_TYPE || v->t == TP_FUNCTION))
+                vf.copyFrom(*v, true, false);
+        }
+
+        if (vf) {
             // check for special handling of indexation operation
-            ValFunctionBase *fb = (ValFunctionBase *)(v->v.vp);
+            ValFunctionBase *fb = (ValFunctionBase *)(vf.v.vp);
             if (fb->operIndex(ctx, ind))
                 return true;
         }
@@ -533,7 +546,7 @@ namespace cmpl
         }
 
         if (!sym->isUninitialized() && (hasIndex() || (rhsSimple && lhsSimple) || op)) {
-            bool needLockVS = (!mapVS && sym->hasValueStore() && sym->valueStore()->refCnt() > 1);
+            bool needLockVS = (!mapVS && sym->hasValueStore() && (ctx->needLock() || sym->valueStore()->refCnt() > 1));
             LockGuard<mutex> lckV(needLockVS, (needLockVS ? &(sym->valueStore()->accMtx()) : NULL));
 
             if ((!lhsInd || lhsInd->isITuple() || ((lhsInd->t == TP_SET_ALL || lhsInd->t == TP_SET_NULL) && rhsSimple && rhsSimple->t != TP_NULL)) && (!op || lhsSimple)) {
@@ -621,7 +634,7 @@ namespace cmpl
                 PROTO_MOD_OUTL(ctx->modp(), "  setValueStore: sym " << sym->defId());
                 ValueStore *store = (mapVS ?: sym->valueStore(true));
 
-                LockGuard<mutex> lckV((ctx->needLock() && store->refCnt() > 1), store->accMtx());
+                LockGuard<mutex> lckV(ctx->needLock(), store->accMtx());
                 store->setValue(ctx, rhs, true, (srn ? ctx->modp()->symbolInfo(sym->defId())->name() : NULL), NULL, 0, (map ? map->chgInfo() : NULL), (ord != 0));
 
                 if (cnst)
@@ -929,7 +942,7 @@ namespace cmpl
 
         if (sym->hasValueStore()) {
             ValueStore *vst = sym->valueStore();
-            LockGuard<mutex> lckV((ctx->needLock() && vst->refCnt() > 1), vst->accMtx());
+            LockGuard<mutex> lckV(ctx->needLock(), vst->accMtx());
 
             ass->checkAsssertion(ctx, *(vst->values()), true, true);
 

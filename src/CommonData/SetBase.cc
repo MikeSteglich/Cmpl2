@@ -870,10 +870,10 @@ namespace cmpl
 		_base.dispose();
 
         if (_indexUseOrder)
-            delete[] _indexUseOrder;
+            delete[] _indexUseOrder.load();
 
 		if (_index)
-            delete[] _index;
+            delete[] _index.load();
 	}
 
 
@@ -1002,10 +1002,10 @@ namespace cmpl
     void SetFinite::setCount()
     {
         if (_indexUseOrder)
-            delete _indexUseOrder;
+            delete[] _indexUseOrder.load();
 
         if (_index)
-            delete _index;
+            delete[] _index.load();
 
         _index = NULL;
         _indexUseOrder = NULL;
@@ -1223,18 +1223,24 @@ namespace cmpl
     unsigned long *SetFinite::fillIndex()
 	{
         if (!_index) {
-            _index = new unsigned long[_baseCnt];
+            // the set can be used by several threads: fill the array completely before it is visible for other threads
+            unsigned long *index = new unsigned long[_baseCnt];
 
             CmplVal *vp = _array;
-            _index[0] = SetBase::cnt(*vp);
+            index[0] = SetBase::cnt(*vp);
 
             vp++;
             for (unsigned long i = 1; i < _baseCnt; i++, vp++) {
                 if (_modArray && i % _modArray == 0)
                     vp = _array;
 
-                _index[i] = _index[i - 1] + SetBase::cnt(*vp);
+                index[i] = index[i - 1] + SetBase::cnt(*vp);
             }
+
+            // if another thread was faster then use its (identical) array
+            unsigned long *prev = NULL;
+            if (!_index.compare_exchange_strong(prev, index))
+                delete[] index;
         }
 
         return _index;
@@ -1246,6 +1252,7 @@ namespace cmpl
     unsigned long *SetFinite::fillIndexUseOrder()
 	{
         if (!_indexUseOrder && SetBase::hasUserOrder(_base)) {
+            unsigned long *indexUO = NULL;
             unsigned long *ord = NULL;
             bool freeOrd = false;
 
@@ -1256,9 +1263,9 @@ namespace cmpl
             else {
                 SetWithOrder *so = _base.setWithOrder();
                 if (so->negOrder()) {
-                    _indexUseOrder = new unsigned long[_baseCnt];
+                    indexUO = new unsigned long[_baseCnt];
                     for (unsigned long i = 0; i < _baseCnt; i++)
-                        _indexUseOrder[i] = (i==0 ? 0 : _indexUseOrder[i - 1]) + SetBase::cnt(*subSet(_baseCnt - 1 - i));
+                        indexUO[i] = (i==0 ? 0 : indexUO[i - 1]) + SetBase::cnt(*subSet(_baseCnt - 1 - i));
                 }
                 else if (so->order()) {
                     ord = so->order();
@@ -1266,16 +1273,21 @@ namespace cmpl
             }
 
             if (ord) {
-                _indexUseOrder = new unsigned long[_baseCnt];
+                indexUO = new unsigned long[_baseCnt];
                 for (unsigned long i = 0; i < _baseCnt; i++)
-                    _indexUseOrder[i] = (i==0 ? 0 : _indexUseOrder[i - 1]) + SetBase::cnt(*subSet(ord[i]));
+                    indexUO[i] = (i==0 ? 0 : indexUO[i - 1]) + SetBase::cnt(*subSet(ord[i]));
             }
 
             if (freeOrd)
-                delete ord;
+                delete[] ord;
+
+            // if another thread was faster then use its (identical) array
+            unsigned long *prev = NULL;
+            if (indexUO && !_indexUseOrder.compare_exchange_strong(prev, indexUO))
+                delete[] indexUO;
 		}
 
-        return _indexUseOrder ?: fillIndex();
+        return _indexUseOrder.load() ?: fillIndex();
 	}
 
 

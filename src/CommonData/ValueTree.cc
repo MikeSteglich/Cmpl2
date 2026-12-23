@@ -119,12 +119,15 @@ namespace cmpl
     }
 
     /**
-     * remove element from the value tree, also from store by identy number
+     * remove element from the value tree, also from store by identy number (locks the value tree)
      * @param vtr   root of value tree, to which this belongs
      */
     void ValueTreeElem::removeFromValueTree(ValueTreeRoot *vtr)
     {
+        lock_guard<mutex> lckT(vtr->_accMtx);
         unsetInValueTree();
+
+        lock_guard<mutex> lckF(vtr->_flatMtx);
         vtr->_flat[_id - 1] = NULL;
 
         if (vtr->_hasArrFlat)
@@ -331,6 +334,9 @@ namespace cmpl
      */
     ValueTreeElem *ValueTreeRoot::insertNewElem(ValueTreeElem *e)
     {
+        // elements can be created concurrently by several threads
+        lock_guard<mutex> lck(_flatMtx);
+
         _flat.push_back(e);
         e->_id = _flat.size();
         e->_parent = &_tree;

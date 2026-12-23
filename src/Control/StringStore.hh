@@ -32,6 +32,7 @@
 
 #include <string.h>
 #include <string>
+#include <mutex>
 #include <map>
 
 #include <algorithm>
@@ -75,6 +76,8 @@ namespace cmpl
 		const char **_strings_sort;  		///< array of pointers to the same strings, but sorted in ascending alphabetic order
 		unsigned *_index;              		///< array of the indexes of the strings in <code>strings_ind</code> in the same order like in <code>strings_sort</code>
 		unsigned _cap;                 		///< capacity of the arrays <code>strings_ind</code>, <code>strings_sort</code> and <code>index</code>
+		mutable mutex _accMtx;				///< mutex for access lock; within the lock no other lock may be requested
+
 		unsigned _len;                 		///< last used element + 1 in the arrays <code>strings_ind</code>, <code>strings_sort</code> and <code>index</code>
 
 	public:
@@ -116,21 +119,21 @@ namespace cmpl
 		/**
 		 * get count of strings in this string store
 		 */
-		inline unsigned size()									{ return _len; }
+		inline unsigned size()									{ lock_guard<mutex> lck(_accMtx); return _len; }
 
 		/**
 		 * gives the string with the number i.
 		 * @param i     reference number of the string
 		 * @return      pointer to the string
 		 */
-		inline const char *operator[](unsigned i) 				{ return _strings_ind[i]; }
+		inline const char *operator[](unsigned i) 				{ return at(i); }
 
 		/**
 		 * gives the string with the number i.
 		 * @param i     reference number of the string
 		 * @return      pointer to the string
 		 */
-		inline const char *at(unsigned i) 						{ return _strings_ind[i]; }
+		inline const char *at(unsigned i) 						{ lock_guard<mutex> lck(_accMtx); return _strings_ind[i]; }
 		
 
 		/**
@@ -176,14 +179,14 @@ namespace cmpl
 		 * @param str			input string
 		 * @return				pointer to string
 		 */
-		inline const char *store(const char *str)				{ if (str) { unsigned i = storeInd(str); return _strings_ind[i]; } else { return str; } }
+		inline const char *store(const char *str)				{ if (str) { unsigned i = storeInd(str); return at(i); } else { return str; } }
 
 		/**
 		 * store a string in the string table, and return a permanent pointer on it.
 		 * @param str			input string
 		 * @return				pointer to string
 		 */
-		inline const char *store(const string &str)				{ unsigned i = storeInd(str); return _strings_ind[i]; }
+		inline const char *store(const string &str)				{ unsigned i = storeInd(str); return at(i); }
 
 		/**
 		 * merge contents of a second string store to this.

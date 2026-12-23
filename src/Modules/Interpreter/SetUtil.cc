@@ -913,7 +913,7 @@ namespace cmpl
      */
     void SetUtil::getArrayValidSet(ExecContext *ctx, CmplVal& vs, CmplArray *arr)
     {
-        LockGuard<mutex>(true, arr->accMtx());
+        LockGuard<mutex> lck(true, arr->accMtx());
 
         if (arr->getValidSet(vs))
             return;

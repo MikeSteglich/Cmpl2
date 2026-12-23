@@ -941,7 +941,9 @@ namespace cmpl
      */
     bool ValFunctionInternEcho::operCall(ExecContext *ctx, StackValue *arg)
     {
-        LockGlobalGuard(true, LockGlobalGuard::coutLock);
+        // errLock must be locked before coutLock (same order as in ErrorHandler::error()), because errors can occur while writing the values
+        LockGlobalGuard lckE(true, LockGlobalGuard::errLock);
+        LockGlobalGuard lckO(true, LockGlobalGuard::coutLock);
 
         if (ctx->modp()->echoDuration())
             cout << ctx->modp()->durStartApp().count() / 1000. << ": ";

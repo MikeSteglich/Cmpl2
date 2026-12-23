@@ -37,6 +37,7 @@
 #include <unordered_map>
 #include <vector>
 #include <sstream>
+#include <mutex>
 
 #include "CmplVal.hh"
 #include "CmplArray.hh"
@@ -111,7 +112,7 @@ namespace cmpl
         void unsetInValueTree();
 
         /**
-         * remove element from the value tree, also from store by identy number
+         * remove element from the value tree, also from store by identy number (locks the value tree)
          * @param vtr   root of value tree, to which this belongs
          */
         void removeFromValueTree(ValueTreeRoot *vtr);
@@ -222,7 +223,8 @@ namespace cmpl
 		CmplArray *_arrTree;							///< cmpl array with elements from value tree, only allocated and filled if needed
         bool _hasArrTree;								///< true if _arrTree is filled with actual elements
 
-        mutex _accMtx;                                  ///< mutex for access lock
+        mutex _accMtx;                                  ///< mutex for access lock to the value tree
+        mutable mutex _flatMtx;                         ///< mutex for access to _flat; within the lock no other lock may be requested
 
 
 	public:
@@ -262,21 +264,21 @@ namespace cmpl
         /**
          * get count of elements
          */
-        unsigned long size() const						{ return _flat.size(); }
+        unsigned long size() const						{ lock_guard<mutex> lck(_flatMtx); return _flat.size(); }
 
         /**
          * get element by flat index number
          * @param i		index number
          * @return 		element
          */
-        ValueTreeElem *operator[](unsigned long i) const	{ return _flat[i]; }
+        ValueTreeElem *operator[](unsigned long i) const	{ lock_guard<mutex> lck(_flatMtx); return _flat[i]; }
 
 		/**
 		 * get the element by id
 		 * @param id	id of the element (count from 1)
 		 * @return		element
 		 */
-        ValueTreeElem *getElem(unsigned long id) const	{ return _flat[id - 1]; }
+        ValueTreeElem *getElem(unsigned long id) const	{ lock_guard<mutex> lck(_flatMtx); return _flat[id - 1]; }
 
 		/**
 		 * get the element by index

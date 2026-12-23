@@ -259,6 +259,7 @@ namespace cmpl
         /****** import of extern data values ****/
 
     private:
+        mutex _syntaxElemsMtx;                  ///< mutex for filling _syntaxElems
         mutex _externMtx;                       ///< mutex for reading external data
         ExternDataInfo *_externInfo;            ///< info for external data, provided by the precompiler
 
