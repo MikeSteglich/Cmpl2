@@ -553,7 +553,7 @@ namespace cmpl
             ctx->valueError("formula or optimization variable is not allowed as first argument of the operation", *a1, se);
             res->set(TP_INT, 0);
         }
-        else if (((a2->t == TP_FORMULA || a2->t == TP_OPT_VAR) && (op == ICS_OPER_POW || op == ICS_OPER_IN || op == ICS_OPER_OF || op == ICS_OPER_IRR || op == ICS_OPER_OBJTO))) {
+        else if (((a2->t == TP_FORMULA || a2->t == TP_OPT_VAR) && (op == ICS_OPER_IN || op == ICS_OPER_OF || op == ICS_OPER_IRR || op == ICS_OPER_OBJTO))) {
             ctx->valueError("formula or optimization variable is not allowed as second argument of the operation", *a2, se);
             res->set(TP_INT, 0);
         }
@@ -1327,33 +1327,9 @@ namespace cmpl
             }
         }
         else if (a1->t == TP_OPT_VAR || a2->t == TP_OPT_VAR) {
-            //TODO: anders
-            /*
-            if (a1->t != TP_OPT_VAR || a2->t != TP_OPT_VAR) {
-                CmplVal *vn = (a1->t != TP_OPT_VAR ? a1 : a2);
-                intType vi;
-                realType vr;
-
-                if (vn->toInt(vi, typeConversionExact, ctx->modp()))
-                    res->set(TP_FORMULA, new ValFormulaVarOp((a1->t == TP_OPT_VAR ? a1 : a2)->optVar(), vi));
-                else if (vn->toReal(vr, typeConversionExact, ctx->modp()))
-                    res->set(TP_FORMULA, new ValFormulaVarOp((a1->t == TP_OPT_VAR ? a1 : a2)->optVar(), vr));
-                else {
-                    if (a1->t != TP_OPT_VAR)
-                        ctx->valueError("argument one is not a number", *a1, se);
-                    else
-                        ctx->valueError("argument two is not a number", *a2, se);
-                    res->set(TP_INT, 0);
-                }
-            }
-            else {
-                ValFormulaVarOp *f = new ValFormulaVarOp((a1->t == TP_OPT_VAR ? a1 : a2)->optVar());
-                f->multF(ctx, res, se, (a1->t == TP_OPT_VAR ? a2 : a1));
-                if (!f->refCnt())
-                    delete f;
-            }
-            */
-            ctx->internalError("dvision with optimization variable not implemented");
+            ValFormulaVarOp *f = new ValFormulaVarOp(se, (a1->t == TP_OPT_VAR ? a1 : a2)->optVar());
+            CmplValAuto fv(TP_FORMULA, f);
+            f->divF(ctx, res, se, (a1->t == TP_OPT_VAR ? a2 : a1), !(a1->t == TP_OPT_VAR));
         }
         else if (a1->isScalarNumber() && a2->isScalarNumber()) {
             divN(ctx, res, se, a1, a2);
@@ -1438,14 +1414,14 @@ namespace cmpl
             }
         }
         else if ((a1->t == TP_OPT_VAR || a1->t == TP_FORMULA) && a2->isScalarNumber()) {
+            // integer exponents up to 10 are expanded to products of variables, all other lead to a general non-linear expression
             intType a2i;
-            if (!a2->toInt(a2i, typeConversionValue, ctx->modp()) || a2i < 0) {
-                ctx->valueError("argument two must be a non-negative integer number when argument one contains an optimization variable", *a2, se);
+            if (a2->t == TP_INFINITE) {
+                ctx->valueError("argument two must be a finite number when argument one contains an optimization variable", *a2, se);
                 res->set(TP_INT, 0);
             }
-            else if (a2i > 10) {
-                ctx->valueError("operation not implemented for argument two greater than 10 when argument one contains an optimization variable", *a2, se);
-                res->set(TP_INT, 0);
+            else if (!a2->toInt(a2i, typeConversionValue, ctx->modp()) || (realType)a2i != a2->numAsReal() || a2i < 0 || a2i > 10 || (a2i > 1 && a1->t == TP_FORMULA && dynamic_cast<ValFormulaNonLinear *>(a1->valFormula()))) {
+                nonLinear(ctx, res, se, ValFormulaNonLinear::operPow, a1, a2);
             }
             else if (a2i <= 1) {
                 if (a2i == 0)
@@ -1465,6 +1441,12 @@ namespace cmpl
                 res->moveFrom(t1);
             }
         }
+        else if ((a2->t == TP_OPT_VAR || a2->t == TP_FORMULA) && (a1->isScalarNumber() || a1->t == TP_OPT_VAR || a1->t == TP_FORMULA)) {
+            if (a1->isNumOne())
+                res->set(TP_INT, 1);
+            else
+                nonLinear(ctx, res, se, ValFormulaNonLinear::operPow, a1, a2);
+        }
         else {
             if (!a1->isScalarNumber())
                 ctx->valueError("argument one is not a number", *a1, se);
@@ -1472,6 +1454,111 @@ namespace cmpl
                 ctx->valueError("argument two is not a number", *a2, se);
             res->set(TP_INT, 0);
         }
+    }
+
+
+    /**
+     * division for formula
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param rev			divide a2 by this
+     */
+    void OperationBase::divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev)
+    {
+        CmplValAuto t(TP_FORMULA, dynamic_cast<ValFormula *>(this));
+
+        if (rev && a2->isNumNull())
+            res->set(TP_INT, 0);
+        else if (rev)
+            nonLinear(ctx, res, se, ValFormulaNonLinear::operDiv, a2, &t);
+        else if (a2->isNumNull()) {
+            ctx->valueError("division by zero", *a2, se);
+            res->set(TP_INT, 0);
+        }
+        else
+            nonLinear(ctx, res, se, ValFormulaNonLinear::operDiv, &t, a2);
+    }
+
+    /**
+     * divide factor of a formula by a number
+     * @param ctx			execution context
+     * @param se			syntax element id of operation
+     * @param f             factor to change, can be TP_EMPTY for factor 1
+     * @param n             divisor (must be numeric and not 0)
+     */
+    void OperationBase::divFactor(ExecContext *ctx, unsigned se, CmplVal& f, CmplVal *n)
+    {
+        CmplVal o(f);
+        if (!o)
+            o.set(TP_INT, 1);
+
+        divN(ctx, &f, se, &o, n);
+    }
+
+    /**
+     * get divisor for the division of a linear or quadratic formula by a number
+     * @param ctx			execution context
+     * @param se			syntax element id of operation
+     * @param a2            second argument of the division
+     * @param n             return of divisor
+     * @return              true if n is filled / false if a2 is not a number (or in case of error)
+     */
+    bool OperationBase::getDivisor(ExecContext *ctx, unsigned se, CmplVal *a2, CmplVal& n)
+    {
+        return (a2->t != TP_FORMULA && a2->t != TP_OPT_VAR && a2->toNumber(n, typeConversionExact, ctx->modp()) && n.t != TP_INFINITE && !n.isNumNull());
+    }
+
+    /**
+     * get value as argument for a general non-linear expression
+     * @param ctx			execution context
+     * @param se			syntax element id of operation
+     * @param a             value
+     * @param res           return of argument
+     * @return              false if value is not suitable (error message is already given)
+     */
+    bool OperationBase::nonLinearArg(ExecContext *ctx, unsigned se, CmplVal *a, CmplVal& res)
+    {
+        if (a->t == TP_OPT_VAR) {
+            res.copyFrom(a, true, false);
+            return true;
+        }
+        else if (a->t == TP_FORMULA) {
+            if (a->valFormula()->isNumeric()) {
+                // for a conditional value use its replacement variable
+                ValFormulaCondOp *cond = dynamic_cast<ValFormulaCondOp *>(a->valFormula());
+                if (cond)
+                    cond->checkCreateNumericVar(ctx, se, &res);
+                else
+                    res.copyFrom(a, true, false);
+                return true;
+            }
+        }
+        else if (a->toNumber(res, typeConversionExact, ctx->modp()) && res.t != TP_INFINITE) {
+            return true;
+        }
+
+        ctx->valueError("argument is not a finite number or numeric expression", *a, se);
+        return false;
+    }
+
+    /**
+     * construct general non-linear expression
+     * @param ctx			execution context
+     * @param res			store for result value
+     * @param se			syntax element id of operation
+     * @param op            operation or function
+     * @param a1            first argument
+     * @param a2            second argument / NULL: operation or function has only one argument
+     */
+    void OperationBase::nonLinear(ExecContext *ctx, CmplVal *res, unsigned se, ValFormulaNonLinear::Oper op, CmplVal *a1, CmplVal *a2)
+    {
+        CmplValAuto t1, t2;
+        if (nonLinearArg(ctx, se, a1, t1) && (!a2 || nonLinearArg(ctx, se, a2, t2)))
+            res->set(TP_FORMULA, new ValFormulaNonLinearOp(se, op, &t1, (a2 ? &t2 : NULL)));
+        else
+            res->set(TP_INT, 0);
     }
 
 
@@ -2119,6 +2206,29 @@ namespace cmpl
 
 
 
+    /**
+     * division for formula
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param rev			divide a2 by this
+     */
+    void ValFormulaVarOp::divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev)
+    {
+        CmplVal n;
+        if (!rev && getDivisor(ctx, se, a2, n)) {
+            ValFormulaVarOp *f = (refCnt() > 1 ? new ValFormulaVarOp(this) : this);
+            res->set(TP_FORMULA, f, true);
+            divFactor(ctx, se, f->_factor, &n);
+        }
+        else {
+            OperationBase::divF(ctx, res, se, a2, rev);
+        }
+    }
+
+
+
     /************** ValFormulaVarProdOp **********/
 
     /**
@@ -2292,6 +2402,29 @@ namespace cmpl
         }
         else {
             ctx->valueError("argument is not a number", *a2, se);
+        }
+    }
+
+
+
+    /**
+     * division for formula
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param rev			divide a2 by this
+     */
+    void ValFormulaVarProdOp::divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev)
+    {
+        CmplVal n;
+        if (!rev && getDivisor(ctx, se, a2, n)) {
+            ValFormulaVarProdOp *f = (refCnt() > 1 ? new ValFormulaVarProdOp(this) : this);
+            res->set(TP_FORMULA, f, true);
+            divFactor(ctx, se, f->_factor, &n);
+        }
+        else {
+            OperationBase::divF(ctx, res, se, a2, rev);
         }
     }
 
@@ -2779,6 +2912,136 @@ namespace cmpl
 
 
 
+    /**
+     * division for formula
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param rev			divide a2 by this
+     */
+    void ValFormulaLinearCombOp::divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev)
+    {
+        CmplVal n;
+        if (!rev && getDivisor(ctx, se, a2, n)) {
+            ValFormulaLinearCombOp *f = (refCnt() > 1 ? new ValFormulaLinearCombOp(this) : this);
+            res->set(TP_FORMULA, f, true);
+
+            if (f->_constTerm)
+                divFactor(ctx, se, f->_constTerm, &n);
+            for (unsigned i = 0; i < f->_terms.size(); i += 2)
+                divFactor(ctx, se, f->_terms[i], &n);
+        }
+        else {
+            OperationBase::divF(ctx, res, se, a2, rev);
+        }
+    }
+
+
+
+    /************** ValFormulaNonLinearOp **********/
+
+    /**
+     * get priority of calling the binary operation at this formula object
+     * @param op			operation code (binary operation)
+     * @param fa			this is the first argument of the operation
+     * @param oa			other argument of the operation
+     * @return				priority level to call execution of the operation at this instead of the other argument (at least 2), or 0 if the formula doesn't implement the operation
+     */
+    unsigned ValFormulaNonLinearOp::formulaOperPrio(unsigned short op, bool fa, CmplVal *oa)
+    {
+        return (op == ICS_OPER_AND || op == ICS_OPER_OR ? 0 : 15);
+    }
+
+    /**
+     * append further argument to a sum or product, or construct a new one with this as first argument
+     * @param ctx			execution context
+     * @param res			store for result value
+     * @param se			syntax element id of operation
+     * @param op            operation (operAdd or operMul)
+     * @param a2            further argument
+     * @param noReuse       don't change this object, even if it has only one reference
+     */
+    void ValFormulaNonLinearOp::append(ExecContext *ctx, CmplVal *res, unsigned se, Oper op, CmplVal *a2, bool noReuse)
+    {
+        if (_oper == op) {
+            CmplValAuto t;
+            if (nonLinearArg(ctx, se, a2, t)) {
+                ValFormulaNonLinearOp *f = (noReuse || refCnt() > 1 ? new ValFormulaNonLinearOp(this) : this);
+                res->set(TP_FORMULA, f, true);
+                f->addArg(&t);
+            }
+            else {
+                res->set(TP_INT, 0);
+            }
+        }
+        else {
+            CmplValAuto t(TP_FORMULA, dynamic_cast<ValFormula *>(this));
+            nonLinear(ctx, res, se, op, &t, a2);
+        }
+    }
+
+    /**
+     * negation of formula
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     */
+    void ValFormulaNonLinearOp::negF(ExecContext *ctx, CmplVal *res, unsigned se)
+    {
+        CmplValAuto t(TP_FORMULA, dynamic_cast<ValFormula *>(this));
+        nonLinear(ctx, res, se, operNeg, &t);
+    }
+
+    /**
+     * addition of formulas
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     */
+    void ValFormulaNonLinearOp::plusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2)
+    {
+        append(ctx, res, se, operAdd, a2, false);
+    }
+
+    /**
+     * minus of formulas
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param rev			substract this from a2
+     */
+    void ValFormulaNonLinearOp::minusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev)
+    {
+        CmplValAuto n;
+
+        if (rev) {
+            negF(ctx, &n, se);
+            nonLinear(ctx, res, se, operAdd, a2, &n);
+        }
+        else {
+            nonLinear(ctx, &n, se, operNeg, a2);
+            append(ctx, res, se, operAdd, &n, false);
+        }
+    }
+
+    /**
+     * multiplication of formulas
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param noReuseArg    don't reuse argument even if it has only one reference
+     */
+    void ValFormulaNonLinearOp::multF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool noReuseArg)
+    {
+        append(ctx, res, se, operMul, a2, noReuseArg);
+    }
+
+
+
     /************** ValFormulaCompareOp **********/
 
     /**
@@ -3212,10 +3475,42 @@ namespace cmpl
     {
         ValFormulaCondOp *a2cond;
         bool err;
-        if (checkUseNumericVar(ctx, se, a2, false, false, false, a2cond, err))
+        bool nl = (a2->t == TP_FORMULA && dynamic_cast<ValFormulaNonLinear *>(a2->valFormula()));
+        if (checkUseNumericVar(ctx, se, a2, false, false, nl, a2cond, err))
             OperationBase::mult(ctx, res, se, &_numericVar, (a2cond ? &(a2cond->_numericVar) : a2), noReuseArg);
         else if (!err)
             execOperForParts(ctx, res, se, ICS_OPER_MUL, false, a2, a2cond, noReuseArg);
+    }
+
+    /**
+     * division for formula
+     * @param ctx			execution context
+     * @param res			store for result definition set
+     * @param se			syntax element id of operation
+     * @param a2			argument two
+     * @param rev			divide a2 by this
+     */
+    void ValFormulaCondOp::divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev)
+    {
+        // division by a number is done for every part, otherwise use replacement variables
+        ValFormulaCondOp *a2cond = NULL;
+        bool err = false;
+        bool nv = checkUseNumericVar(ctx, se, a2, false, false, true, a2cond, err);
+        if (err) {
+            res->set(TP_INT, 0);
+        }
+        else if (nv || rev || a2cond) {
+            CmplValAuto t;
+            checkCreateNumericVar(ctx, se, &t);
+
+            if (rev)
+                OperationBase::div(ctx, res, se, a2, &t);
+            else
+                OperationBase::div(ctx, res, se, &t, a2);
+        }
+        else {
+            execOperForParts(ctx, res, se, ICS_OPER_DIV, false, a2, NULL);
+        }
     }
 
     /**

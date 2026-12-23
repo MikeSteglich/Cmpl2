@@ -163,9 +163,14 @@ protected:
     void setBinFullName();
 
     /**
-     * @brief writes the generated Mps into the tmp folder
+     * @brief writes the generated Mps into the tmp folder (or nl file, if the model is general nonlinear)
      */
     void writeInstanceFile(string opts);
+
+    /**
+     * @brief solver can solve general nonlinear models (they are given as nl file)
+     */
+    virtual bool supportsNonLinear() const      { return false; }
 
     /**
      * @brief starts the solver as external process

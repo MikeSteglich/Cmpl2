@@ -78,6 +78,7 @@ touch "$DATEI.time"
 # tests for mps/Osil / stdout / stderr
 compfile "$DATEI" mps
 #compfile "$DATEI" osil
+compfile "$DATEI" nl
 compfile "$DATEI" stdout
 compfile "$DATEI" stderr
 compfile "$DATEI" cmsg
@@ -92,6 +93,7 @@ if [ "$ERG" = 0 ]; then
 fi
 
 if [ -f "$DATEI.mps" ] ; then rm "$DATEI.mps"; fi 
+if [ -f "$DATEI.nl" ] ; then rm "$DATEI.nl" ; fi
 if [ -f "$DATEI.osil" ] ; then rm "$DATEI.osil" ; fi
 if [ -f "$DATEI.cmsg" ] ; then rm "$DATEI.cmsg" ; fi
 if [ -f "$DATEI.stdout" ] ; then rm "$DATEI.stdout" ; fi

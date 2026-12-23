@@ -70,6 +70,67 @@ namespace cmpl
 
 
 
+    /**
+     * split a value as with splitNL() for formulas
+     * @param v             value (formula, optimization variable or scalar number)
+     * @param row           row to add to
+     * @param factor        factor for the value
+     * @return              false if value is not suitable
+     */
+    bool ValFormula::splitNL(const CmplVal& v, NLModel::Row& row, realType factor)
+    {
+        if (v.t == TP_FORMULA) {
+            return v.valFormula()->splitNL(row, factor);
+        }
+        else if (v.t == TP_OPT_VAR) {
+            row.lin[v.optVar()->id()] += factor;
+            return true;
+        }
+        else if (v.isScalarNumber() && v.t != TP_INFINITE) {
+            row.constant += factor * v.numAsReal();
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * compute numeric value as with evaluate() for formulas
+     * @param v             value (formula, optimization variable or scalar number)
+     * @param vals          values by identy number of the variable - 1
+     * @return              value (NaN if not defined)
+     */
+    realType ValFormula::evaluate(const CmplVal& v, const vector<realType>& vals)
+    {
+        if (v.t == TP_FORMULA)
+            return v.valFormula()->evaluate(vals);
+        else if (v.t == TP_OPT_VAR)
+            return vals.at(v.optVar()->id() - 1);
+        else if (v.isScalarNumber() && v.t != TP_INFINITE)
+            return v.numAsReal();
+        else
+            return NAN;
+    }
+
+    /**
+     * collect all optimization variables used in this formula
+     * @param vars          set to insert in
+     */
+    void ValFormula::collectVars(set<OptVar *>& vars) const
+    {
+        ValFormula *f = const_cast<ValFormula *>(this);
+        unsigned pc = f->partCount();
+        for (unsigned i = 0; i < pc; i++) {
+            CmplVal *p = f->getPart(i);
+            if (p->t == TP_OPT_VAR)
+                vars.insert(p->optVar());
+            else if (p->t == TP_FORMULA)
+                p->valFormula()->collectVars(vars);
+        }
+    }
+
+
+
     /************** ValFormulaVar **********/
 
     /**
@@ -88,6 +149,7 @@ namespace cmpl
      */
     OptVar* ValFormulaVar::asSingleBin(bool& neg)
     {
+        neg = false;
         return (isBool() ? _optVar.optVar() : NULL);
     }
 
@@ -197,6 +259,28 @@ namespace cmpl
                 _optVar.optVar()->setUsedByCon(1);
             }
         }
+    }
+
+
+
+    /**
+     * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+     * @param row           row to add to
+     * @param factor        factor for this formula
+     * @return              false if formula is not suitable (logical or conditional)
+     */
+    bool ValFormulaVar::splitNL(NLModel::Row& row, realType factor) const
+    {
+        return ValFormula::splitNL(_optVar, row, factor * _factor.numAsReal(1));
+    }
+
+    /**
+     * compute numeric value for given values of the optimization variables
+     * @param vals          values by identy number of the variable - 1
+     */
+    realType ValFormulaVar::evaluate(const vector<realType>& vals) const
+    {
+        return _factor.numAsReal(1) * ValFormula::evaluate(_optVar, vals);
     }
 
 
@@ -393,6 +477,35 @@ namespace cmpl
 
         _optVars[0].optVar()->setUsedByCon(1);
         _optVars[1].optVar()->setUsedByCon(1);
+    }
+
+
+
+    /**
+     * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+     * @param row           row to add to
+     * @param factor        factor for this formula
+     * @return              false if formula is not suitable (logical or conditional)
+     */
+    bool ValFormulaVarProd::splitNL(NLModel::Row& row, realType factor) const
+    {
+        if (_optVars.size() == 1)
+            return ValFormula::splitNL(_optVars[0], row, factor * _factor.numAsReal(1));
+
+        row.terms.emplace_back(factor, this);
+        return true;
+    }
+
+    /**
+     * compute numeric value for given values of the optimization variables
+     * @param vals          values by identy number of the variable - 1
+     */
+    realType ValFormulaVarProd::evaluate(const vector<realType>& vals) const
+    {
+        realType res = _factor.numAsReal(1);
+        for (const CmplVal& v : _optVars)
+            res *= ValFormula::evaluate(v, vals);
+        return res;
     }
 
 
@@ -624,6 +737,228 @@ namespace cmpl
 
 
 
+    /**
+     * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+     * @param row           row to add to
+     * @param factor        factor for this formula
+     * @return              false if formula is not suitable (logical or conditional)
+     */
+    bool ValFormulaLinearComb::splitNL(NLModel::Row& row, realType factor) const
+    {
+        row.constant += factor * _constTerm.numAsReal(0);
+
+        for (unsigned i = 0; i < _terms.size(); i += 2) {
+            if (!_terms[i].isNumNull() && !ValFormula::splitNL(_terms[i+1], row, factor * _terms[i].numAsReal(1)))
+                return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * compute numeric value for given values of the optimization variables
+     * @param vals          values by identy number of the variable - 1
+     */
+    realType ValFormulaLinearComb::evaluate(const vector<realType>& vals) const
+    {
+        realType res = _constTerm.numAsReal(0);
+        for (unsigned i = 0; i < _terms.size(); i += 2)
+            res += _terms[i].numAsReal(1) * ValFormula::evaluate(_terms[i+1], vals);
+        return res;
+    }
+
+
+
+    /************** ValFormulaNonLinear **********/
+
+    /**
+     * get name of the operation or function
+     */
+    const char *ValFormulaNonLinear::operName(Oper op)
+    {
+        switch (op) {
+            case operAdd:   return "+";
+            case operNeg:   return "-";
+            case operMul:   return "*";
+            case operDiv:   return "/";
+            case operPow:   return "^";
+            case funcSqrt:  return "sqrt";
+            case funcExp:   return "exp";
+            case funcLn:    return "ln";
+            case funcLg:    return "lg";
+            case funcLd:    return "ld";
+            case funcSin:   return "sin";
+            case funcCos:   return "cos";
+            case funcTan:   return "tan";
+            case funcAsin:  return "asin";
+            case funcAcos:  return "acos";
+            case funcAtan:  return "atan";
+            case funcSinh:  return "sinh";
+            case funcCosh:  return "cosh";
+            case funcTanh:  return "tanh";
+            case funcAbs:   return "abs";
+        }
+
+        return "?";
+    }
+
+    /**
+     * set model properties from this constraint
+     * @param prop          properties of optimization model
+     */
+    void ValFormulaNonLinear::setModelProperties(OptModel::Properties& prop) const
+    {
+        prop.nonlinear = 1;
+
+        for (const CmplVal& a : _args) {
+            if (a.t == TP_OPT_VAR)
+                a.optVar()->setModelProperties(prop);
+            else if (a.t == TP_FORMULA)
+                a.valFormula()->setModelProperties(prop);
+        }
+    }
+
+    /**
+     * check whether this is equal to second formula (formulas should be in canonical form)
+     * @param f2    second formula
+     * @return
+     */
+    bool ValFormulaNonLinear::equals(ValFormula *f2)
+    {
+        if (this == f2)
+            return true;
+
+        ValFormulaNonLinear *f2a = dynamic_cast<ValFormulaNonLinear *>(f2);
+        if (!f2a || _oper != f2a->_oper || _args.size() != f2a->_args.size())
+            return false;
+
+        for (unsigned i = 0; i < _args.size(); i++) {
+            if (_args[i] != f2a->_args[i] && (_args[i].t != TP_FORMULA || f2a->_args[i].t != TP_FORMULA || !_args[i].valFormula()->equals(f2a->_args[i].valFormula())))
+                return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * get hash for formula
+     */
+    size_t ValFormulaNonLinear::formulahash()
+    {
+        size_t res = hash<unsigned long>{}((unsigned long)_oper + (_args.size() << 8));
+        for (CmplVal& a : _args)
+            res = res * 31 + (a.t == TP_FORMULA ? a.valFormula()->formulahash() : (a.t == TP_OPT_VAR ? hash<unsigned long>{}(a.optVar()->id()) : hash<unsigned long>{}((unsigned long)a.v.i)));
+        return res;
+    }
+
+    /**
+     * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+     * @param row           row to add to
+     * @param factor        factor for this formula
+     * @return              false if formula is not suitable (logical or conditional)
+     */
+    bool ValFormulaNonLinear::splitNL(NLModel::Row& row, realType factor) const
+    {
+        if (_oper == operAdd) {
+            for (const CmplVal& a : _args) {
+                if (!ValFormula::splitNL(a, row, factor))
+                    return false;
+            }
+            return true;
+        }
+
+        else if (_oper == operNeg) {
+            return ValFormula::splitNL(_args[0], row, -factor);
+        }
+
+        else if (_oper == operMul) {
+            // numeric factor and only one other argument
+            const CmplVal *oa = NULL;
+            unsigned cnt = 0;
+            for (const CmplVal& a : _args) {
+                if (a.t == TP_FORMULA || a.t == TP_OPT_VAR) {
+                    oa = &a;
+                    cnt++;
+                }
+            }
+
+            if (cnt == 1) {
+                for (const CmplVal& a : _args) {
+                    if (&a != oa)
+                        factor *= a.numAsReal();
+                }
+                return ValFormula::splitNL(*oa, row, factor);
+            }
+        }
+
+        row.terms.emplace_back(factor, this);
+        return true;
+    }
+
+    /**
+     * compute numeric value for given values of the optimization variables
+     * @param vals          values by identy number of the variable - 1
+     */
+    realType ValFormulaNonLinear::evaluate(const vector<realType>& vals) const
+    {
+        realType a = ValFormula::evaluate(_args[0], vals);
+
+        switch (_oper) {
+            case operAdd:
+                for (unsigned i = 1; i < _args.size(); i++)
+                    a += ValFormula::evaluate(_args[i], vals);
+                return a;
+
+            case operMul:
+                for (unsigned i = 1; i < _args.size(); i++)
+                    a *= ValFormula::evaluate(_args[i], vals);
+                return a;
+
+            case operNeg:   return -a;
+            case operDiv:   return a / ValFormula::evaluate(_args[1], vals);
+            case operPow:   return ::pow(a, ValFormula::evaluate(_args[1], vals));
+            case funcSqrt:  return ::sqrt(a);
+            case funcExp:   return ::exp(a);
+            case funcLn:    return ::log(a);
+            case funcLg:    return ::log10(a);
+            case funcLd:    return ::log2(a);
+            case funcSin:   return ::sin(a);
+            case funcCos:   return ::cos(a);
+            case funcTan:   return ::tan(a);
+            case funcAsin:  return ::asin(a);
+            case funcAcos:  return ::acos(a);
+            case funcAtan:  return ::atan(a);
+            case funcSinh:  return ::sinh(a);
+            case funcCosh:  return ::cosh(a);
+            case funcTanh:  return ::tanh(a);
+            case funcAbs:   return ::fabs(a);
+        }
+
+        return NAN;
+    }
+
+    /**
+     * write contents of the object to a stream
+     * @param modp			calling module
+     * @param mode			mode for output: 0=direct; 1=part of other value
+     */
+    void ValFormulaNonLinear::write(ostream& ostr, ModuleBase *modp, int mode) const
+    {
+        ostr << "<f-nl: ";
+        if (_args.size() == 1)
+            ostr << operName(_oper);
+
+        ostr << '(';
+        for (unsigned i = 0; i < _args.size(); i++) {
+            if (i > 0)
+                ostr << ' ' << operName(_oper) << ' ';
+            _args[i].write(ostr, modp, 1);
+        }
+        ostr << ")>";
+    }
+
+
+
     /************** ValFormulaCompare **********/
 
     /**
@@ -803,6 +1138,23 @@ namespace cmpl
 
 
 
+    /**
+     * fill row of a non-linear model from this formula used as constraint or objective
+     * @param row           row to fill
+     * @param mode          mode to fill (as in fillModeRhsInLinearModel())
+     * @return              false if formula is not suitable
+     */
+    bool ValFormulaCompare::fillNLRow(NLModel::Row& row, char *mode) const
+    {
+        if (_compNeg)
+            return false;
+
+        *mode = (_compGe ? (_compLe ? 'E' : 'G') : (_compLe ? 'L' : 'N'));
+        return (ValFormula::splitNL(_leftSide, row, 1) && ValFormula::splitNL(_rightSide, row, -1));
+    }
+
+
+
     /************** ValFormulaObjective **********/
 
     /**
@@ -886,6 +1238,20 @@ namespace cmpl
         }
 
         *mode = (_maximize ? '+' : '-');
+    }
+
+
+
+    /**
+     * fill row of a non-linear model from this formula used as constraint or objective
+     * @param row           row to fill
+     * @param mode          mode to fill (as in fillModeRhsInLinearModel())
+     * @return              false if formula is not suitable
+     */
+    bool ValFormulaObjective::fillNLRow(NLModel::Row& row, char *mode) const
+    {
+        *mode = (_maximize ? '+' : '-');
+        return ValFormula::splitNL(_formula, row, 1);
     }
 
 

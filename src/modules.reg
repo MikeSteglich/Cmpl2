@@ -40,6 +40,7 @@ MODULE_CLASS_REG( MODULE_CONF_ORDER_CMPL_EXEC,     interpret,            "execut
 
 // output of generated model
 MODULE_CLASS_REG( MODULE_CONF_ORDER_OUTRES,        writeMps,             "writes the generated model to an MPS file" )
+MODULE_CLASS_REG( MODULE_CONF_ORDER_OUTRES,        writeNl,              "writes the generated model to an AMPL nl file" )
 MODULE_CLASS_REG( MODULE_CONF_ORDER_MATRIX,        writeMatrix,             "writes the generated matrix to an file" )
 
 // solver

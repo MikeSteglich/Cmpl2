@@ -267,7 +267,7 @@ public:
      * @param row       index of the row in the model
      * @return          activity of the constraint
      */
-    double calculateConActivity(Solution* sol, LinearModel *lm, unsigned long row);
+    double calculateConActivity(Solution* sol, LinearModel *lm, unsigned long row, const vector<realType>& vals);
 
     /**
      * @brief sets all constraints of the solution, activities which the solver has not delivered are calculated
@@ -324,7 +324,7 @@ private:
     vector<ModelElement> _modVariables;
     vector<ModelElement> _modConstraints;
 
-    int _addConForUnusedVar;                ///< add pseudo constraint for otherwise unused variable: 0: no / 1: yes if unused because of deletion of a constraint / 2: yes for all)
+    int _addConForUnusedVar = 0;            ///< add pseudo constraint for otherwise unused variable: 0: no / 1: yes if unused because of deletion of a constraint / 2: yes for all)
 
 
     /**

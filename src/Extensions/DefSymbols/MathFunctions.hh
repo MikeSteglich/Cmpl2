@@ -38,6 +38,7 @@
 #include "../../Control/ExtensionBase.hh"
 #include "../../CommonData/ExtensionSteps.hh"
 #include "../../Modules/Interpreter/ValFunction.hh"
+#include "../../CommonData/ValFormula.hh"
 
 
 using namespace std;
@@ -151,6 +152,13 @@ namespace cmpl
 		virtual bool hasExecInt() const				{ return false; }				///< function has separate execution for int argument
         virtual intType execInt(intType arg) const	{ return 0; }					///< execution for int argument (only used if hasExecInd() == true)
 
+        /**
+         * get operation for non-linear expression if the argument contains optimization variables
+         * @param op            return of operation
+         * @return              false if the function is not supported for optimization variables
+         */
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const     { return false; }
+
 	public:
 		/**
 		 * calls the cmpl function call operation and store result in execution context, if this value has a special handling for it
@@ -169,6 +177,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "sqrt"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return sqrt(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcSqrt; return true; }
 	};
 
     /**
@@ -179,6 +188,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "exp"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return exp(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcExp; return true; }
 	};
 
     /**
@@ -189,6 +199,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "ln"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return log(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcLn; return true; }
 	};
 
     /**
@@ -199,6 +210,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "lg"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return log10(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcLg; return true; }
 	};
 
     /**
@@ -209,6 +221,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "ld"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return log(arg)/log(2);; }	///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcLd; return true; }
 	};
 
     /**
@@ -219,6 +232,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "sin"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return sin(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcSin; return true; }
 	};
 
     /**
@@ -229,6 +243,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "cos"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return cos(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcCos; return true; }
 	};
 
     /**
@@ -239,6 +254,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "tan"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return tan(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcTan; return true; }
 	};
 
     /**
@@ -249,6 +265,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "asin"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return asin(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcAsin; return true; }
 	};
 
     /**
@@ -259,6 +276,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "acos"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return acos(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcAcos; return true; }
 	};
 
     /**
@@ -269,6 +287,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "atan"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return atan(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcAtan; return true; }
 	};
 
     /**
@@ -279,6 +298,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "sinh"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return sinh(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcSinh; return true; }
 	};
 
     /**
@@ -289,6 +309,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "cosh"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return cosh(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcCosh; return true; }
 	};
 
     /**
@@ -299,6 +320,7 @@ namespace cmpl
 	protected:
         virtual const char *funcName() const override 		{ return "tanh"; }				///< name of the math function
         virtual realType exec(realType arg) const override	{ return tanh(arg); }			///< execute the math function to single argument
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcTanh; return true; }
 	};
 
     /**
@@ -312,6 +334,7 @@ namespace cmpl
 
         virtual bool hasExecInt() const override			{ return true; }				///< function has separate execution for int argument
         virtual intType execInt(intType arg) const override	{ return abs(arg); }			///< execution for int argument (only used if hasExecInd() == true)
+        virtual bool nonLinearOper(ValFormulaNonLinear::Oper& op) const override     { op = ValFormulaNonLinear::funcAbs; return true; }
 	};
 
     /**

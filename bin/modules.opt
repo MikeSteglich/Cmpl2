@@ -24,6 +24,7 @@ default			run cmpl with default modules
 	compile -no-warn-insert-eos -compat-linenamepref -compat-cbsymbols -compat-cbh-assign
     interpret
     writeMps
+    writeNl
     writeMatrix
     solverHighs
     solverCbc
@@ -53,6 +54,7 @@ woPreComp			run cmpl with default modules
 	compile -no-warn-insert-eos -compat-linenamepref -compat-cbsymbols -compat-cbh-assign
     interpret
     writeMps
+    writeNl
     writeMatrix
     writeMatrix
     solverHighs

@@ -30,6 +30,7 @@
 
 
 #include "Solution.hh"
+#include "ValFormula.hh"
 
 #include "../Control/MainData.hh"
 #include "OptModel.hh"
@@ -85,9 +86,10 @@ SingleSolution::SingleSolution() {
  * @param sol       pointer to the Solution object
  * @param lm        linear or quadratic model by rows
  * @param row       index of the row in the model
+ * @param vals      activities of all variables by index in the model (only used for general nonlinear models)
  * @return          activity of the constraint
  */
-double SingleSolution::calculateConActivity(Solution* sol, LinearModel *lm, unsigned long row)  {
+double SingleSolution::calculateConActivity(Solution* sol, LinearModel *lm, unsigned long row, const vector<realType>& vals)  {
 
     double conAct=0;
 
@@ -101,6 +103,11 @@ double SingleSolution::calculateConActivity(Solution* sol, LinearModel *lm, unsi
                 conAct += (c.iCoeff != 0 ? (double)c.iCoeff : c.rCoeff) * _variables[sol->varMpsIdxByIdx(c.idRC - 1)].activity()
                                                                         * _variables[sol->varMpsIdxByIdx(c.idC2 - 1)].activity();
         }
+    }
+
+    if (lm->nonLinear()) {
+        for (const NLModel::Term& t : ((NLModel *)lm)->row(row).terms)
+            conAct += t.factor * t.expr->evaluate(vals);
     }
 
     return conAct;
@@ -121,6 +128,17 @@ void SingleSolution::completeConstraints(OptModel *om, Solution* sol, LinearMode
     const char *mode = lm->mode();
     unsigned long idx=0;
 
+    // activities of the variables by index in the model, for evaluating nonlinear expressions
+    vector<realType> vals;
+    if (lm->nonLinear()) {
+        vals.resize(om->cols().size(), 0);
+        for (unsigned long i=0; i<vals.size(); i++) {
+            OptVar *ov = dynamic_cast<OptVar *>(om->cols()[i]);
+            if (ov && ov->usedByCon() == 1)
+                vals[i] = _variables[sol->varMpsIdxByIdx(i)].activity();
+        }
+    }
+
     for (unsigned long i=0; i<rowCnt; i++, mode++) {
         if (*mode && i!=om->objIdx()) {
             auto it = conElems.find(idx);
@@ -129,7 +147,7 @@ void SingleSolution::completeConstraints(OptModel *om, Solution* sol, LinearMode
             }
             else {
                 SolutionElement solElem;
-                solElem.setActivity(calculateConActivity(sol, lm, i));
+                solElem.setActivity(calculateConActivity(sol, lm, i, vals));
                 solElem.setModelElement(sol->modelConstraint(idx));
                 setConstraint(solElem);
             }
@@ -238,7 +256,7 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
 
     unsigned long colCnt = om->cols().size();
     unsigned long rowCnt = om->rows().size();
-    LinearModel *lm = om->getColModel();
+    LinearModel *lm = (om->nonLinear() ? (LinearModel *)om->getNLModel() : om->getColModel());
     const char *mode;
 
     unsigned long conIdx=0;

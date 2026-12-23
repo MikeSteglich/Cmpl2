@@ -1,0 +1,16 @@
+# Minimalkostenkombination mit Cobb-Douglas-Produktionsfunktion
+parameters:
+    F := set("labour", "capital");
+    p[F] := (4, 9);             # Faktorpreise
+    alpha[F] := (0.3, 0.7);     # Produktionselastizitaeten
+    a := 1;                     # Niveauparameter
+    y := 100;                   # Mindestausbringung
+
+variables:
+    x[F]: real[0..];
+
+objectives:
+    cost: sum{ f in F : p[f] * x[f] } -> min;
+
+constraints:
+    output: a * x["labour"]^alpha["labour"] * x["capital"]^alpha["capital"] >= y;

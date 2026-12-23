@@ -35,6 +35,7 @@
 #include "../../Modules/Interpreter/ExecContext.hh"
 #include "../../Modules/Interpreter/Interpreter.hh"
 #include "../../Modules/Interpreter/ValContainer.hh"
+#include "../../Modules/Interpreter/OperationBase.hh"
 
 
 // offset numbers for functions
@@ -270,7 +271,17 @@ namespace cmpl
 		CmplVal *v = arg->simpleValue();
 		if (v && !v->isList()) {
 			intType i;
-			if (hasExecInt() && v->toInt(i, typeConversionExact, ctx->modp())) {
+            if (v->t == TP_OPT_VAR || v->t == TP_FORMULA) {
+                ValFormulaNonLinear::Oper op;
+                if (nonLinearOper(op)) {
+                    OperationBase::nonLinear(ctx, &(ctx->opResult()), arg->syntaxElem(), op, v);
+                }
+                else {
+                    ctx->valueError(ctx->modp()->ctrl()->printBuffer("math function %s is not supported for optimization variables", funcName()), arg);
+                    ctx->opResult().set(TP_INT, 0);
+                }
+            }
+			else if (hasExecInt() && v->toInt(i, typeConversionExact, ctx->modp())) {
                 ctx->opResult().set(TP_INT, execInt(i));
 			}
 			else {

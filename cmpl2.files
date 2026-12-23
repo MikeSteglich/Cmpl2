@@ -52,6 +52,8 @@ src/Modules/OutModel/OutModelMatrix.hh
 src/Modules/OutModel/OutModelMatrix.hh
 src/Modules/OutModel/OutModelMps.cc
 src/Modules/OutModel/OutModelMps.hh
+src/Modules/OutModel/OutModelNl.cc
+src/Modules/OutModel/OutModelNl.hh
 src/Modules/Precompiler/Precompiler.cc
 src/Modules/Precompiler/Precompiler.hh
 src/Modules/Precompiler/_PreScanner.cc

@@ -201,11 +201,55 @@ namespace cmpl
     public:
         static void divN(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2);			///< division of numbers (a1 and a2 must be TP_INT, TP_REAL or TP_INFINITE)
     protected:
-        virtual void divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) { }           ///< division for formula
+        virtual void divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev);              ///< division for formula
 
         // pow
     protected:
         static void pow(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2);             ///< call function pow() for two arbitrary values
+
+        // general non-linear expressions
+        /**
+         * divide factor of a formula by a number
+         * @param ctx			execution context
+         * @param se			syntax element id of operation
+         * @param f             factor to change, can be TP_EMPTY for factor 1
+         * @param n             divisor (must be numeric and not 0)
+         */
+        static void divFactor(ExecContext *ctx, unsigned se, CmplVal& f, CmplVal *n);
+
+        /**
+         * get divisor for the division of a linear or quadratic formula by a number
+         * @param ctx			execution context
+         * @param se			syntax element id of operation
+         * @param a2            second argument of the division
+         * @param n             return of divisor
+         * @return              true if n is filled / false if a2 is not a number (or in case of error)
+         */
+        static bool getDivisor(ExecContext *ctx, unsigned se, CmplVal *a2, CmplVal& n);
+
+        /**
+         * get value as argument for a general non-linear expression
+         * @param ctx			execution context
+         * @param se			syntax element id of operation
+         * @param a             value
+         * @param res           return of argument
+         * @return              false if value is not suitable (error message is already given)
+         */
+        static bool nonLinearArg(ExecContext *ctx, unsigned se, CmplVal *a, CmplVal& res);
+
+    public:
+        /**
+         * construct general non-linear expression
+         * @param ctx			execution context
+         * @param res			store for result value
+         * @param se			syntax element id of operation
+         * @param op            operation or function
+         * @param a1            first argument
+         * @param a2            second argument / NULL: operation or function has only one argument
+         */
+        static void nonLinear(ExecContext *ctx, CmplVal *res, unsigned se, ValFormulaNonLinear::Oper op, CmplVal *a1, CmplVal *a2 = NULL);
+
+    protected:
 
         // compare
         static void comp(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2, bool ge, bool le, bool neg, bool cont);	///< compare of two arbitrary values
@@ -303,6 +347,16 @@ namespace cmpl
         void minusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;               ///< minus for formula
         void multF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool noReuseArg = false) override;	///< multiplication for formula
 
+        /**
+         * division for formula
+         * @param ctx			execution context
+         * @param res			store for result definition set
+         * @param se			syntax element id of operation
+         * @param a2			argument two
+         * @param rev			divide a2 by this
+         */
+        void divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;                 ///< division for formula
+
     };
 
 
@@ -371,6 +425,16 @@ namespace cmpl
         void minusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;               ///< minus for formula
         void multF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool noReuseArg = false) override;	///< multiplication for formula
 
+        /**
+         * division for formula
+         * @param ctx			execution context
+         * @param res			store for result definition set
+         * @param se			syntax element id of operation
+         * @param a2			argument two
+         * @param rev			divide a2 by this
+         */
+        void divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;                 ///< division for formula
+
     };
 
 
@@ -437,6 +501,16 @@ namespace cmpl
         void plusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2) override;                          ///< addition for formula
         void minusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;               ///< minus for formula
         void multF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool noReuseArg = false) override;	///< multiplication for formula
+
+        /**
+         * division for formula
+         * @param ctx			execution context
+         * @param res			store for result definition set
+         * @param se			syntax element id of operation
+         * @param a2			argument two
+         * @param rev			divide a2 by this
+         */
+        void divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;                 ///< division for formula
 
         /**
          * add or substract of formulas
@@ -658,6 +732,65 @@ namespace cmpl
 
 
     /**
+     * formula for general non-linear expression
+     */
+    class ValFormulaNonLinearOp : public ValFormulaNonLinear, public OperationBase
+    {
+    public:
+        /**
+         * copy constructor
+         * @param f			source formula
+         */
+        inline ValFormulaNonLinearOp(ValFormulaNonLinear *f): ValFormulaNonLinear(f)			{ }
+
+        /**
+         * constructor
+         * @param se        id of syntax element in the cmpl text creating this formula value
+         * @param op        operation or function
+         * @param a1        first argument
+         * @param a2        second argument / NULL: only one argument
+         */
+        inline ValFormulaNonLinearOp(unsigned se, Oper op, const CmplVal *a1, const CmplVal *a2 = NULL): ValFormulaNonLinear(se, op, a1, a2)   { }
+
+        /**
+         * check whether this formula has its canonical form
+         * @param chg   change this to canonical form if it is necessary and possible
+         * @return      return whether formula has now a canonical form
+         */
+        bool canonicalForm(bool chg) override           { return false; }       // canonical form not implemented for this type of formula
+
+
+        /************** overwritten functions of OperationBase **********/
+    public:
+        /**
+         * get priority of calling the binary operation at this formula object
+         * @param op			operation code (binary operation)
+         * @param fa			this is the first argument of the operation
+         * @param oa			other argument of the operation
+         * @return				priority level to call execution of the operation at this instead of the other argument (at least 2), or 0 if the formula doesn't implement the operation
+         */
+        unsigned formulaOperPrio(unsigned short op, bool fa, CmplVal *oa) override;
+
+        void negF(ExecContext *ctx, CmplVal *res, unsigned se) override;                                        ///< negation of formula
+        void plusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2) override;                          ///< addition for formula
+        void minusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;               ///< minus for formula
+        void multF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool noReuseArg = false) override;	///< multiplication for formula
+
+    private:
+        /**
+         * append further argument to a sum or product, or construct a new one with this as first argument
+         * @param ctx			execution context
+         * @param res			store for result value
+         * @param se			syntax element id of operation
+         * @param op            operation (operAdd or operMul)
+         * @param a2            further argument
+         * @param noReuse       don't change this object, even if it has only one reference
+         */
+        void append(ExecContext *ctx, CmplVal *res, unsigned se, Oper op, CmplVal *a2, bool noReuse);
+    };
+
+
+    /**
      * formula of values connected by logical operations
      */
     class ValFormulaLogConOp : public ValFormulaLogCon, public OperationBase
@@ -797,6 +930,16 @@ namespace cmpl
         void plusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2) override;                          ///< addition for formula
         void minusF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;               ///< minus for formula
         void multF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool noReuseArg = false) override;	///< multiplication for formula
+
+        /**
+         * division for formula
+         * @param ctx			execution context
+         * @param res			store for result definition set
+         * @param se			syntax element id of operation
+         * @param a2			argument two
+         * @param rev			divide a2 by this
+         */
+        void divF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool rev) override;                 ///< division for formula
 
         void compF(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a2, bool ge, bool le, bool neg) override;	///< compare for formula
 

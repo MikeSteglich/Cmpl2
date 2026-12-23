@@ -142,6 +142,10 @@ namespace cmpl
      */
     unsigned LinearVarProd::remodelCon(Interpreter *modp, OptModel *om, OptCon *oc)
     {
+        // general non-linear models can contain any products, so no decomposition is needed if no linearization is requested
+        if (om->nonLinear() && _prodLinearLvl <= 0)
+            return 0;
+
         CmplVal& rv = oc->value();
         if (rv.t == TP_FORMULA && !(rv.valFormula()->linearConstraint()))
             return remodelRecVarProd(modp, om, rv.valFormula());

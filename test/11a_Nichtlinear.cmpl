@@ -1,0 +1,18 @@
+// test for general nonlinear expressions (export in nl format)
+
+var:
+	x: real[0.1..10];
+	y: real[0.1..10];
+	i: integer[0..10];		// only linear
+	k: integer[1..5];		// nonlinear only in the objective
+	b: binary;
+obj:
+	f: exp(x/2) + 1/y + (k - 2.5)^2/(k + 1) + 3*i - b + 7 -> min;
+con:
+	c1: x^0.5 * y^1.5 >= 2;
+	c2: 1 <= ln(x) + 2*sqrt(y) - i/4 <= 8;
+	c3: 2^x + x^y <= 500;
+	c4: abs(x - y) + sin(x)*cos(y) + tan(x/10) + lg(y) + ld(x + 1) <= 50;
+	c5: sinh(x/10) + cosh(y/10) + tanh(x) + atan(y) + asin(x/10) + acos(y/10) <= 20;
+	c6: (2*x + 3*y - 1)/4 + (x*y)/2 <= 30;
+	c7: x + i + 2*b >= 1.5;

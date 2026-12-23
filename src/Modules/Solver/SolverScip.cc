@@ -113,7 +113,7 @@ void SolverScip::run()
         setBinFullName();
 
         PROTO_OUTL("SolverScip: writing instance file " << moduleName());
-        writeInstanceFile("-mps-format scip -mps-format-sos cplex -mps-format-qp cplex");
+        writeInstanceFile("-mps-format scip -mps-format-sos cplex -mps-format-qp cplex -nl-format scip");
 
         PROTO_OUTL("SolverScip: solving instance" << moduleName());
 
@@ -199,7 +199,7 @@ void SolverScip::readSolFile(Solution* sol,  OptModel* om) {
     if ( om->modelProp().modelType() == OptModel::ModelType::modelTypeMIQP || om->modelProp().modelType() == OptModel::ModelType::modelTypeQP )
         isQP = true;
 
-    LinearModel *lm = om->getRowModel( isQP );
+    LinearModel *lm = (om->nonLinear() ? (LinearModel *)om->getNLModel() : om->getRowModel( isQP ));
 
     for (unsigned long j=0; j<sol->nrOfVariables(); j++) {
         SolutionElement solElem;

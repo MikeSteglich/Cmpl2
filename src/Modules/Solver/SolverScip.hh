@@ -94,6 +94,11 @@ protected:
      */
     virtual void usage(ostream& s);
 
+    /**
+     * @brief solver can solve general nonlinear models (they are given as nl file)
+     */
+    virtual bool supportsNonLinear() const      { return true; }
+
 private:
     /**
       * @brief generates the the solver specific command line for the solver

@@ -49,6 +49,7 @@ namespace cmpl
         _configFileLoc = LocationInfo(PositionInfo(POSITION_TYPE_DESCR, "default for solver selection config file"));
 
         _export = false;
+        _exportNl = false;
         _varProdLinear = false;
 
         _modelTypes = {
@@ -102,6 +103,11 @@ namespace cmpl
             case OPTION_EXT_EXEC_SOLVERSEL_EXPORT:
                 if (!opt->neg())
                     _export = true;
+                return true;
+
+            case OPTION_EXT_EXEC_SOLVERSEL_EXPORT_NL:
+                if (!opt->neg())
+                    _export = _exportNl = true;
                 return true;
 
             case OPTION_EXT_EXEC_SOLVERSEL_VARPRODLINEAR:
@@ -239,6 +245,7 @@ namespace cmpl
         _cache[_kwlast] = false;
         _cache[_kwelse] = false;
         _cache[_kwexport] = _export;
+        _cache[_kwexportnl] = _exportNl;
         _cache[_kwlinear] = _varProdLinear;
 
         while (getline(*conf, line)) {
@@ -598,7 +605,9 @@ namespace cmpl
     void SolverSelect::initModelType(OptModel *om)
     {
         OptModel::Properties& prop = om->modelProp();
-        if (prop.vartypes == 0)
+        if (prop.nonlinear)
+            _omType = OptModel::modelTypeNL;
+        else if (prop.vartypes == 0)
             _omType = (prop.varprodReal ? OptModel::modelTypeQP : OptModel::modelTypeLP);
         else
             _omType = (prop.varprodReal ? OptModel::modelTypeMIQP : OptModel::modelTypeMIP);
@@ -670,7 +679,8 @@ namespace cmpl
                 break;
 
             case OptModel::modelTypeNL:
-                return false;   // no other non-linear model type implemented yet
+                // every model with general non-linear expressions, without or with integer variables
+                return (_omType == OptModel::modelTypeNL);
         }
 
         return false;

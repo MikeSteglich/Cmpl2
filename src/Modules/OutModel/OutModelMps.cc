@@ -369,6 +369,9 @@ namespace cmpl
             if (om->cols().size()==0 )
                   _ctrl->errHandler().internalError("Cannot write MPS file because no model has been generated");
 
+            if (om->nonLinear())
+                _ctrl->errHandler().internalError("Cannot write MPS file because the model has general nonlinear expressions, please use option -nl for export");
+
             GET_DATA(SyntaxElements, se);
             if (se)
                 _syntaxStructure = se->getRoot();

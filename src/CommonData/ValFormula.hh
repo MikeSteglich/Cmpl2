@@ -34,6 +34,8 @@
 
 
 #include <cstdint>
+#include <cmath>
+#include <set>
 #include "CmplVal.hh"
 #include "OptModel.hh"
 
@@ -206,6 +208,55 @@ namespace cmpl
          * @param qp            quadratic rows allowed
          */
         virtual void fillRhsInLinearModelIntern(unsigned long row, LinearModel::Coefficient *rhs, bool lhs, bool qp)					{ throw NonLinearModelException(row); }
+
+
+        /************** functions for non-linear model **********/
+
+        /**
+         * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+         * @param row           row to add to
+         * @param factor        factor for this formula
+         * @return              false if formula is not suitable (logical or conditional)
+         */
+        virtual bool splitNL(NLModel::Row& row, realType factor) const                      { return false; }
+
+        /**
+         * split a value as with splitNL() for formulas
+         * @param v             value (formula, optimization variable or scalar number)
+         * @param row           row to add to
+         * @param factor        factor for the value
+         * @return              false if value is not suitable
+         */
+        static bool splitNL(const CmplVal& v, NLModel::Row& row, realType factor);
+
+        /**
+         * fill row of a non-linear model from this formula used as constraint or objective
+         * @param row           row to fill
+         * @param mode          mode to fill (as in fillModeRhsInLinearModel())
+         * @return              false if formula is not suitable
+         */
+        virtual bool fillNLRow(NLModel::Row& row, char *mode) const                         { *mode = 'N'; return splitNL(row, 1); }
+
+        /**
+         * compute numeric value for given values of the optimization variables
+         * @param vals          values by identy number of the variable - 1
+         * @return              value (NaN if not defined)
+         */
+        virtual realType evaluate(const vector<realType>& vals) const                       { return NAN; }
+
+        /**
+         * compute numeric value as with evaluate() for formulas
+         * @param v             value (formula, optimization variable or scalar number)
+         * @param vals          values by identy number of the variable - 1
+         * @return              value (NaN if not defined)
+         */
+        static realType evaluate(const CmplVal& v, const vector<realType>& vals);
+
+        /**
+         * collect all optimization variables used in this formula
+         * @param vars          set to insert in
+         */
+        void collectVars(set<OptVar *>& vars) const;
 
 
         //TODO: andere virtuelle Funktionen fuer Zugriff, soweit ausserhalb Interpreter-Modul benoetigt
@@ -421,6 +472,20 @@ namespace cmpl
          */
         void write(ostream& ostr, ModuleBase *modp, int mode = 0) const override     { ostr << "<f-v: "; if (_factor) { _factor.write(ostr, modp, 1); ostr << '*'; } _optVar.write(ostr, modp, 1); ostr << '>'; }
 
+        /**
+         * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+         * @param row           row to add to
+         * @param factor        factor for this formula
+         * @return              false if formula is not suitable (logical or conditional)
+         */
+        bool splitNL(NLModel::Row& row, realType factor) const override;
+
+        /**
+         * compute numeric value for given values of the optimization variables
+         * @param vals          values by identy number of the variable - 1
+         */
+        realType evaluate(const vector<realType>& vals) const override;
+
 
         /************** filling linear model **********/
     public:
@@ -532,6 +597,20 @@ namespace cmpl
          * @param mode			mode for output: 0=direct; 1=part of other value
          */
         void write(ostream& ostr, ModuleBase *modp, int mode = 0) const override    { ostr << "<f-vp: "; if (_factor) { _factor.write(ostr, modp, 1); } for (unsigned i = 0; i < _optVars.size(); i++) { ostr << '*'; _optVars[i].write(ostr, modp, 1); } ostr << '>'; }
+
+        /**
+         * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+         * @param row           row to add to
+         * @param factor        factor for this formula
+         * @return              false if formula is not suitable (logical or conditional)
+         */
+        bool splitNL(NLModel::Row& row, realType factor) const override;
+
+        /**
+         * compute numeric value for given values of the optimization variables
+         * @param vals          values by identy number of the variable - 1
+         */
+        realType evaluate(const vector<realType>& vals) const override;
 
 
         /************** filling linear model **********/
@@ -699,6 +778,20 @@ namespace cmpl
          */
         void write(ostream& ostr, ModuleBase *modp, int mode = 0) const override     { ostr << "<f-lc: "; if (_constTerm) { _constTerm.write(ostr, modp, 1); } for (unsigned i = 0; i < _terms.size(); i += 2) { ostr << " + "; if (_terms[i]) { _terms[i].write(ostr, modp, 1); ostr << '*'; } _terms[i+1].write(ostr, modp, 1); } ostr << '>'; }
 
+        /**
+         * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+         * @param row           row to add to
+         * @param factor        factor for this formula
+         * @return              false if formula is not suitable (logical or conditional)
+         */
+        bool splitNL(NLModel::Row& row, realType factor) const override;
+
+        /**
+         * compute numeric value for given values of the optimization variables
+         * @param vals          values by identy number of the variable - 1
+         */
+        realType evaluate(const vector<realType>& vals) const override;
+
 
         /************** filling linear model **********/
     public:
@@ -735,6 +828,141 @@ namespace cmpl
          * check if this row is quadratic, with no other non-linearities
          */
         bool checkQP();
+    };
+
+
+    /**
+     * formula for general non-linear expression, as tree of operations and functions
+     */
+    class ValFormulaNonLinear : public ValFormula
+    {
+    public:
+        /**
+         * operation or function
+         */
+        enum Oper {
+            operAdd,                        ///< sum of all arguments
+            operNeg,                        ///< negation (one argument)
+            operMul,                        ///< product of all arguments
+            operDiv,                        ///< division (two arguments)
+            operPow,                        ///< power (two arguments)
+
+            funcSqrt,                       ///< functions with one argument, named as in cmpl
+            funcExp,
+            funcLn,
+            funcLg,
+            funcLd,
+            funcSin,
+            funcCos,
+            funcTan,
+            funcAsin,
+            funcAcos,
+            funcAtan,
+            funcSinh,
+            funcCosh,
+            funcTanh,
+            funcAbs,
+        };
+
+    protected:
+        Oper _oper;                         ///< operation or function
+        vector<CmplValAuto> _args;          ///< arguments, every can be TP_INT, TP_REAL, TP_OPT_VAR or TP_FORMULA (with numeric value, but not ValFormulaCond)
+
+    public:
+        /**
+         * copy constructor
+         * @param f			source formula
+         */
+        inline ValFormulaNonLinear(ValFormulaNonLinear *f): ValFormula(f->syntaxElem()), _oper(f->_oper), _args(f->_args)      { }
+
+        /**
+         * constructor
+         * @param se        id of syntax element in the cmpl text creating this formula value
+         * @param op        operation or function
+         * @param a1        first argument
+         * @param a2        second argument / NULL: only one argument
+         */
+        inline ValFormulaNonLinear(unsigned se, Oper op, const CmplVal *a1, const CmplVal *a2 = NULL): ValFormula(se), _oper(op)       { addArg(a1); if (a2) addArg(a2); }
+
+        /**
+         * get operation or function
+         */
+        inline Oper oper() const                        { return _oper; }
+
+        /**
+         * get arguments
+         */
+        inline const vector<CmplValAuto>& args() const  { return _args; }
+
+        /**
+         * get name of the operation or function
+         */
+        static const char *operName(Oper op);
+
+        /**
+         * get whether this formula is suitable for optimization row (linear or non-linear)
+         * @param obj			true: as objective / false: as constraint
+         * @return
+         */
+        bool canOptRow(bool obj) const override         { return true; }
+
+        /**
+         * set model properties from this constraint
+         * @param prop          properties of optimization model
+         */
+        void setModelProperties(OptModel::Properties& prop) const override;
+
+        /**
+         * get count of direct parts of the formula
+         */
+        unsigned partCount() const override             { return _args.size(); }
+
+        /**
+         * get direct part
+         * @param i     number of part
+         * @return
+         */
+        CmplVal *getPart(unsigned i) override           { return (i < _args.size() ? &(_args[i]) : NULL); }
+
+        /**
+         * check whether this is equal to second formula (formulas should be in canonical form)
+         * @param f2    second formula
+         * @return
+         */
+        bool equals(ValFormula *f2) override;
+
+        /**
+         * get hash for formula
+         */
+        size_t formulahash() override;
+
+        /**
+         * split this formula in its linear part and a sum of non-linear terms, and add it to a row of a non-linear model
+         * @param row           row to add to
+         * @param factor        factor for this formula
+         * @return              false if formula is not suitable (logical or conditional)
+         */
+        bool splitNL(NLModel::Row& row, realType factor) const override;
+
+        /**
+         * compute numeric value for given values of the optimization variables
+         * @param vals          values by identy number of the variable - 1
+         */
+        realType evaluate(const vector<realType>& vals) const override;
+
+        /**
+         * write contents of the object to a stream
+         * @param modp			calling module
+         * @param mode			mode for output: 0=direct; 1=part of other value
+         */
+        void write(ostream& ostr, ModuleBase *modp, int mode = 0) const override;
+
+    protected:
+        /**
+         * append argument
+         * @param a         argument
+         */
+        inline void addArg(const CmplVal *a)            { _args.emplace_back(); _args.back().copyFrom(a, true, false); }
     };
 
 
@@ -853,6 +1081,14 @@ namespace cmpl
          * @param mode			mode for output: 0=direct; 1=part of other value
          */
         void write(ostream& ostr, ModuleBase *modp, int mode = 0) const override    { ostr << "<f-cmp: "; _leftSide.write(ostr, modp, 1); ostr << (_compNeg ? (_compGe ? (_compLe ? " <> " : " < ") : " > ") : (_compGe ? (_compLe ? " = " : " >= ") : " <= ")); _rightSide.write(ostr, modp, 1); ostr << '>'; }
+
+        /**
+         * fill row of a non-linear model from this formula used as constraint or objective
+         * @param row           row to fill
+         * @param mode          mode to fill (as in fillModeRhsInLinearModel())
+         * @return              false if formula is not suitable
+         */
+        bool fillNLRow(NLModel::Row& row, char *mode) const override;
 
 
         /************** filling linear model **********/
@@ -1001,6 +1237,14 @@ namespace cmpl
          * @param mode			mode for output: 0=direct; 1=part of other value
          */
         void write(ostream& ostr, ModuleBase *modp, int mode = 0) const override    { ostr << "<f-obj: "; _formula.write(ostr, modp, 1); ostr << " -> " << (_maximize ? "max" : "min") << '>'; }
+
+        /**
+         * fill row of a non-linear model from this formula used as constraint or objective
+         * @param row           row to fill
+         * @param mode          mode to fill (as in fillModeRhsInLinearModel())
+         * @return              false if formula is not suitable
+         */
+        bool fillNLRow(NLModel::Row& row, char *mode) const override;
 
 
         /************** filling linear model **********/

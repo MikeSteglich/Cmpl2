@@ -62,6 +62,7 @@ namespace cmpl
 #define IO_FILE_STANDARD_EXTDATA	"{}.extdata"		///< output file with extern data info
 #define IO_FILE_STANDARD_OOPT       "{}.opt"            ///< output file with command line options
 #define IO_FILE_STANDARD_MPS		"{}.mps"			///< model output mps or free mps file
+#define IO_FILE_STANDARD_NL			"{}.nl"				///< model output AMPL nl file
 #define IO_FILE_STANDARD_OSIL		"{}.osil"			///< model output osil file
 #define IO_FILE_STANDARD_MATRIX		"{}.mat"			///< model output  matrix file
 #define IO_FILE_STANDARD_ERROR		"{}.err"			///< error file

@@ -296,6 +296,56 @@ namespace cmpl
 
 
 
+    /****** NLModel ****/
+
+    /**
+     * fill rows from source optimization model _om
+     */
+    void NLModel::fill()
+    {
+        ValueTreeRoot& rw = _om->rows();
+        ValueTreeRoot& cl = _om->cols();
+
+        _coeffs = new vector<Coefficient>[rw.size()];
+        _rhs = new Coefficient[rw.size()];
+        _mode = new char[rw.size()];
+        _nlRows.resize(rw.size());
+
+        for (unsigned long r = 1; r <= rw.size(); r++) {
+            _rhs[r-1].init(r);
+            _mode[r-1] = 0;
+
+            ValueTreeElem *vte = rw.getElem(r);
+            if (vte) {
+                OptCon *oc = dynamic_cast<OptCon *>(vte);
+                ValFormula *frm = (oc ? oc->formula() : NULL);
+                if (!frm)
+                    throw NonLinearModelException(r);
+
+                Row& row = _nlRows[r-1];
+                if (!frm->fillNLRow(row, _mode + r - 1))
+                    throw NonLinearModelException(r);
+
+                _rhs[r-1].rCoeff = (row.constant ? -row.constant : 0);
+
+                for (auto& c : row.lin) {
+                    if (c.second != 0)
+                        _coeffs[r-1].push_back(Coefficient(c.first, c.second));
+                    ((OptVar *)(cl.getElem(c.first)))->setUsedByCon(1);
+                }
+
+                for (Term& t : row.terms) {
+                    set<OptVar *> vars;
+                    t.expr->collectVars(vars);
+                    for (OptVar *v : vars)
+                        v->setUsedByCon(1);
+                }
+            }
+        }
+    }
+
+
+
     /****** OptModel ****/
 
     /**
@@ -318,7 +368,8 @@ namespace cmpl
         modp->ctrl()->runExtension(modp, EXT_STEP_INTERPRET_MODELPROP, &_prop);
 
         _prop.init = true;
-        PROTO_MOD_OUTL(modp, "Model type: " << _prop.modelType() << " (vartypes:" << _prop.vartypes << ", conditions:" << _prop.conditions << ", varprodInt:" << _prop.varprodInt << ", varprodReal:" << _prop.varprodReal << ", sos:" << _prop.sos << ")");
+        _nonLinear = (_prop.nonlinear > 0);
+        PROTO_MOD_OUTL(modp, "Model type: " << _prop.modelType() << " (vartypes:" << _prop.vartypes << ", conditions:" << _prop.conditions << ", varprodInt:" << _prop.varprodInt << ", varprodReal:" << _prop.varprodReal << ", nonlinear:" << _prop.nonlinear << ", sos:" << _prop.sos << ")");
     }
 
 
@@ -364,6 +415,9 @@ namespace cmpl
 
         if (_modRow)
             delete _modRow;
+
+        if (_modNL)
+            delete _modNL;
     }
 
 

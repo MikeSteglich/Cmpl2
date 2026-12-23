@@ -354,15 +354,23 @@ bool Solver::isImplemented(string solverName){
 }
 
 /**
- * @brief writes the generated Mps into the tmp folder
+ * @brief writes the generated Mps into the tmp folder (or nl file, if the model is general nonlinear)
  */
 void Solver::writeInstanceFile(string opts) {
     deleteTmpFiles();
 
+    GET_DATA(OptModel,om);
+    bool nl = om->nonLinear();
+    if (nl && !supportsNonLinear())
+        _ctrl->errHandler().internalError( _ctrl->printBuffer("%s cannot solve a general nonlinear model, please use a solver for nonlinear models (e.g. -solver scip)", _solverName.c_str()) );
+
+    if (nl)
+        _instanceFileName = _instanceBaseName+".nl";
+
     CmdLineOptList clOpts;
     PositionInfo pos(POSITION_TYPE_DESCR, "(internal)");
 
-    opts += _ctrl->printBuffer(" -fms %s", _instanceFileName.c_str());
+    opts += _ctrl->printBuffer((nl ? " -nls %s" : " -fms %s"), _instanceFileName.c_str());
 
     if (_isSilent)
         opts += "  -silent";
@@ -371,10 +379,10 @@ void Solver::writeInstanceFile(string opts) {
         opts += " -int-relax";
 
     clOpts.addOption(opts, pos);
-    _ctrl->runModuleFunc("writeMps", &clOpts);
+    _ctrl->runModuleFunc((nl ? "writeNl" : "writeMps"), &clOpts);
 
     if (!FileBase::exists(_instanceFileName)) {
-        _ctrl->errHandler().internalError( _ctrl->printBuffer("MPS file %s does not exist", _instanceFileName.c_str())  );
+        _ctrl->errHandler().internalError( _ctrl->printBuffer("Instance file %s does not exist", _instanceFileName.c_str())  );
     }
 
 }
@@ -385,6 +393,13 @@ void Solver::writeInstanceFile(string opts) {
 void Solver::deleteTmpFiles() {
     if (FileBase::exists(_instanceFileName))
         remove(_instanceFileName.c_str());
+
+    // files with names for nl file
+    for (const char *ext : { ".col", ".row" }) {
+        string nameFile = _instanceBaseName+ext;
+        if (FileBase::exists(nameFile))
+            remove(nameFile.c_str());
+    }
 
     if (FileBase::exists(_instanceSolName))
         remove(_instanceSolName.c_str());

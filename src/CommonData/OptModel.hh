@@ -48,6 +48,7 @@ using namespace std;
 namespace cmpl
 {
     class OptModel;
+    class ValFormula;
 
 
     /**
@@ -197,6 +198,11 @@ namespace cmpl
          * model is quadratic
          */
         virtual bool quadratic() const                          { return false; }
+
+        /**
+         * model is a general non-linear model (is NLModel)
+         */
+        virtual bool nonLinear() const                          { return false; }
     };
 
 
@@ -270,6 +276,66 @@ namespace cmpl
 
 
     /**
+     * class for general non-linear model by rows, as extension to linear model.
+     * Every row is split in its linear part (coefficients and right hand side as in the linear model) and a sum of non-linear terms.
+     */
+    class NLModel : public LinearModel
+    {
+        friend class OptModel;
+
+    public:
+        /**
+         * non-linear term of a row
+         */
+        struct Term
+        {
+            realType factor;                            ///< factor for the expression
+            const ValFormula *expr;                     ///< non-linear expression (is owned by the formula of the row)
+
+            /**
+             * constructor
+             */
+            inline Term(realType f, const ValFormula *e): factor(f), expr(e)        { }
+        };
+
+        /**
+         * one row, split in linear and non-linear part
+         */
+        struct Row
+        {
+            map<unsigned long, realType> lin;           ///< linear coefficients by identy number of column (can be 0 if terms cancel each other out)
+            realType constant = 0;                      ///< constant term
+            vector<Term> terms;                         ///< non-linear terms
+        };
+
+    protected:
+        vector<Row> _nlRows;                            ///< all rows of the model
+
+        /**
+         * fill rows from source optimization model _om
+         */
+        void fill() override;
+
+        /**
+         * constructor
+         */
+        NLModel(OptModel *om): LinearModel(om, false, false)        { fill(); }
+
+    public:
+        /**
+         * get whether model can have non-linear terms
+         */
+        bool nonLinear() const override             { return true; }
+
+        /**
+         * get row
+         * @param r             index of row (identy number - 1)
+         */
+        const Row& row(unsigned long r) const       { return _nlRows[r]; }
+    };
+
+
+    /**
      * <code>NonLinearModelException</code> is thrown if tried to fill <code>LinearModel</code> for an <code>OptModel</code> object containing non linear constraints.
      * if a quadratic model is allowed, then thrown if the model ist also no quadratic model.
      */
@@ -320,8 +386,7 @@ namespace cmpl
             modelTypeQP,                ///< continuos quadratic
             modelTypeMIQP,              ///< mixed integer quadratic
 
-            //TODO: non-linear types
-            modelTypeNL,                ///< other non-linear type
+            modelTypeNL,                ///< general non-linear (continuos or with integer variables)
         };
 
         /**
@@ -334,7 +399,7 @@ namespace cmpl
             int condDepVal = 0;                 ///< values dependent of conditions: 0:no / -1:only already linearized / 1:yes and handling still necessary
             int varprodInt = 0;                 ///< products of optimization variables with one integer operand: 0:no / 1:only with one binary / 2:also with integer other than binary
             int varprodReal = 0;                ///< products of optimization variables with both continuos variables: 0:no / 1:yes
-            // TODO: other non-linear properties
+            int nonlinear = 0;                  ///< general non-linear expressions, other than products of optimization variables: 0:no / 1:yes
 
             // properties from extension modules (for each such property: 0:extension not used / <0:used but already linearized / >0:used and handling still necessary
             int sos = 0;                        ///< SOS or SOS2
@@ -342,12 +407,12 @@ namespace cmpl
             /**
              * reset all properties
              */
-            void reset()            { init = false; vartypes = 0; conditions = 0; condDepVal = 0; varprodInt = 0; varprodReal = 0; sos = 0; }
+            void reset()            { init = false; vartypes = 0; conditions = 0; condDepVal = 0; varprodInt = 0; varprodReal = 0; nonlinear = 0; sos = 0; }
 
             /**
              * get whether model is linear
              */
-            bool linear()           { return (init && !conditions && condDepVal <= 0 && !varprodInt && !varprodReal && sos <= 0); }
+            bool linear()           { return (init && !conditions && condDepVal <= 0 && !varprodInt && !varprodReal && !nonlinear && sos <= 0); }
 
             /**
              * get whether model has products of optimization variables
@@ -372,7 +437,7 @@ namespace cmpl
             /**
              * get model type (type with least linearizations)
              */
-            ModelType modelType()   { return (!init ? modelTypeUnknown : (vartypes > 0 || conditions > 0 || condDepVal > 0 || varprodInt > 0 || sos > 0 ? (varprodInt || varprodReal ? modelTypeMIQP : modelTypeMIP) : (varprodReal ? modelTypeQP : modelTypeLP))); }
+            ModelType modelType()   { return (!init ? modelTypeUnknown : nonlinear ? modelTypeNL : (vartypes > 0 || conditions > 0 || condDepVal > 0 || varprodInt > 0 || sos > 0 ? (varprodInt || varprodReal ? modelTypeMIQP : modelTypeMIP) : (varprodReal ? modelTypeQP : modelTypeLP))); }
         };
 
 
@@ -385,8 +450,11 @@ namespace cmpl
 
         LinearModel *_modCol;							///< linear model per column; only filled from _cols and _rows if needed for output
         LinearModel *_modRow;							///< linear model per row; only filled from _cols and _rows if needed for output
+        NLModel *_modNL;                                ///< non-linear model per row; only filled from _cols and _rows if needed for output
 
-        unsigned long _objIdx;
+        bool _nonLinear;                                ///< model has general non-linear expressions (remains set while remodeling, other than the properties in _prop)
+
+        unsigned long _objIdx;                          ///< index of the used objective / (unsigned long)-1: no objective
         string _objName;
         string _objSense;
 
@@ -406,7 +474,7 @@ namespace cmpl
          * @param m         module name
          * @param data      main data object
          */
-        OptModel(const char *m, MainData *data): MainData::DataBase(m, data), _cols(TP_OPT_VAR), _rows(TP_OPT_CON), _modCol(NULL), _modRow(NULL)
+        OptModel(const char *m, MainData *data): MainData::DataBase(m, data), _cols(TP_OPT_VAR), _rows(TP_OPT_CON), _modCol(NULL), _modRow(NULL), _modNL(NULL), _nonLinear(false), _objIdx((unsigned long)-1)
               { _prop.reset(); _exportOnly=false; }
 
         /**
@@ -438,6 +506,17 @@ namespace cmpl
          * @param qp            allow also quadratic model (returned as QLinearModel)
          */
         LinearModel *getRowModel(bool qp = false)				{ if (!_modRow) { _modRow = (qp && _prop.hasVarProd() ? new QLinearModel(this, false) : new LinearModel(this, false)); } return _modRow; }
+
+
+        /**
+         * get general non-linear model per row (can be used for every type of model)
+         */
+        NLModel *getNLModel()                                   { if (!_modNL) { _modNL = new NLModel(this); } return _modNL; }
+
+        /**
+         * get whether the model has general non-linear expressions (other than products of optimization variables)
+         */
+        bool nonLinear() const                                  { return _nonLinear; }
 
 
         /**
