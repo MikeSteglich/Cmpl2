@@ -266,7 +266,8 @@ void SolverHiGHS::readSolFile(Solution* sol) {
                     solution.setStatus(solStat);
                 }
 
-                if (lineNr==8) {
+                // without a solution the objective value can be "inf" or "-inf" (e.g. infeasible integer models)
+                if (lineNr==8 && sol->nrOfSolutions()>0) {
                     if (solList.size()>=6) {
                         double objVal;
                         if (!StringStore::toDouble(solList[solList.size()-1],objVal))
