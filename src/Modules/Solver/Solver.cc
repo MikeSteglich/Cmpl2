@@ -151,6 +151,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
 #define OPTION_SOLVER_DISPLAY       30
 #define OPTION_SOLVER_INTEGERRELAXATION          40
 #define OPTION_OUT_MODEL_MPS_ADD_CON_UV         50
+#define OPTION_SOLVER_THREADS       60
 
 
 
@@ -173,6 +174,8 @@ void Solver::regModOptions(vector<CmdLineOptList::RegOption> &modOptReg)
     REG_CMDL_OPTION( OPTION_SOLVER_INTEGERRELAXATION, "int-relax", 0, 0, CMDL_OPTION_NEG_DELIV, false );
 
     REG_CMDL_OPTION( OPTION_OUT_MODEL_MPS_ADD_CON_UV, "add-con-uv", 0, 1, CMDL_OPTION_NEG_NO_ARG, true );
+
+    REG_CMDL_OPTION( OPTION_SOLVER_THREADS, "solver-threads", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
 
 
 
@@ -255,6 +258,12 @@ bool Solver::parseOption(int ref, int prio, CmdLineOptList::SingleOption *opt)
                         _addConForUnusedVar = 0;
                 }
                 return true;
+
+    case OPTION_SOLVER_THREADS:
+        // the argument is checked in solverThreads(), so that an error is only reported by the module of the used solver
+        _solverThreadsArg = (opt->neg() ? "" : (*opt)[0]);
+        _solverThreadsLoc = opt->loc(true);
+        return true;
      }
     return false;
 }
@@ -269,6 +278,9 @@ void Solver::usage(ostream& s)
 
     s << "  -solver <solverName>                       specifies the Solver to be invoked" << endl;
     s << "  -opt <solverName> [<option>[=<val>] ...]   specifies the Solver to be invoked" << endl;
+    s << "  -solver-threads <n>                        number of threads used by the solver, only for HiGHS and SCIP" << endl;
+    s << "                                             (n>1: HiGHS with parallel search, SCIP with concurrent solving)" << endl;
+    s << "                                             (default: no parallel search and no concurrent solving)" << endl;
 }
 
 
@@ -437,6 +449,28 @@ string Solver::fullName(MainControl *ctrl, string name) {
 }
 
 /**
+ * @brief number of threads for the solver specified by the option -solver-threads (with check of the argument)
+ * @return          number of threads / 0: not specified
+ */
+int Solver::solverThreads() {
+    if (_solverThreadsArg.empty())
+        return 0;
+
+    int maxThreads = maxSolverThreads();
+    if (!maxThreads) {
+        _ctrl->errHandler().error(ERROR_LVL_WARN, _ctrl->printBuffer("Option -solver-threads is not supported for solver %s and is ignored, please use -opt", _solverName.c_str()), _solverThreadsLoc);
+        return 0;
+    }
+
+    bool digits = (_solverThreadsArg.find_first_not_of("0123456789") == string::npos);
+    int threads = (digits && _solverThreadsArg.size() <= 6 ? stoi(_solverThreadsArg) : 0);
+    if (threads < 1 || threads > maxThreads)
+        _ctrl->errHandler().error(ERROR_LVL_FATAL, _ctrl->printBuffer("Argument '%s' for option -solver-threads is not valid, a number from 1 to %d is needed for solver %s", _solverThreadsArg.c_str(), maxThreads, _solverName.c_str()), _solverThreadsLoc);
+
+    return threads;
+}
+
+/**
  * @brief starts the solver as external process
  * @return          status of the solver
  */
@@ -454,6 +488,10 @@ int Solver::solve() {
     if (_solverCmdLine.empty()) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, no cmd line for solver '%s' specified", _solverName.c_str())  );
     }
+
+    // warning, if the option -solver-threads is not supported for the solver
+    if (!maxSolverThreads())
+        solverThreads();
 
     CmplOutput(cout, "Solving instance using " + _solverName   );
 
@@ -521,6 +559,7 @@ int Solver::solve() {
         FILE* pipe = _fdopen(_open_osfhandle((intptr_t) hReadPipe, _O_RDONLY), "r");
 
         while (fgets(buffer, buffSize, pipe) != NULL) {
+            checkSolverOutput(buffer);
             if (!_isSilent) {
                 cout << buffer ;//<< endl;
                 cout << flush ;
@@ -580,6 +619,7 @@ int Solver::solve() {
         FILE* pipe = fdopen(pipeFd[0], "r");
 
         while (fgets(buffer, buffSize, pipe) != NULL) {
+            checkSolverOutput(buffer);
             if (!_isSilent) {
                 cout << buffer ;//<< endl;
                 cout << flush ;

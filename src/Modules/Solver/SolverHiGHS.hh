@@ -94,6 +94,11 @@ protected:
      */
     virtual void usage(ostream& s);
 
+    /**
+     * @brief highest number of threads which can be specified for the solver by the option -solver-threads
+     */
+    virtual int maxSolverThreads() const        { return 512; }
+
 private:
     /**
       * @brief generates the the solver specific command line for the solver

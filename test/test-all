@@ -60,9 +60,11 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
  
    
     ./test-cmpl 12_FesteVariable.cmpl -solver highs -silent -solutionAscii
+    ./test-cmpl 12_FesteVariable.cmpl -solver highs -solver-threads 2 -silent -solutionAscii
     if [ "$isScip" = 1 ]; then 
         ./test-cmpl prodmix-verfahren.cmpl -solver scip -silent -solutionAscii
         ./test-cmpl 11_Minimalkostenkombination.cmpl -solver scip -silent -solutionAscii
+        ./test-cmpl 11_Minimalkostenkombination.cmpl -solver scip -solver-threads 2 -silent -solutionAscii
     fi
     if [ "$isGurobi" = 1 ]; then 
         ./test-cmpl transport-multi-commodity.cmpl -silent -solutionAscii  -display con=f* -solver gurobi

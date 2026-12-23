@@ -99,7 +99,21 @@ protected:
      */
     virtual bool supportsNonLinear() const      { return true; }
 
+    /**
+     * @brief highest number of threads which can be specified for the solver by the option -solver-threads (limit of Scip)
+     */
+    virtual int maxSolverThreads() const        { return 64; }
+
+    /**
+     * @brief searches for error messages of Scip in the concurrent mode
+     * @param line      output line
+     */
+    virtual void checkSolverOutput(const string& line);
+
 private:
+    int _threads;                       ///< number of threads / >1: concurrent mode of Scip
+    string _concurrentError;            ///< first error message of Scip in the concurrent mode
+
     /**
       * @brief generates the the solver specific command line for the solver
       */

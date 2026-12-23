@@ -51,6 +51,7 @@ MODULE_CLASS( solverScip, SolverScip )
 void SolverScip::init(MainControl *ctrl, MainData *data, const char *name)
 {
     _solverModule="SCIP";
+    _threads=1;
     Solver::init(ctrl, data, name);
 }
 
@@ -132,6 +133,12 @@ void SolverScip::run()
 
         int ret = solve();
 
+        // e.g. Scip was built without support for threads
+        if (_threads>1 && (ret!=0 || !FileBase::exists(_instanceSolName))) {
+            deleteTmpFiles();
+            _ctrl->errHandler().internalError( _ctrl->printBuffer("SCIP cannot solve the model with %d threads%s%s%s, please try it without option -solver-threads", _threads, (_concurrentError.empty() ? "" : " ("), _concurrentError.c_str(), (_concurrentError.empty() ? "" : ")")) );
+        }
+
         PROTO_OUTL("SolverScip: finished solving  and reading solution" << moduleName());
 
         if (ret==0)
@@ -150,6 +157,12 @@ void SolverScip::writeOptFile(){
     try {
         ofstream  optFile( _instanceCmdName.c_str() ) ;
 
+        // Scip uses less threads, if the memory limit is too low for all of them
+        if (_threads>1) {
+            optFile << "parallel/minnthreads = 1" << endl;
+            optFile << "parallel/maxnthreads = " << _threads << endl;
+        }
+
         for (size_t i=0; i<_solverOpts.size(); i++) {
             optFile << _solverOpts[i].key << " = " << _solverOpts[i].value << endl;
         }
@@ -164,16 +177,34 @@ void SolverScip::writeOptFile(){
   * @brief generates the the solver specific command line for the solver
   */
 void SolverScip::generateCmdLine() {
+    _threads = max(1, solverThreads());
+    _concurrentError = "";
     writeOptFile();
     
     //_solverCmdLine=_solverBinName+" -c \"set load " + _instanceCmdName + "\" ";
     _solverCmdLine="\""+_solverBinName+"\"";
     _solverCmdLine+=" -c \"set load " + _instanceCmdName + "\"";
     _solverCmdLine+=" -c \"read "+_instanceFileName+"\"";
-    _solverCmdLine+=" -c optimize";
+    _solverCmdLine+=(_threads>1 ? " -c concurrentopt" : " -c optimize");
     _solverCmdLine+=" -c \"write solu "+_instanceSolName+"\"";
     _solverCmdLine+=" -c quit  2>&1";
 
+}
+
+
+/**
+ * @brief searches for error messages of Scip in the concurrent mode
+ * @param line      output line
+ */
+void SolverScip::checkSolverOutput(const string& line) {
+    if (_threads>1 && _concurrentError.empty()) {
+        // format: [<file>:<line>] ERROR: <message>
+        size_t pos = line.find("ERROR: ");
+        if (pos != string::npos)
+            _concurrentError = StringStore::lrTrim(line.substr(pos+7));
+        if (!_concurrentError.empty() && _concurrentError.back() == '.')
+            _concurrentError.pop_back();
+    }
 }
 
 

@@ -32,6 +32,11 @@
 #include "../../Control/MainControl.hh"
 #include "../../CommonData/Solution.hh"
 
+#include <thread>
+
+// default for number of threads (limited by the number of available cores)
+#define HIGHS_DEFAULT_THREADS   4
+
 
 namespace cmpl
 {
@@ -144,15 +149,27 @@ void SolverHiGHS::run()
  */
 void SolverHiGHS::writeOptFile(){
 
+    int threads = solverThreads();
+    bool parallel = (threads > 1);
+    if (!threads) {
+        threads = HIGHS_DEFAULT_THREADS;
+        int cores = (int)std::thread::hardware_concurrency();       // 0: unknown
+        if (cores > 0 && cores < threads)
+            threads = cores;
+    }
+
     try {
         ofstream  optFile( _instanceCmdName.c_str() ) ;
 
         optFile << "solution_file = \"" << _instanceSolName <<"\"" << endl;
         optFile << "write_solution_style = 2 " << endl;
         optFile << "write_solution_to_file = True " << endl;
-        optFile << "threads = 4 " << endl;
+        optFile << "threads = " << threads << endl;
         optFile << " mip_rel_gap = 0.00001  " << endl;
-        //optFile << "parallel = on " << endl;
+
+        // without this HiGHS uses only one thread for the branch-and-bound search, regardless of the number of threads
+        if (parallel)
+            optFile << "parallel = on " << endl;
 
         for (size_t i=0; i<_solverOpts.size(); i++) {
             optFile << _solverOpts[i].key << " = " << _solverOpts[i].value << endl;

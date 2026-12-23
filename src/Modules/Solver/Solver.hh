@@ -148,6 +148,9 @@ protected:
 
     vector <solverOption> _solverOpts;
 
+    string _solverThreadsArg;           ///< argument of option -solver-threads / empty: option not specified
+    LocationInfo _solverThreadsLoc;     ///< location of option -solver-threads
+
     string _solverCmdLine;
 
     bool _integerRelaxation;
@@ -171,6 +174,23 @@ protected:
      * @brief solver can solve general nonlinear models (they are given as nl file)
      */
     virtual bool supportsNonLinear() const      { return false; }
+
+    /**
+     * @brief highest number of threads which can be specified for the solver by the option -solver-threads / 0: option is not supported for the solver
+     */
+    virtual int maxSolverThreads() const        { return 0; }
+
+    /**
+     * @brief number of threads for the solver specified by the option -solver-threads (with check of the argument)
+     * @return          number of threads / 0: not specified
+     */
+    int solverThreads();
+
+    /**
+     * @brief is called for every output line of the solver, also if the output is suppressed
+     * @param line      output line (parts of it, if it is very long)
+     */
+    virtual void checkSolverOutput(const string& line)      { }
 
     /**
      * @brief starts the solver as external process
