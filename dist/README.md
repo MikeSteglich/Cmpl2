@@ -103,6 +103,8 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 | Linux | `glibc2_28-amd64`, `glibc2_28-aarch64` | ab glibc 2.28 (z. B. Debian 10, RHEL 8, Ubuntu 18.10) | 70 MB, 39 MB |
 | Windows | `win-x64` | x64 | 157 MB |
 
+**Automatische Auswahl:** Ohne `-solver` nimmt CMPL fuer Modelle mit Produkten von Variablen (quadratische Zielfunktion oder Nebenbedingungen, auch mit binaeren Variablen) SCIP, sonst HiGHS. Fehlt SCIP, oder ist `-var-prod-linear` mit einem Wert ab 1 angegeben, werden die Produkte wie bisher linearisiert und mit HiGHS geloest. Die Regel steht am Anfang von `bin/solversel.opt` und laesst sich dort aendern oder entfernen.
+
 Fuer Macs mit Intel-Prozessor und Windows auf ARM gibt es kein Paket. Dort braucht das Skript `--scip DIR` mit einem selbst gebauten SCIP oder `--no-scip`.
 
 **Signatur (macOS):** Die Binaries des Release sind nur ad hoc signiert und werden deshalb wie die anderen mit der Identitaet von `--sign` signiert.

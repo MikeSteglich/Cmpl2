@@ -33,6 +33,7 @@
 #include "SolverSelectMod.hh"
 #include "../../Control/MainControl.hh"
 #include "../../Modules/Interpreter/Interpreter.hh"
+#include "../../Modules/Solver/Solver.hh"
 
 
 
@@ -46,6 +47,9 @@ namespace cmpl
     {
         _configFile = mod->data()->globStrings()->storeInd(SolverSelectMod::defaultConfigFile());
         _configFileLoc = LocationInfo(PositionInfo(POSITION_TYPE_DESCR, "default for solver selection config file"));
+
+        _export = false;
+        _varProdLinear = false;
 
         _modelTypes = {
             { "LP",         OptModel::modelTypeLP },
@@ -93,6 +97,15 @@ namespace cmpl
                 if (!opt->neg() && opt->size() == 1) {
                     _solver = (*opt)[0];
                 }
+                return true;
+
+            case OPTION_EXT_EXEC_SOLVERSEL_EXPORT:
+                if (!opt->neg())
+                    _export = true;
+                return true;
+
+            case OPTION_EXT_EXEC_SOLVERSEL_VARPRODLINEAR:
+                _varProdLinear = (!opt->neg() && (opt->size() == 0 || opt->argAsInt(0, mod->ctrl()) > 0));
                 return true;
         }
 
@@ -225,6 +238,8 @@ namespace cmpl
 
         _cache[_kwlast] = false;
         _cache[_kwelse] = false;
+        _cache[_kwexport] = _export;
+        _cache[_kwlinear] = _varProdLinear;
 
         while (getline(*conf, line)) {
             size_t begin = line.find_first_not_of(StringStore::whiteSpaces());
@@ -302,6 +317,9 @@ namespace cmpl
                     LocationInfo lce(pos);
                     string msg = StringStore::lTrim(action.substr(w + 1));
                     modp->ctrl()->errHandler().error((w == 5 ? ERROR_LVL_NORMAL : ERROR_LVL_WARN), msg.c_str(), lce);
+                }
+                else if (w == 4 && StringStore::startsWith(action, "INFO")) {
+                    modp->CmplOutput(cout, StringStore::lrTrim(action.substr(w + 1)));
                 }
                 else if (w == 4 && StringStore::startsWith(action, "GOTO")) {
                     _section = StringStore::upperCase(StringStore::lrTrim(action.substr(w + 1)));
@@ -427,6 +445,11 @@ namespace cmpl
                 res = getModelExtForType(om, mtp, NULL);
             else
                 res = evalModelTypeAndExt(modp, om, pos, line, begin + br + 1, end - 1, mtp);
+        }
+
+        else if (hasBr && base == _kwsolver) {
+            // solver is configured and its binary exists
+            res = Solver::isAvailable(modp->ctrl(), modp->data(), StringStore::upperCase(StringStore::lrTrim(cond.substr(br + 1, cond.size() - br - 2))));
         }
 
         else {

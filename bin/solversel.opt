@@ -1,3 +1,10 @@
+# no solver specified: SCIP for models with products of variables (quadratic objective or constraints), if it is
+# installed. Otherwise the products are linearized for the default solver, as also if this is requested explicitly
+# with -var-prod-linear. If the model is only exported, then no solver is selected.
+[]
+(QP[...] || MIQP[...]) && !export && !var-prod-linear && solver[scip] : INFO Quadratic model: SCIP is used as solver
+last : -solver scip -warn-invalid-sos -native-sos -native-sos2 -var-prod-linear 0
+
 [glpk]
 : 
 

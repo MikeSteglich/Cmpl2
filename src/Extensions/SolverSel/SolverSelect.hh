@@ -53,6 +53,8 @@ namespace cmpl
 
     #define OPTION_EXT_EXEC_SOLVERSEL_CONFIG_FILE           101
     #define OPTION_EXT_EXEC_SOLVERSEL_SOLVERNAME            201
+    #define OPTION_EXT_EXEC_SOLVERSEL_EXPORT                211
+    #define OPTION_EXT_EXEC_SOLVERSEL_VARPRODLINEAR         221
 
 
 
@@ -82,6 +84,8 @@ namespace cmpl
         LocationInfo _configFileLoc;			///< location of filename for config file
 
         string _solver;                         ///< explicit selected solver / empty: no one
+        bool _export;                           ///< model is only exported, no solver is used
+        bool _varProdLinear;                    ///< linearization of products of variables is explicit requested
         string _section;                        ///< name of section to read
 
         map<string, bool> _cache;               ///< cache for already evaluated expressions
@@ -91,6 +95,9 @@ namespace cmpl
 
         const string _kwlast = "last";          ///< key word "last"
         const string _kwelse = "else";          ///< key word "else"
+        const string _kwexport = "export";              ///< key word "export"
+        const string _kwlinear = "var-prod-linear";     ///< key word "var-prod-linear"
+        const string _kwsolver = "solver";              ///< key word "solver", used as "solver[<name>]"
 
         int _omType;                            ///< type of optimization model (save extensions) (type is OptModel::ModelType)
         array<int, modelExt_Size> _omExt;       ///< model extensions: 1: extension itself is present / -1: subset of the extension is present / otherwise 0

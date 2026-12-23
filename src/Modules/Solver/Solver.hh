@@ -84,6 +84,14 @@ public:
      */
     bool isImplemented(string SolverName);
 
+    /**
+     * @brief Returns true if the solver is listed in the Cmpl solver option file and its binary exists
+     * @param ctrl          main object
+     * @param data          data object
+     * @param solverName    solver to be checked (upper case)
+     */
+    static bool isAvailable(MainControl *ctrl, MainData *data, const string& solverName);
+
 protected:
     /**
      * register command line options options for delivery to this module
@@ -180,7 +188,22 @@ protected:
 
 private:
 
-    void getSolverNamePath(const string& str, string& name, string& path);
+    /**
+     * @brief reads solver names (upper case) and pathes from the Cmpl solver option file
+     * @param ctrl      main object
+     * @param data      data object
+     * @param fileName  full name of the option file
+     * @param names     return of the solver names
+     * @param paths     return of the path for each solver name
+     */
+    static void readSolverPaths(MainControl *ctrl, MainData *data, string fileName, vector<string>& names, map<string,string>& paths);
+
+    /**
+     * @brief get full name of a file given relative to the directory of the cmpl binary
+     */
+    static string fullName(MainControl *ctrl, string name);
+
+    static void getSolverNamePath(MainControl *ctrl, const string& str, string& name, string& path);
 
 
 

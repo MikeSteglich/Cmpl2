@@ -71,6 +71,10 @@ namespace cmpl
         const char *m = (_registerMods.size() > 0 ? _registerMods[0].c_str() : "interpret");
         REG_CMDL_OPTION_EXT( OPTION_EXT_EXEC_SOLVERSEL_CONFIG_FILE, "solversel-config", 1, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
         REG_CMDL_OPTION_EXT( OPTION_EXT_EXEC_SOLVERSEL_SOLVERNAME, "solver", 1, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
+        REG_CMDL_OPTION_EXT( OPTION_EXT_EXEC_SOLVERSEL_EXPORT, "m", 0, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
+        REG_CMDL_OPTION_EXT( OPTION_EXT_EXEC_SOLVERSEL_EXPORT, "fm", 0, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
+        REG_CMDL_OPTION_EXT( OPTION_EXT_EXEC_SOLVERSEL_EXPORT, "matrix", 0, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
+        REG_CMDL_OPTION_EXT( OPTION_EXT_EXEC_SOLVERSEL_VARPRODLINEAR, "var-prod-linear", 0, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
     }
 
     /**
@@ -82,7 +86,7 @@ namespace cmpl
         ExtensionModule::usage(s);
 
         s << "  -solversel-config <file>      use this config file for solver selection instead of default '" << defaultConfigFile() << "'" << endl;
-        s << "  -solver <name>                name of explicit selected solver" << endl;
+        s << "  -solver <name>                name of explicit selected solver (default: selected by the config file, e.g. SCIP for quadratic models)" << endl;
     }
 
 

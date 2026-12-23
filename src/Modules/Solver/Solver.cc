@@ -55,6 +55,9 @@
 namespace cmpl
 {
 
+// name of the Cmpl solver option file with the solvers and their binaries
+#define SOLVER_OPT_FILE     "cmpl.opt"
+
 #if !defined(_WIN32) && !defined(WIN32)
 namespace {
 
@@ -130,7 +133,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
     _objName="";
     _objSense="";
 
-    _optFileName = "cmpl.opt";
+    _optFileName = SOLVER_OPT_FILE;
 
     _solutionPool=false;
 
@@ -271,37 +274,63 @@ void Solver::usage(ostream& s)
 * @brief reads the Cmpl solver option file
 */
 void Solver::readOptFile() {
-    char dirSepChar = (_ctrl->binFullName() ? FileBase::getDirSepChar(_ctrl->binFullName()->c_str()) : '\0');
-    string fileName(FileBase::replFileInPath(_ctrl->binFullName(), &_optFileName, dirSepChar));
+    string fileName(fullName(_ctrl, _optFileName));
 
     try {
-        FileInput inFile;
-        istream *inStr = NULL;
-
-        inFile.setFile(_data, IO_MODE_FILE, &fileName, NULL, true);
-        inStr = inFile.open();
-
-        int line = 0;
-        string lineStr, s;
-
-        while (getline(*inStr, lineStr)) {
-            line++;
-
-            if (!StringStore::startsWith(StringStore::lTrim(lineStr),"#") && (!StringStore::lrTrim(lineStr).empty())) {
-
-                string solver, solverPath;
-                getSolverNamePath(lineStr, solver ,solverPath);
-                solver=StringStore::upperCase(solver);
-
-                _implementedSolvers.push_back(solver);
-                _solverBinNames[solver]=solverPath;
-            }
-        }
-        inFile.close();
+        readSolverPaths(_ctrl, _data, fileName, _implementedSolvers, _solverBinNames);
     }
     catch (FileException& e) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("%s: option file '%s'", e.what(), fileName.c_str()) ,&e);
     }
+}
+
+/**
+ * @brief reads solver names (upper case) and pathes from the Cmpl solver option file
+ * @param ctrl      main object
+ * @param data      data object
+ * @param fileName  full name of the option file
+ * @param names     return of the solver names
+ * @param paths     return of the path for each solver name
+ */
+void Solver::readSolverPaths(MainControl *ctrl, MainData *data, string fileName, vector<string>& names, map<string,string>& paths) {
+    FileInput inFile;
+    inFile.setFile(data, IO_MODE_FILE, &fileName, NULL, true);
+    istream *inStr = inFile.open();
+
+    string lineStr;
+    while (getline(*inStr, lineStr)) {
+        if (!StringStore::startsWith(StringStore::lTrim(lineStr),"#") && (!StringStore::lrTrim(lineStr).empty())) {
+
+            string solver, solverPath;
+            getSolverNamePath(ctrl, lineStr, solver ,solverPath);
+            solver=StringStore::upperCase(solver);
+
+            names.push_back(solver);
+            paths[solver]=solverPath;
+        }
+    }
+    inFile.close();
+}
+
+/**
+ * @brief Returns true if the solver is listed in the Cmpl solver option file and its binary exists
+ * @param ctrl          main object
+ * @param data          data object
+ * @param solverName    solver to be checked (upper case)
+ */
+bool Solver::isAvailable(MainControl *ctrl, MainData *data, const string& solverName) {
+    vector<string> names;
+    map<string,string> paths;
+
+    try {
+        readSolverPaths(ctrl, data, fullName(ctrl, SOLVER_OPT_FILE), names, paths);
+    }
+    catch (FileException&) {
+        return false;
+    }
+
+    map<string,string>::iterator it = paths.find(solverName);
+    return (it != paths.end() && FileBase::exists(fullName(ctrl, it->second)));
 }
 
 /**
@@ -368,13 +397,22 @@ void Solver::deleteTmpFiles() {
  * @brief Neccessary to setting up the binary
  */
 void Solver::replaceFullBinName() {
-    char dirSepChar = (_ctrl->binFullName() ? FileBase::getDirSepChar(_ctrl->binFullName()->c_str()) : '\0');
+    _solverBinName = fullName(_ctrl, _solverBinName);
+}
+
+/**
+ * @brief get full name of a file given relative to the directory of the cmpl binary
+ */
+string Solver::fullName(MainControl *ctrl, string name) {
+    char dirSepChar = (ctrl->binFullName() ? FileBase::getDirSepChar(ctrl->binFullName()->c_str()) : '\0');
 
     string sep;
     sep.push_back(dirSepChar);
 
-    if (!StringStore::startsWith(_solverBinName,sep)  && !(_solverBinName.substr(1,1)==":"))
-        _solverBinName= FileBase::replFileInPath(_ctrl->binFullName(), &_solverBinName, dirSepChar);
+    if (!StringStore::startsWith(name,sep)  && !(name.size()>1 && name[1]==':'))
+        name = FileBase::replFileInPath(ctrl->binFullName(), &name, dirSepChar);
+
+    return name;
 }
 
 /**
@@ -548,11 +586,11 @@ int Solver::solve() {
     return ret;
 }
 
-void Solver::getSolverNamePath(const string& str, string& name, string& path) {
+void Solver::getSolverNamePath(MainControl *ctrl, const string& str, string& name, string& path) {
     size_t pos = str.find_first_of(WHITE_SPACES);
 
     if (pos==std::string::npos)
-        _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error in cmpl.opt for entry <'%s'>", str.c_str())  );
+        ctrl->errHandler().internalError(ctrl->printBuffer("Internal error in cmpl.opt for entry <'%s'>", str.c_str())  );
 
     name = str.substr(0,pos);
     path = str.substr(pos+1);

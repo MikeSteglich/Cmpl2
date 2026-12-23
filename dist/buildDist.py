@@ -810,6 +810,10 @@ def smoke_test(t, runtime_root, work, port, scip):
         (tdir / "smokeqp.cmpl").write_text(SMOKE_MODEL_QP)
         out = run(cmpl + ["smokeqp.cmpl", "-solver", "scip"], cwd=tdir, capture=True)
         check_smoke_result(out, "SCIP, quadratisch", 4)
+        out = run(cmpl + ["smokeqp.cmpl"], cwd=tdir, capture=True)
+        check_smoke_result(out, "quadratisch ohne -solver", 4)
+        if not re.search(r"Solver name\s+SCIP\b", out):
+            raise BuildError("Test fehlgeschlagen: SCIP wird fuer ein quadratisches Modell nicht gewaehlt\n" + out)
 
     # Server direkt starten (das Startskript laesst ihn unter Windows im
     # Vordergrund laufen), Modell mit -url loesen, Server wieder stoppen
