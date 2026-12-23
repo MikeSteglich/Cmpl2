@@ -261,13 +261,23 @@ public:
     inline SolutionElement* constraint(unsigned long idx) {return &_constraints[idx]; }
 
     /**
-     * @brief calculates the activity of a constraint (used for Gurobi and Scip)
-     * @param con       pointer to an object of a constraint
-     * @param sol       pointer to an object of a single solution
-     * @param coeffs    pointer to a vector of coefficients
+     * @brief calculates the activity of a constraint including its quadratic terms
+     * @param sol       pointer to the Solution object
+     * @param lm        linear or quadratic model by rows
+     * @param row       index of the row in the model
      * @return          activity of the constraint
      */
-    double calculateConActivity(OptModel *om, Solution* sol, const vector<LinearModel::Coefficient>& coeffs);
+    double calculateConActivity(Solution* sol, LinearModel *lm, unsigned long row);
+
+    /**
+     * @brief sets all constraints of the solution, activities which the solver has not delivered are calculated
+     *        (all variables of the solution have to be set before)
+     * @param om        pointer to OptModel object
+     * @param sol       pointer to the Solution object
+     * @param lm        linear or quadratic model by rows
+     * @param conElems  constraints delivered by the solver, by index of the constraint
+     */
+    void completeConstraints(OptModel *om, Solution* sol, LinearModel *lm, map<unsigned long, SolutionElement>& conElems);
 
 };
 
@@ -500,6 +510,15 @@ public:
      * @return          pointer to the ModelElement object of the variable
      */
     inline ModelElement *modelVariable(unsigned long idx) {return &_modVariables[idx]; }
+
+    /**
+     * @brief Returns for all constraints whether they have quadratic terms
+     *        (Cplex and Gurobi don't write such constraints together with the linear ones)
+     * @param om        pointer to OptModel object
+     * @param lm        linear or quadratic model by rows
+     * @return          vector by index of the constraint
+     */
+    vector<bool> quadraticConstraints(OptModel *om, LinearModel *lm);
 
     /**
      * @brief Returns a pointer to a constraint object

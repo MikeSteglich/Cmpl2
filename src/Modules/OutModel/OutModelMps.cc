@@ -500,7 +500,7 @@ namespace cmpl
 
         mode = lm->mode();
         bool objFound=false;
-        unsigned long objRowNr;
+        unsigned long objRowNr = 0;
 
         for (unsigned long i = 0; i < rowCnt; i++, mode++) {
 
@@ -575,6 +575,11 @@ namespace cmpl
             }
         }
 
+        // variables used only in products need a column too, otherwise the solver doesn't know them in time (and not as integer)
+        vector<LinearModel::Coefficient> prodOnlyCoeffs;
+        if (lm->quadratic() && objFound)
+            prodOnlyCoeffs.push_back(LinearModel::Coefficient(objRowNr));
+
         ostr << "COLUMNS" << endl;
         bool hasInt = false;
 
@@ -585,7 +590,7 @@ namespace cmpl
                     if (ov->intVar())
                         hasInt = true;
                     else
-                        writeColCoeffs(ostr, fm, colNames[i], rowNames, coeffs[i]);
+                        writeColCoeffs(ostr, fm, colNames[i], rowNames, (coeffs[i].empty() ? prodOnlyCoeffs : coeffs[i]));
                 }
                 else if (hasAddConUV && ov->usedByCon() <= (_addConForUnusedVar == 2 ? 0 : -1))
                 {
@@ -609,7 +614,7 @@ namespace cmpl
             for (unsigned long i = 0; i < colCnt; i++) {
                 OptVar *ov = dynamic_cast<OptVar *>(om->cols()[i]);
                 if (ov && ov->intVar() && ov->usedByCon() == 1)
-                    writeColCoeffs(ostr, fm, colNames[i], rowNames, coeffs[i]);
+                    writeColCoeffs(ostr, fm, colNames[i], rowNames, (coeffs[i].empty() ? prodOnlyCoeffs : coeffs[i]));
             }
 
             if (!_integerRelaxation) {
@@ -793,7 +798,7 @@ namespace cmpl
 
         for (QLinearModel::CoefficientVarProdList& vpl : qm->prods()) {
             if ((vpl.idR == objRowNr) == obj) {
-                fillQuadraticMap(pm, vpl.cvp);
+                fillQuadraticMap(pm, vpl.cvp, obj);
 
                 if (!pm.empty()) {
                     if (_formatQP == FormatExtensionCplex) {
@@ -827,8 +832,9 @@ namespace cmpl
      * fill mapping with quadratic coefficients for one row
      * @param pm            mapping to fill coefficients in
      * @param cvp           list of quadratic terms
+     * @param obj           true: for objective (QMATRIX, solvers read it as 1/2 x'Qx) / false: for constraint (QCMATRIX, solvers read it as x'Qx)
      */
-    void OutModelMps::fillQuadraticMap(map<unsigned long, map<unsigned long, LinearModel::Coefficient>>& pm, list<QLinearModel::CoefficientVarProd>& cvp)
+    void OutModelMps::fillQuadraticMap(map<unsigned long, map<unsigned long, LinearModel::Coefficient>>& pm, list<QLinearModel::CoefficientVarProd>& cvp, bool obj)
     {
         for (QLinearModel::CoefficientVarProd& pr : cvp) {
             if (!pr.isNumNull()) {
@@ -840,6 +846,14 @@ namespace cmpl
                     LinearModel::Coefficient& m2 = m1[c2];
                     m2.add(pr);
                 }
+            }
+        }
+
+        // every term is entered in both directions, only the objective has the factor 1/2
+        if (!obj) {
+            for (auto& m1 : pm) {
+                for (auto& m2 : m1.second)
+                    m2.second.halve();
             }
         }
     }

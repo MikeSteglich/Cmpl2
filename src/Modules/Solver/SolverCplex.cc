@@ -222,6 +222,15 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
 
     SingleSolution* solution;
 
+    // Cplex writes quadratic constraints separately from the linear ones and without the slack
+    LinearModel *lm = NULL;
+    vector<bool> quadCon;
+    map<unsigned long, SolutionElement> conElems;
+    if (om->modelProp().hasVarProd()) {
+        lm = om->getRowModel(true);
+        quadCon = sol->quadraticConstraints(om, lm);
+    }
+
     try {
 
         ifstream  solFile( _instanceSolName, ifstream::binary) ;
@@ -258,6 +267,10 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                 }
 
                 if (StringStore::startsWith(line,"</CPLEXSolution") && !StringStore::startsWith(line,"</CPLEXSolutions")) {
+                    if (lm) {
+                        solution->completeConstraints(om, sol, lm, conElems);
+                        conElems.clear();
+                    }
                     sol->setSolution(*solution);
                     delete solution;
 
@@ -378,6 +391,9 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
 
                 if (conSection) {
 
+                    while (conIdx<quadCon.size() && quadCon[conIdx])
+                        conIdx++;
+
                     SolutionElement solElem;
                     solElem.setMarginal(0);
                     solElem.setModelElement(sol->modelConstraint(conIdx));
@@ -428,7 +444,10 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                         solElem.setMarginal(marginal);
                     }
 
-                    solution->setConstraint(solElem);
+                    if (lm)
+                        conElems[conIdx]=solElem;
+                    else
+                        solution->setConstraint(solElem);
                     conIdx++;
                     continue;
                 }

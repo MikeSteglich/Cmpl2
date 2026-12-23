@@ -190,8 +190,9 @@ namespace cmpl
          * fill mapping with quadratic coefficients for one row
          * @param pm            mapping to fill coefficients in
          * @param cvp           list of quadratic terms
+         * @param obj           true: for objective (QMATRIX, solvers read it as 1/2 x'Qx) / false: for constraint (QCMATRIX, solvers read it as x'Qx)
          */
-        void fillQuadraticMap(map<unsigned long, map<unsigned long, LinearModel::Coefficient>>& pm, list<QLinearModel::CoefficientVarProd>& cvp);
+        void fillQuadraticMap(map<unsigned long, map<unsigned long, LinearModel::Coefficient>>& pm, list<QLinearModel::CoefficientVarProd>& cvp, bool obj);
 
         /**
          * write mps section for SOS

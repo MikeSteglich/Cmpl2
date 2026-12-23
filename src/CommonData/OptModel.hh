@@ -129,6 +129,11 @@ namespace cmpl
             void mult(CmplVal& v);
 
             /**
+             * halve the coefficient, it remains an integer if possible
+             */
+            void halve();
+
+            /**
              * check if this coefficient is a numeric 0
              * @return			true if numberic 0
              */
@@ -232,6 +237,7 @@ namespace cmpl
 
     protected:
         list<CoefficientVarProdList> _prods;            ///< list for all rows with products of optimization variables
+        unordered_map<unsigned long, const list<CoefficientVarProd> *> _rowProds;    ///< products by identy number of row, only filled if needed
 
         /**
          * fill _coeffs, _rhs and _mode from sourve optimization model _om
@@ -253,6 +259,13 @@ namespace cmpl
          * get list for all rows with products of optimization variables
          */
         list<CoefficientVarProdList>& prods()       { return _prods; }
+
+        /**
+         * get list of products of optimization variables for one row
+         * @param r             identy number of row
+         * @return              list of products or NULL if the row has no products
+         */
+        const list<CoefficientVarProd> *rowProds(unsigned long r);
     };
 
 

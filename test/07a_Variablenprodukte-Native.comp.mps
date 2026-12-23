@@ -13,11 +13,15 @@ ROWS
  G __line6
 COLUMNS
  by __line5 -1 __line6 -1
+ iy p_bin 0
+ rx p_bin 0
+ ry p_bin 0
  __bx_by p_bin 1 __line4 1
  __bx_by __line5 1 __line6 1
  GVANF 'MARKER' 'INTORG'
  bx __line4 -25.000000 __line5 -5.000000
  bx __line6 -25.000000
+ ix p_bin 0
  GVEND 'MARKER' 'INTEND'
 RHS
  RHS p_int -1.79769e+308 p_real -1.79769e+308
@@ -34,9 +38,9 @@ BOUNDS
  UP BOUND ry 25.000000
  UP BOUND __bx_by 25.000000
 QCMATRIX p_int
- ix iy 1
- iy ix 1
+ ix iy 0.500000
+ iy ix 0.500000
 QCMATRIX p_real
- rx ry 1
- ry rx 1
+ rx ry 0.500000
+ ry rx 0.500000
 ENDATA

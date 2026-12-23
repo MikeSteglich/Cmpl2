@@ -199,10 +199,7 @@ void SolverScip::readSolFile(Solution* sol,  OptModel* om) {
     if ( om->modelProp().modelType() == OptModel::ModelType::modelTypeMIQP || om->modelProp().modelType() == OptModel::ModelType::modelTypeQP )
         isQP = true;
 
-    unsigned long rowCnt = om->rows().size();
     LinearModel *lm = om->getRowModel( isQP );
-
-    const vector<LinearModel::Coefficient> *coeffs = lm->coeffs();
 
     for (unsigned long j=0; j<sol->nrOfVariables(); j++) {
         SolutionElement solElem;
@@ -262,24 +259,9 @@ void SolverScip::readSolFile(Solution* sol,  OptModel* om) {
             }
         }
 
-        unsigned long idx=0;
-        const char *mode;
-        mode = lm->mode();
-
-        for(unsigned long i=0; i<rowCnt; i++,mode++) {
-            char m = *mode;
-            if (m) {
-                if (i!=om->objIdx()) {
-                    double conAct = solution.calculateConActivity(om, sol, coeffs[i] );
-
-                    SolutionElement solElem;
-                    solElem.setActivity(conAct);
-                    solElem.setModelElement(sol->modelConstraint(idx));
-                    solution.setConstraint(solElem);
-                    idx++;
-                }
-            }
-        }
+        // Scip doesn't write activities of the constraints
+        map<unsigned long, SolutionElement> conElems;
+        solution.completeConstraints(om, sol, lm, conElems);
 
         sol->setSolution(solution);
 

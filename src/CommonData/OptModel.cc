@@ -113,7 +113,7 @@ namespace cmpl
             iCoeff += v.iCoeff;
         }
         else if (rCoeff != 0) {
-            rCoeff += (realType)v.iCoeff;
+            rCoeff += (realType)v.iCoeff + v.rCoeff;
         }
         else {
             rCoeff = (realType)iCoeff + v.rCoeff;
@@ -139,6 +139,22 @@ namespace cmpl
 
                 rCoeff *= (v.t == TP_REAL ? v.v.r : (realType)(v.t == TP_INT || v.t == TP_BIN ? v.v.i : 0));
             }
+        }
+    }
+
+
+    /**
+     * halve the coefficient, it remains an integer if possible
+     */
+    void LinearModel::Coefficient::halve()
+    {
+        if (iCoeff % 2 == 0) {
+            iCoeff /= 2;
+            rCoeff /= 2;
+        }
+        else {
+            rCoeff = (realType)iCoeff / 2;
+            iCoeff = 0;
         }
     }
 
@@ -260,6 +276,22 @@ namespace cmpl
         }
 
         _prods.pop_back();
+    }
+
+    /**
+     * get list of products of optimization variables for one row
+     * @param r             identy number of row
+     * @return              list of products or NULL if the row has no products
+     */
+    const list<QLinearModel::CoefficientVarProd> *QLinearModel::rowProds(unsigned long r)
+    {
+        if (_rowProds.empty()) {
+            for (CoefficientVarProdList& vpl : _prods)
+                _rowProds[vpl.idR] = &(vpl.cvp);
+        }
+
+        auto it = _rowProds.find(r);
+        return (it == _rowProds.end() ? NULL : it->second);
     }
 
 

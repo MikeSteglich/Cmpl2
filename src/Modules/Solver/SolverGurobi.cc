@@ -199,9 +199,11 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
     if ( om->modelProp().modelType() == OptModel::ModelType::modelTypeMIQP || om->modelProp().modelType() == OptModel::ModelType::modelTypeQP )
         isQP = true;
 
-    unsigned long rowCnt = om->rows().size();
     LinearModel *lm = om->getRowModel( isQP );
-    const vector<LinearModel::Coefficient> *coeffs = lm->coeffs();
+
+    // Gurobi delivers only the linear constraints
+    vector<bool> quadCon = sol->quadraticConstraints(om, lm);
+    map<unsigned long, SolutionElement> conElems;
 
     try {
 
@@ -241,29 +243,9 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
 
             if (StringStore::startsWith(line,"</solution") ) {
 
-                if(solution->constraints()->size()==0) {
-                    vector<double> vars;
-                    for (auto& var: *solution->variables())
-                        vars.push_back(var.activity());
-
-                    const char *mode;
-                    mode = lm->mode();
-                    unsigned long idx=0;
-
-                    for(unsigned long i=1; i<rowCnt; i++, mode++) {
-                        char m = *mode;
-                        if (m) {
-                            double conAct = solution->calculateConActivity(om, sol, coeffs[i]);
-
-                            SolutionElement solElem;
-                            solElem.setMarginal(0);
-                            solElem.setActivity(conAct);
-                            solElem.setModelElement(sol->modelConstraint(idx));
-                            solution->setConstraint(solElem);
-                            idx++;
-                        }
-                    }
-               }
+                // activities of quadratic constraints and of the solutions of the pool are missing in the solution file
+                solution->completeConstraints(om, sol, lm, conElems);
+                conElems.clear();
 
                 sol->setSolution(*solution);
                 delete solution;
@@ -362,8 +344,10 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
                     solution->setVariable(solElem);
                     varIdx++;
                 } else {
+                    while (conIdx<quadCon.size() && quadCon[conIdx])
+                        conIdx++;
                     solElem.setModelElement(sol->modelConstraint(conIdx));
-                    solution->setConstraint(solElem);
+                    conElems[conIdx]=solElem;
                     conIdx++;
 
                 }

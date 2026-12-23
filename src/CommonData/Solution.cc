@@ -81,29 +81,93 @@ SingleSolution::SingleSolution() {
 }
 
 /**
- * @brief calculates the activity of a constraint (used for Gurobi and Scip)
- * @param con       pointer to an object of a constraint
- * @param sol       pointer to an object of a single solution
- * @param coeffs    pointer to a vector of coefficients
+ * @brief calculates the activity of a constraint including its quadratic terms
+ * @param sol       pointer to the Solution object
+ * @param lm        linear or quadratic model by rows
+ * @param row       index of the row in the model
  * @return          activity of the constraint
  */
-double SingleSolution::calculateConActivity(OptModel *om, Solution* sol, const vector<LinearModel::Coefficient>& coeffs)  {
+double SingleSolution::calculateConActivity(Solution* sol, LinearModel *lm, unsigned long row)  {
 
     double conAct=0;
-    unsigned long itIdx;
-    unsigned long idx;
 
-    for (vector<LinearModel::Coefficient>::const_iterator it = coeffs.begin(); it != coeffs.end(); it++) {
-        itIdx=it->idRC - 1;
-        idx = sol->varMpsIdxByIdx(itIdx);
+    for (const LinearModel::Coefficient& c : lm->coeffs()[row])
+        conAct += (c.iCoeff != 0 ? (double)c.iCoeff : c.rCoeff) * _variables[sol->varMpsIdxByIdx(c.idRC - 1)].activity();
 
-        if (it->iCoeff != 0 || it->rCoeff == 0)
-            conAct +=  it->iCoeff * _variables[idx].activity();
-        else
-            conAct +=  it->rCoeff * _variables[idx].activity();
+    if (lm->quadratic()) {
+        const list<QLinearModel::CoefficientVarProd> *prods = ((QLinearModel *)lm)->rowProds(row + 1);
+        if (prods) {
+            for (const QLinearModel::CoefficientVarProd& c : *prods)
+                conAct += (c.iCoeff != 0 ? (double)c.iCoeff : c.rCoeff) * _variables[sol->varMpsIdxByIdx(c.idRC - 1)].activity()
+                                                                        * _variables[sol->varMpsIdxByIdx(c.idC2 - 1)].activity();
+        }
     }
 
     return conAct;
+}
+
+
+/**
+ * @brief sets all constraints of the solution, activities which the solver has not delivered are calculated
+ *        (all variables of the solution have to be set before)
+ * @param om        pointer to OptModel object
+ * @param sol       pointer to the Solution object
+ * @param lm        linear or quadratic model by rows
+ * @param conElems  constraints delivered by the solver, by index of the constraint
+ */
+void SingleSolution::completeConstraints(OptModel *om, Solution* sol, LinearModel *lm, map<unsigned long, SolutionElement>& conElems)  {
+
+    unsigned long rowCnt = om->rows().size();
+    const char *mode = lm->mode();
+    unsigned long idx=0;
+
+    for (unsigned long i=0; i<rowCnt; i++, mode++) {
+        if (*mode && i!=om->objIdx()) {
+            auto it = conElems.find(idx);
+            if (it != conElems.end()) {
+                setConstraint(it->second);
+            }
+            else {
+                SolutionElement solElem;
+                solElem.setActivity(calculateConActivity(sol, lm, i));
+                solElem.setModelElement(sol->modelConstraint(idx));
+                setConstraint(solElem);
+            }
+            idx++;
+        }
+    }
+
+    // pseudo constraints for otherwise unused variables, they are not part of the model
+    for (auto it = conElems.lower_bound(idx); it != conElems.end(); it++)
+        setConstraint(it->second);
+}
+
+
+/**
+ * @brief Returns for all constraints whether they have quadratic terms
+ *        (Cplex and Gurobi don't write such constraints together with the linear ones)
+ * @param om        pointer to OptModel object
+ * @param lm        linear or quadratic model by rows
+ * @return          vector by index of the constraint
+ */
+vector<bool> Solution::quadraticConstraints(OptModel *om, LinearModel *lm)  {
+
+    vector<bool> ret(_nrOfConstraints, false);
+
+    if (lm->quadratic()) {
+        unsigned long rowCnt = om->rows().size();
+        const char *mode = lm->mode();
+        unsigned long idx=0;
+
+        for (unsigned long i=0; i<rowCnt; i++, mode++) {
+            if (*mode && i!=om->objIdx()) {
+                ret[idx] = (((QLinearModel *)lm)->rowProds(i + 1) != NULL);
+                idx++;
+            }
+        }
+    }
+
+    return ret;
 }
 
 
