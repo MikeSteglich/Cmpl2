@@ -59,6 +59,7 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
 	./test-cmpl pilots.cmpl -silent -solution -display ignoreCons -display nonZeros 
  
    
+    ./test-cmpl 12_FesteVariable.cmpl -solver highs -silent -solutionAscii
     if [ "$isScip" = 1 ]; then 
         ./test-cmpl prodmix-verfahren.cmpl -solver scip -silent -solutionAscii
         ./test-cmpl 11_Minimalkostenkombination.cmpl -solver scip -silent -solutionAscii

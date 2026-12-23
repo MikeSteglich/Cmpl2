@@ -156,8 +156,19 @@ void SingleSolution::completeConstraints(OptModel *om, Solution* sol, LinearMode
     }
 
     // pseudo constraints for otherwise unused variables, they are not part of the model
-    for (auto it = conElems.lower_bound(idx); it != conElems.end(); it++)
-        setConstraint(it->second);
+    for (; idx<sol->nrOfConstraints(); idx++) {
+        auto it = conElems.find(idx);
+        if (it != conElems.end()) {
+            setConstraint(it->second);
+        }
+        else {
+            // the variable is fixed to the right hand side
+            SolutionElement solElem;
+            solElem.setModelElement(sol->modelConstraint(idx));
+            solElem.setActivity(solElem.lowerBound());
+            setConstraint(solElem);
+        }
+    }
 }
 
 
@@ -250,7 +261,7 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
     _om = om;
     _solver=solver;
     _hasMarginal=true;
-
+    _addConForUnusedVar=addConForUnusedVar;
 
     bool integerRelaxation = intRelaxation;
 
@@ -362,7 +373,6 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
 
                 hasAddConUV = true;
                 _rowNameMap[ rowName ] = conIdx;
-                _rowIdxMap[i]=conIdx;
 
                 conIdx++;
             }
@@ -408,6 +418,9 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
             }
             else if (hasAddConUV && ov->usedByCon() <= (_addConForUnusedVar == 2 ? 0 : -1))
             {
+                // part of the instance for the solver, therefore it has to be counted as well
+                _nrOfVariables++;
+
                 ModelElement modElem;
                 modElem.setName(colNames[i]);
                 modElem.setType("C");

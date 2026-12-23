@@ -139,6 +139,8 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
 
     _integerRelaxation=false;
 
+    _addConForUnusedVar=1;
+
     readOptFile();
 
 }
@@ -377,6 +379,10 @@ void Solver::writeInstanceFile(string opts) {
 
     if (_integerRelaxation)
         opts += " -int-relax";
+
+    // has to be the same as for the solution data, because most solvers deliver the solution without names
+    // (with explicit priority, otherwise the option is ignored if the user has specified it in the command line)
+    opts += _ctrl->printBuffer(" -add-con-uv!!! %d", _addConForUnusedVar);
 
     clOpts.addOption(opts, pos);
     _ctrl->runModuleFunc((nl ? "writeNl" : "writeMps"), &clOpts);
