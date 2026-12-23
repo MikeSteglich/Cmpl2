@@ -726,7 +726,10 @@ namespace cmpl
             }
         }
 
-        if (lm->quadratic()) {
+        // SCIP reads the section SOS only before the sections for quadratic problems
+        bool sosFirst = (_formatHeader == FormatExtensionScip);
+
+        if (lm->quadratic() && !sosFirst) {
             writeQuadratics(ostr, fm, (QLinearModel *)lm, rowNames, colNames, true, objRowNr);
             writeQuadratics(ostr, fm, (QLinearModel *)lm, rowNames, colNames, false, objRowNr);
         }
@@ -776,6 +779,11 @@ namespace cmpl
                      }
                  }
              }
+        }
+
+        if (lm->quadratic() && sosFirst) {
+            writeQuadratics(ostr, fm, (QLinearModel *)lm, rowNames, colNames, true, objRowNr);
+            writeQuadratics(ostr, fm, (QLinearModel *)lm, rowNames, colNames, false, objRowNr);
         }
 
         ostr << "ENDATA" << endl;
