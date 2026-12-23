@@ -8,7 +8,7 @@
 #   2. HiGHS als statisches Binary von github.com/ERGO-Code/HiGHS holen
 #   3. SCIP als Binary mit seinen Bibliotheken von github.com/scipopt/scip holen
 #   4. cmplStarter mit Nuitka zu einem eigenstaendigen Binary bauen
-#   5. CmplIde (Flutter) bauen
+#   5. die IDE Cmpl Studio (Projekt CmplIde, Flutter) bauen
 #   6. alles zusammenstellen, testen und als Archiv nach dist/out packen
 #
 # Ein Cross-Build ist nicht moeglich (Flutter und Nuitka bauen nur fuer das
@@ -44,6 +44,7 @@ SCIP_VERSION = "10.1.0"
 SCIP_URL = "https://github.com/scipopt/scip/releases/download/v{ver}/scipoptsuite-{ver}-{asset}"
 # licenses of programs of the suite that are not part of the distribution
 SCIP_NOT_SHIPPED = {"gcg", "ug", "highs"}
+IDE_NAME = "Cmpl Studio"                              # Programmname der IDE (Projekt CmplIde, Dart-Paket cmpl_ide)
 MACOS_MIN = "14.0"                                    # as numpy in the computing core of LogisticsLab
 PYCMPL_REPO = "https://github.com/MikeSteglich/pyCmpl.git"
 PYCMPL_DEFAULT = "v3.1.0"
@@ -510,12 +511,12 @@ def build_server(t, work, pycmpl, args):
                         ["pyCmpl", "cmplServer"])
 
 
-# ---------------------------------------------------------------- 5. CmplIde
+# ---------------------------------------------------------------- 5. Cmpl Studio (CmplIde)
 
 def build_ide(t, args):
     """Liefert das gebaute IDE-Bundle (.app bzw. Verzeichnis mit cmpl_ide[.exe])."""
     if args.ide_bundle:
-        log(f"CmplIde aus {args.ide_bundle}")
+        log(f"{IDE_NAME} aus {args.ide_bundle}")
         return Path(args.ide_bundle)
 
     ide = Path(args.ide_src)
@@ -525,7 +526,7 @@ def build_ide(t, args):
     if not flutter:
         raise BuildError("flutter nicht gefunden (--flutter)")
 
-    log(f"CmplIde bauen ({ide})")
+    log(f"{IDE_NAME} bauen ({ide})")
     env = dict(os.environ)
     # Die Xcode-Phase "Bundle CMPL Runtime" wuerde sonst die Laufzeit aus
     # pyCmplBin einbetten - das uebernimmt hier assemble()
@@ -536,10 +537,11 @@ def build_ide(t, args):
     run([flutter, "build", t.os, "--release", f"--build-name={cmpl_version()}"], cwd=ide, env=env)
 
     if t.is_mac:
-        apps = sorted((ide / "build/macos/Build/Products/Release").glob("*.app"))
-        if not apps:
-            raise BuildError("Keine .app nach flutter build macos gefunden")
-        return apps[0]
+        # nicht die erstbeste .app: im Build-Verzeichnis kann noch eine mit einem frueheren Namen liegen
+        app = ide / f"build/macos/Build/Products/Release/{IDE_NAME}.app"
+        if not app.is_dir():
+            raise BuildError(f"Nach flutter build macos nicht gefunden: {app}")
+        return app
     arch = "arm64" if t.arch == "arm64" else "x64"
     bundle = (ide / f"build/windows/{arch}/runner/Release") if t.is_win \
         else (ide / f"build/linux/{arch}/release/bundle")
@@ -573,7 +575,8 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, starter, server, ar
         for src, dst in ((RESOURCES / "cmpl", root / "cmpl"),
                          (RESOURCES / "cmplServer", root / "cmplServer"),
                          (CMPLDIR / "bin/gurobiCmpl", bin_ / "gurobiCmpl"),
-                         (RESOURCES / "manual", bin_ / "manual")):
+                         (RESOURCES / "manual", bin_ / "manual"),
+                         *([(RESOURCES / "cmplShell", bin_ / "cmplShell")] if t.is_mac else [])):
             shutil.copy2(src, dst)
             make_executable(dst)
 
@@ -730,11 +733,11 @@ def notarize_app(app, work, profile):
     tmp.unlink()
 
 
-def make_dmg(stage, dmg, identity):
+def make_dmg(stage, dmg, volname, identity):
     """Disk-Image (LZMA, ab macOS 10.15) mit dem Verzeichnis der Distribution, signiert mit identity."""
     if dmg.exists():
         dmg.unlink()
-    run(["hdiutil", "create", "-volname", stage.name, "-srcfolder", stage, "-ov", "-format", "ULMO", dmg],
+    run(["hdiutil", "create", "-volname", volname, "-srcfolder", stage, "-ov", "-format", "ULMO", dmg],
         capture=True)
     if identity:
         codesign_file(["--force", "--timestamp"], identity, dmg)
@@ -773,9 +776,17 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args
         assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, args)
         runtime_root = stage
         if ide:
-            copy_tree(ide, stage / "CmplIde")
+            ide_dir = stage / IDE_NAME
+            copy_tree(ide, ide_dir)
+            # CMake erlaubt im Namen des Programms kein Leerzeichen, deshalb erst hier umbenennen;
+            # Flutter sucht data/ und lib/ neben dem Programm, unabhaengig von dessen Namen
+            program = ide_dir / ("cmpl_ide" + t.exe)
+            if program.exists():
+                program.rename(ide_dir / (IDE_NAME + t.exe))
+            elif not (ide_dir / (IDE_NAME + t.exe)).exists():
+                raise BuildError(f"Programm der IDE nicht gefunden: {program}")
             if t.is_win:
-                copy_vc_runtime(stage / "CmplIde", "IDE")
+                copy_vc_runtime(ide_dir, "IDE")
 
     add_docs(stage)
     for junk in list(stage.rglob(".DS_Store")) + list(stage.rglob("__pycache__")):
@@ -873,7 +884,8 @@ def pack(t, stage, name, args):
         run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", stage, archive])
         archives.append(archive)
         if args.dmg:
-            dmg = make_dmg(stage, outdir / f"{name}.dmg", signing_identity(args))
+            dmg = make_dmg(stage, outdir / f"{name}.dmg", stage.name if args.no_ide or args.core else IDE_NAME,
+                           signing_identity(args))
             if args.notarize:
                 notarize(dmg, args.notarize)
                 staple(dmg)
@@ -889,7 +901,7 @@ def pack(t, stage, name, args):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Baut die CMPL-Distribution (cmpl, HiGHS, SCIP, cmplStarter, CmplIde) "
+        description="Baut die CMPL-Distribution (cmpl, HiGHS, SCIP, cmplStarter, Cmpl Studio) "
                     "fuer das aktuelle Betriebssystem.")
     ap.add_argument("--core", action="store_true",
                     help="nur den CMPL-Kern bauen (bin/cmpl, *.opt, Thirdparty/Highs) - fuer "
@@ -923,7 +935,7 @@ def main():
                     help="cmplStarter und cmplServer nicht kompilieren, nur die Python-Quellen "
                          "beilegen (braucht dann Python)")
     ap.add_argument("--ide-src", default=str(PROJECTS / "CmplIde"), metavar="DIR",
-                    help="Flutter-Projekt der CmplIde (Default: %(default)s)")
+                    help="Flutter-Projekt von Cmpl Studio (Default: %(default)s)")
     ap.add_argument("--ide-bundle", metavar="PATH",
                     help="schon gebaute IDE (.app bzw. Release-/bundle-Verzeichnis) verwenden")
     ap.add_argument("--no-ide", action="store_true", help="Distribution ohne IDE")
@@ -966,7 +978,8 @@ def main():
         return
 
     stage = Path(args.stage).resolve() if args.stage else work / "Cmpl2"
-    name = f"Cmpl-{version}-{t}"
+    # mit IDE heisst das Paket nach ihr
+    name = f"{'Cmpl' if args.no_ide else IDE_NAME.replace(' ', '-')}-{version}-{t}"
     scip = None if args.no_scip else fetch_scip(t, work, args)
     pycmpl = stage_pycmpl(work, args)
     starter = None if args.no_starter else build_starter(t, work, pycmpl, args)

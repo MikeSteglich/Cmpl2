@@ -1,0 +1,15 @@
+#!/bin/bash
+#
+# CmplShell: Terminal, in dem cmpl und cmplServer dieser CMPL-Laufzeit
+# im Suchpfad liegen. Wird von Cmpl Studio ueber "Open CmplShell" gestartet.
+
+CMPLHOME="$(cd "$(dirname "$0")/.." && pwd)/"
+export CMPLHOME
+export PATH="${CMPLHOME%/}:$PATH"
+export PYTHONPATH="${CMPLHOME}pyCmpl/lib3${PYTHONPATH:+:$PYTHONPATH}"
+export BASH_SILENCE_DEPRECATION_WARNING=1
+export PS1='CmplShell:\W> '
+
+cd "$HOME"
+echo "CmplShell - cmpl <problem>.cmpl loest ein Modell"
+exec /bin/bash --noprofile --norc -i
