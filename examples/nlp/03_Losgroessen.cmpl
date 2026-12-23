@@ -1,0 +1,28 @@
+# Optimale Losgroessen fuer mehrere Produkte mit gemeinsamem Lager
+#
+# Zu minimieren sind Ruest- und Lagerkosten je Jahr:
+#   B/x * R + x/2 * L
+# Ohne Lagergrenze ergibt sich die klassische Losgroessenformel
+# x = sqrt(2 * B * R / L). Hier reicht der Lagerplatz dafuer nicht.
+
+# SCIP darf aufhoeren, sobald die Loesung nachweislich hoechstens 0,001 %
+# vom Optimum entfernt ist. Ohne diese Angabe rechnet es sehr lange weiter,
+# ohne dass sich die Loesung noch verbessert.
+%opt scip limits/gap=0.00001
+
+parameters:
+    P := set("A", "B", "C");
+    B[P] := (1200, 3000, 800);        # Jahresbedarf
+    R[P] := (50, 80, 120);            # Ruestkosten je Los
+    L[P] := (2, 3, 4);                # Lagerkosten je Stueck und Jahr
+    v[P] := (1, 2, 3);                # Lagerplatz je Stueck in qm
+    Lager := 1000;                    # verfuegbarer Lagerplatz in qm
+
+variables:
+    x[P]: real[1..5000];              # Losgroessen
+
+objectives:
+    Kosten: sum{ i in P : B[i] * R[i] / x[i] + L[i] * x[i] / 2 } -> min;
+
+constraints:
+    Lagerplatz: sum{ i in P : v[i] * x[i] } <= Lager;

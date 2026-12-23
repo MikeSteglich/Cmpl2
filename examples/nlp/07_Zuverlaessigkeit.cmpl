@@ -1,0 +1,24 @@
+# Redundanzplanung: zuverlaessigste Anlage bei begrenztem Budget
+#
+# Eine Anlage besteht aus drei Stufen, die alle funktionieren muessen.
+# Jede Stufe kann mehrfach ausgelegt werden. Mit n gleichen Bauteilen der
+# Zuverlaessigkeit z funktioniert eine Stufe mit 1 - (1-z)^n.
+#
+# Ganzzahlige Variablen im Exponenten: gemischt-ganzzahlig nichtlinear.
+
+parameters:
+    S := set("Pumpe", "Motor", "Steuerung");
+    z[S] := (0.80, 0.90, 0.70);       # Zuverlaessigkeit eines Bauteils
+    c[S] := (30, 50, 20);             # Kosten je Bauteil
+    Budget := 300;
+
+variables:
+    n[S]: integer[1..8];              # Anzahl der Bauteile je Stufe
+    R[S]: real[0..1];                 # Zuverlaessigkeit der Stufe
+
+objectives:
+    Zuverlaessigkeit: R["Pumpe"] * R["Motor"] * R["Steuerung"] -> max;
+
+constraints:
+    { i in S : Stufe[i]: R[i] = 1 - (1 - z[i])^n[i]; }
+    Kosten: sum{ i in S : c[i] * n[i] } <= Budget;

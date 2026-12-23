@@ -1,0 +1,25 @@
+# Gewinnmaximale Preise fuer drei Produkte bei knapper Kapazitaet
+#
+# Der Absatz haengt exponentiell vom Preis ab: x = A * exp(-b * p)
+#
+# Ohne Kapazitaetsgrenze waere der optimale Preis k + 1/b. Die knappe
+# Kapazitaet verteuert jedes Produkt um denselben Schattenpreis je Stunde.
+
+parameters:
+    P := set("Basis", "Komfort", "Premium");
+    A[P] := (1000, 800, 500);         # Saettigungsmenge
+    b[P] := (0.10, 0.05, 0.02);       # Preisempfindlichkeit
+    k[P] := (10, 20, 40);             # variable Stueckkosten
+    h[P] := (1, 2, 4);                # Stunden je Stueck
+    Kapazitaet := 600;                # verfuegbare Stunden
+
+variables:
+    p[P]: real[0..300];               # Preise
+    x[P]: real[0..1000];              # Absatzmengen
+
+objectives:
+    Gewinn: sum{ i in P : (p[i] - k[i]) * x[i] } -> max;
+
+constraints:
+    { i in P : Absatz[i]: x[i] = A[i] * exp(-b[i] * p[i]); }
+    Stunden: sum{ i in P : h[i] * x[i] } <= Kapazitaet;

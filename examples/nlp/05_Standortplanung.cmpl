@@ -1,0 +1,24 @@
+# Standort eines Zentrallagers in der Ebene (Steiner-Weber-Problem)
+#
+# Das Lager soll so liegen, dass die Summe aus Transportmenge mal
+# Luftlinie zu allen Kunden minimal ist. Um ein Schutzgebiet ist Abstand
+# zu halten.
+
+parameters:
+    K := 1..5;                        # Kunden
+    a[K] := (10, 40, 70, 80, 20);     # x-Koordinaten
+    b[K] := (20, 80, 60, 10, 50);     # y-Koordinaten
+    m[K] := (30, 20, 25, 40, 15);     # Transportmengen
+
+variables:
+    u: real[0..100];                  # x-Koordinate des Lagers
+    v: real[0..100];                  # y-Koordinate des Lagers
+
+objectives:
+    Transportleistung:
+        sum{ i in K : m[i] * sqrt((u - a[i])^2 + (v - b[i])^2) } -> min;
+
+constraints:
+    # Mindestens 15 km Abstand zum Schutzgebiet um den Punkt (50, 45).
+    # Der zulaessige Bereich ist dadurch nicht konvex.
+    Schutzgebiet: (u - 50)^2 + (v - 45)^2 >= 15^2;

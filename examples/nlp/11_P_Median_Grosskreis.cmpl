@@ -1,0 +1,89 @@
+# Kontinuierliches p-Median-Problem mit geografischen Koordinaten
+#
+# Gesucht sind p Standorte, die frei in der Flaeche liegen duerfen, also ihre
+# geografische Breite und Laenge. Jeder Ort wird einem Standort zugeordnet.
+# Minimiert wird die Summe aus Bedarf mal Grosskreisentfernung (Luftlinie).
+#
+# Fuer die Entfernung D auf einer Kugel mit Radius R gilt (Haversine-Formel)
+#   sin(D/(2R))^2 = sin(dBreite/2)^2 + cos(b1) * cos(b2) * sin(dLaenge/2)^2
+# Beide Seiten sind hier mit 2R multipliziert und damit Sehnenlaengen in km.
+# Das vermeidet asin und acos, die SCIP nicht kennt, und bleibt auch bei
+# kurzen Entfernungen genau.
+#
+# Daten: 15 Orte aus lds-location.llab (LogisticsLab)
+
+# SCIP hoert auf, sobald hoechstens 0,01 % zum bewiesenen Optimum fehlen.
+%opt scip limits/gap=0.0001
+
+# Nur Standorte, Zuordnungen und zugeordnete Entfernungen ausgeben
+%display var=breite* var=laenge* var=z* var=e*
+%display nonZeros
+%display ignoreCons
+
+parameters:
+    p := 2;                           # Anzahl der Standorte
+
+    I := set("GrossKoeris", "Wildau", "KoenigsWusterhausen", "Bestensee", "Eichwalde",
+             "Heidesee", "Mittenwalde", "Schoenefeld", "Schulzendorf", "Zeuthen",
+             "Halbe", "MaerkischBuchholz", "Muenchehofe", "Schwerin", "Teupitz");
+    b[I] := (52.164662, 52.321443, 52.296528, 52.242895, 52.37097,
+             52.256448, 52.264224, 52.388552, 52.364316, 52.350795,
+             52.107297, 52.110158, 52.146828, 52.151825, 52.135986);   # Breite in Grad
+    l[I] := (13.658817, 13.634874, 13.631528, 13.627918, 13.615555,
+             13.782084, 13.536056, 13.504828, 13.596091, 13.629328,
+             13.700311, 13.762813, 13.835404, 13.63021, 13.609842);    # Laenge in Grad
+    w[I] := (48, 91, 189, 834, 645, 716, 3811, 943, 1702, 895,
+             1063, 1136, 237, 242, 84);                                # Bedarf
+
+    nr[I] := (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);       # laufende Nummer
+
+    J := 1..p;                        # Standorte
+    R := 6371;                        # Erdradius in km
+    g := 3.14159265358979 / 180;      # Grad in Bogenmass
+
+    # Entfernungen zwischen den Orten
+    { i in I, k in I :
+        d[i,k] := 2*R * asin(sqrt( sin((b[i]-b[k])*g/2)^2
+                    + cos(b[i]*g) * cos(b[k]*g) * sin((l[i]-l[k])*g/2)^2 )); }
+    dMax := 40;                       # Obergrenze fuer alle Entfernungen in km
+
+    # Optimale Standorte liegen zwischen den aeussersten Orten
+    bMin := min(b[]);  bMax := max(b[]);
+    lMin := min(l[]);  lMax := max(l[]);
+
+variables:
+    breite[J]: real[bMin..bMax];
+    laenge[J]: real[lMin..lMax];
+    z[I,J]: binary;                   # Ort i wird von Standort j versorgt
+    D[I,J]: real[0..dMax];            # Entfernung Ort i - Standort j
+    e[I,J]: real[0..dMax];            # Entfernung, falls zugeordnet, sonst 0
+    dy[I,J]: real[-dMax..dMax];       # Nord-Sued-Anteil in km
+    dx[I,J]: real[-dMax..dMax];       # Ost-West-Anteil in km
+    h[J]: real[0..1];                 # sqrt(cos(breite))
+
+objectives:
+    Transportleistung: sum{ i in I, j in J : w[i] * e[i,j] } -> min;
+
+constraints:
+    { i in I : Zuordnung[i]: sum{ j in J : z[i,j] } = 1; }
+
+    # Die Nummern der Standorte sind austauschbar. Der Ort mit dem groessten
+    # Bedarf gehoert deshalb immer zu Standort 1.
+    { i in I : { w[i] = max(w[]) : Symmetrie: z[i,1] = 1; } }
+
+    # Entfernung zaehlt nur, wenn der Ort dem Standort zugeordnet ist
+    { i in I, j in J : Zugeordnet[i,j]: e[i,j] >= D[i,j] - dMax * (1 - z[i,j]); }
+
+    # Dreiecksungleichung: Zwei Orte am selben Standort haben zu ihm zusammen
+    # mindestens die Entfernung, die sie voneinander haben. Das aendert das
+    # Optimum nicht, hilft SCIP aber sehr dabei, es zu beweisen.
+    { i in I, k in I, j in J : { nr[i] < nr[k] :
+        Dreieck[i,k,j]: e[i,j] + e[k,j] >= d[i,k] * (z[i,j] + z[k,j] - 1); } }
+
+    # Grosskreisentfernung
+    { j in J : Kosinus[j]: h[j] = sqrt(cos(breite[j]*g)); }
+    { i in I, j in J :
+        NordSued[i,j]:   dy[i,j] = 2*R * sin((breite[j]-b[i])*g/2);
+        OstWest[i,j]:    dx[i,j] = 2*R * sqrt(cos(b[i]*g)) * h[j] * sin((laenge[j]-l[i])*g/2);
+        Entfernung[i,j]: 2*R * sin(D[i,j]/(2*R)) >= sqrt(dy[i,j]^2 + dx[i,j]^2);
+    }

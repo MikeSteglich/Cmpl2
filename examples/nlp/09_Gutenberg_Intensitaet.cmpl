@@ -1,0 +1,31 @@
+# Gutenberg-Produktionsfunktion (Typ B): optimale Intensitaet
+#
+# Der Verbrauch jedes Faktors je Stueck haengt u-foermig von der
+# Intensitaet d (Stueck je Stunde) des Aggregats ab:
+#   v(d) = a * d^2 - b * d + c
+# Gesucht ist die Intensitaet mit den geringsten variablen Stueckkosten.
+#
+# Jeder Faktor hat seine eigene verbrauchsguenstigste Intensitaet
+# (Strom 20, Material 40, Werkzeug 40). Kostenoptimal ist ein Wert
+# dazwischen, der von den Faktorpreisen abhaengt.
+#
+# Alle Zahlen sind frei gewaehlt.
+
+parameters:
+    F := set("Strom", "Material", "Werkzeug");
+    a[F] := (0.010, 0.002, 0.001);    # Koeffizienten der Verbrauchsfunktionen
+    b[F] := (0.40,  0.16,  0.08);
+    c[F] := (6, 5, 2);
+    q[F] := (0.5, 2, 1);              # Faktorpreise
+    dMin := 10;                       # Mindestintensitaet
+    dMax := 50;                       # Hoechstintensitaet
+
+variables:
+    d: real[dMin..dMax];              # Intensitaet
+    v[F]: real[0..100];               # Verbrauch je Stueck
+
+objectives:
+    Stueckkosten: sum{ i in F : q[i] * v[i] } -> min;
+
+constraints:
+    { i in F : Verbrauch[i]: v[i] = a[i] * d^2 - b[i] * d + c[i]; }

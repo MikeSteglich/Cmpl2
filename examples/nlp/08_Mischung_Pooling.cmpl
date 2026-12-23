@@ -1,0 +1,30 @@
+# Mischungsproblem mit Zwischentank (Pooling-Problem nach Haverly)
+#
+# Die Rohoele A und B kommen in einen gemeinsamen Tank, C wird direkt
+# zugemischt. Der Schwefelgehalt im Tank ist selbst eine Variable. Dadurch
+# entstehen Produkte von Variablen, und das Modell ist nicht konvex.
+
+parameters:
+    P := set("Normal", "Super");
+    preis[P]       := (9, 15);        # Verkaufspreise
+    maxSchwefel[P] := (2.5, 1.5);     # zulaessiger Schwefelgehalt in %
+    maxAbsatz[P]   := (100, 200);
+
+variables:
+    A: real[0..300];                  # Einkauf Rohoel A (3 % Schwefel, Preis 6)
+    B: real[0..300];                  # Einkauf Rohoel B (1 % Schwefel, Preis 16)
+    C[P]: real[0..200];               # Zumischung Rohoel C (2 % Schwefel, Preis 10)
+    Tank[P]: real[0..200];               # Menge aus dem Tank
+    s: real[1..3];                    # Schwefelgehalt im Tank
+
+objectives:
+    Gewinn: sum{ i in P : preis[i] * (Tank[i] + C[i]) }
+            - 6*A - 16*B - 10 * sum{ i in P : C[i] } -> max;
+
+constraints:
+    Tankmenge:   A + B = sum{ i in P : Tank[i] };
+    Tankqualitaet: 3*A + B = sum{ i in P : s * Tank[i] };
+    { i in P :
+        Schwefel[i]: s * Tank[i] + 2 * C[i] <= maxSchwefel[i] * (Tank[i] + C[i]);
+        Absatz[i]:   Tank[i] + C[i] <= maxAbsatz[i];
+    }

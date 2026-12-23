@@ -1,0 +1,26 @@
+# Minimalkostenkombination mit drei Produktionsfaktoren
+#
+# Gesucht sind die Faktormengen, mit denen eine Mindestausbringung zu
+# minimalen Kosten hergestellt wird. Die Produktionsfunktion ist vom Typ
+# Cobb-Douglas: y = a * r1^alpha1 * r2^alpha2 * r3^alpha3
+#
+# Im Optimum ist der Kostenanteil jedes Faktors proportional zu seiner
+# Produktionselastizitaet alpha.
+
+parameters:
+    F := set("Arbeit", "Maschinen", "Material");
+    q[F]     := (25, 40, 10);         # Faktorpreise
+    alpha[F] := (0.3, 0.2, 0.4);      # Produktionselastizitaeten
+    a := 2;                           # Niveauparameter
+    y := 100;                         # Mindestausbringung
+
+variables:
+    r[F]: real[0..10000];             # Faktoreinsatzmengen
+
+objectives:
+    Kosten: sum{ f in F : q[f] * r[f] } -> min;
+
+constraints:
+    Ausbringung: a * r["Arbeit"]^alpha["Arbeit"]
+                   * r["Maschinen"]^alpha["Maschinen"]
+                   * r["Material"]^alpha["Material"] >= y;

@@ -1,0 +1,40 @@
+# Gutenberg-Produktionsfunktion (Typ B): zeitliche und intensitaetsmaessige
+# Anpassung an verschiedene Ausbringungsmengen
+#
+# Dasselbe Aggregat wie in 09_Gutenberg_Intensitaet, jetzt mit begrenzter
+# Einsatzzeit t. Fuer jede Ausbringung gilt x = d * t.
+#
+# Solange die Zeit reicht, laeuft das Aggregat mit der optimalen Intensitaet,
+# und nur die Einsatzzeit aendert sich (zeitliche Anpassung). Ist die Zeit
+# ausgeschoepft, muss die Intensitaet steigen (intensitaetsmaessige Anpassung).
+#
+# Alle Zahlen sind frei gewaehlt.
+
+parameters:
+    F := set("Strom", "Material", "Werkzeug");
+    a[F] := (0.010, 0.002, 0.001);    # Koeffizienten der Verbrauchsfunktionen
+    b[F] := (0.40,  0.16,  0.08);
+    c[F] := (6, 5, 2);
+    q[F] := (0.5, 2, 1);              # Faktorpreise
+    dMin := 10;                       # Mindestintensitaet
+    dMax := 50;                       # Hoechstintensitaet
+    tMax := 8;                        # verfuegbare Zeit in Stunden
+
+    M := 1..4;                        # Faelle
+    x[M] := (120, 240, 320, 400);     # Ausbringungsmengen
+
+variables:
+    d[M]: real[dMin..dMax];           # Intensitaet
+    t[M]: real[0..tMax];              # Einsatzzeit
+    K[M]: real[0..100000];            # variable Kosten
+
+objectives:
+    # Die Faelle haengen nicht zusammen, deshalb ist mit der Summe auch
+    # jeder einzelne Fall optimal geloest.
+    Summe: sum{ m in M : K[m] } -> min;
+
+constraints:
+    { m in M :
+        Ausbringung[m]: d[m] * t[m] = x[m];
+        Kosten[m]: K[m] = x[m] * sum{ i in F : q[i] * (a[i] * d[m]^2 - b[i] * d[m] + c[i]) };
+    }

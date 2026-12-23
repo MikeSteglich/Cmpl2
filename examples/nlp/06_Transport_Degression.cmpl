@@ -1,0 +1,26 @@
+# Transportproblem mit degressiven Kosten
+#
+# Je groesser die Menge auf einer Strecke, desto billiger wird jede
+# weitere Einheit: Kosten = c * x^0.7
+#
+# Das Modell ist nicht konvex und hat viele lokale Optima. SCIP sucht das
+# globale Optimum.
+
+parameters:
+    W := 1..3;                        # Werke
+    K := 1..4;                        # Kunden
+    s[W] := (50, 60, 40);             # Angebot
+    d[K] := (30, 45, 35, 40);         # Nachfrage
+    c[W,K] := ((  8,  6, 10,  9),
+               (  9, 12, 13,  7),
+               ( 14,  9, 16,  5));    # Kostensaetze
+
+variables:
+    x[W,K]: real[0..60];              # Transportmengen
+
+objectives:
+    Kosten: sum{ i in W, j in K : c[i,j] * x[i,j]^0.7 } -> min;
+
+constraints:
+    { i in W : Angebot[i]:   sum{ j in K : x[i,j] } = s[i]; }
+    { j in K : Nachfrage[j]: sum{ i in W : x[i,j] } = d[j]; }
