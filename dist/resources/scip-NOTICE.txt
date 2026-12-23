@@ -1,0 +1,40 @@
+SCIP @VERSION@
+============
+
+This directory contains the program scip of the SCIP Optimization Suite and the
+libraries it needs, unchanged, from the binary package of the release:
+
+    https://github.com/scipopt/scip/releases/tag/v@VERSION@
+
+CMPL starts scip as a separate program. The other programs of the suite (GCG,
+UG, soplex, papilo, zimpl) are not included.
+
+The license texts of the package are in licenses/. Not every package contains
+the texts of all libraries; which libraries are used depends on the system.
+
+    SCIP, SoPlex, PaPILO                Apache License 2.0
+    oneTBB                              Apache License 2.0 (text: licenses/scip/LICENSE)
+    ZIMPL                               LGPL 3
+    GMP, MPFR                           LGPL 3 (text: licenses/zimpl/LICENSE)
+    Ipopt                               Eclipse Public License 2.0
+    CppAD                               Eclipse Public License 1.0
+    MUMPS                               CeCILL-C (https://cecill.info)
+    METIS                               Apache License 2.0
+    OpenBLAS                            BSD 3-Clause (https://github.com/OpenMathLib/OpenBLAS)
+    GCC runtime libraries               GPL 3 with GCC Runtime Library Exception
+    Intel runtime libraries and oneMKL  Intel licenses for redistributable libraries
+    (Windows, used by Ipopt)
+    zlib, Boost, fmt, nauty, dejavu,    permissive licenses
+    AMPL/MP, TinyCThread, LUSOL ...
+
+Sources
+-------
+
+    SCIP, SoPlex, PaPILO, ZIMPL   scipoptsuite-@VERSION@.tgz at the address above
+    GMP                           https://gmplib.org
+    MPFR                          https://www.mpfr.org
+    Ipopt                         https://github.com/coin-or/Ipopt
+    MUMPS                         https://mumps-solver.org
+
+The libraries under the LGPL may be replaced by modified versions. The GNU
+General Public License 3, which the LGPL refers to, is the LICENSE of CMPL.

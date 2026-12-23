@@ -6,9 +6,10 @@
 #   1. cmpl aus src/ kompilieren (in einer Kopie unter dist/build, damit
 #      Objekte und bin/cmpl des Arbeitsstands unberuehrt bleiben)
 #   2. HiGHS als statisches Binary von github.com/ERGO-Code/HiGHS holen
-#   3. cmplStarter mit Nuitka zu einem eigenstaendigen Binary bauen
-#   4. CmplIde (Flutter) bauen
-#   5. alles zusammenstellen, testen und als Archiv nach dist/out packen
+#   3. SCIP als Binary mit seinen Bibliotheken von github.com/scipopt/scip holen
+#   4. cmplStarter mit Nuitka zu einem eigenstaendigen Binary bauen
+#   5. CmplIde (Flutter) bauen
+#   6. alles zusammenstellen, testen und als Archiv nach dist/out packen
 #
 # Ein Cross-Build ist nicht moeglich (Flutter und Nuitka bauen nur fuer das
 # eigene System), fuer drei Plattformen laeuft das Skript also dreimal.
@@ -39,6 +40,10 @@ HIGHS_VERSION = "1.15.1"
 HIGHS_URL = "https://github.com/ERGO-Code/HiGHS/releases/download/v{ver}/highs-{ver}-{asset}"
 # macOS: HiGHS built from its sources - the binaries of the release need the macOS they were built on (26)
 HIGHS_SOURCE_URL = "https://github.com/ERGO-Code/HiGHS/archive/refs/tags/v{ver}.tar.gz"
+SCIP_VERSION = "10.1.0"
+SCIP_URL = "https://github.com/scipopt/scip/releases/download/v{ver}/scipoptsuite-{ver}-{asset}"
+# licenses of programs of the suite that are not part of the distribution
+SCIP_NOT_SHIPPED = {"gcg", "ug", "highs"}
 MACOS_MIN = "14.0"                                    # as numpy in the computing core of LogisticsLab
 PYCMPL_REPO = "https://github.com/MikeSteglich/pyCmpl.git"
 PYCMPL_DEFAULT = "v3.1.0"
@@ -58,6 +63,17 @@ constraints:
     x[1] + x[2] <= 4;
     x[1] + 3*x[2] <= 6;
     x[1] <= 3;
+"""
+
+# quadratisch: prueft auch den MPS-Export (QCMATRIX) und Ipopt
+SMOKE_MODEL_QP = """\
+variables:
+    x: real[0..10];
+    y: real[0..10];
+objectives:
+    f: x + y -> max;
+constraints:
+    c1: x^2 + y^2 <= 8;
 """
 
 
@@ -96,6 +112,18 @@ def which(*names):
 
 def make_executable(path):
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def download(url, cache):
+    """Laedt url in die Datei cache; ein abgebrochener Download hinterlaesst dort nichts."""
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_name(cache.name + ".part")
+    try:
+        with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+    except OSError as e:
+        raise BuildError(f"Download fehlgeschlagen: {url}: {e}")
+    tmp.rename(cache)
 
 
 def copy_tree(src, dst):
@@ -205,14 +233,7 @@ def fetch_highs(t, work, args):
     cache = DISTDIR / "cache" / f"highs-{args.highs_version}-{asset}"
     if not cache.exists():
         log(f"HiGHS {args.highs_version} laden: {url}")
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache.with_suffix(".part")
-        try:
-            with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
-                shutil.copyfileobj(r, f)
-        except OSError as e:
-            raise BuildError(f"Download fehlgeschlagen: {url}: {e}")
-        tmp.rename(cache)
+        download(url, cache)
     else:
         log(f"HiGHS {args.highs_version} aus dem Cache: {cache.name}")
 
@@ -253,15 +274,7 @@ def build_highs_mac(dest, version):
         log(f"HiGHS {version} aus den Quellen bauen (macOS ab {MACOS_MIN}, arm64 + x86_64)")
         archive = DISTDIR / "cache" / f"highs-{version}-source.tar.gz"
         if not archive.exists():
-            archive.parent.mkdir(parents=True, exist_ok=True)
-            url = HIGHS_SOURCE_URL.format(ver=version)
-            tmp = archive.with_suffix(".part")
-            try:
-                with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
-                    shutil.copyfileobj(r, f)
-            except OSError as e:
-                raise BuildError(f"Download fehlgeschlagen: {url}: {e}")
-            tmp.rename(archive)
+            download(HIGHS_SOURCE_URL.format(ver=version), archive)
         work = cache.with_name(cache.name + ".work")
         if work.exists():
             shutil.rmtree(work)
@@ -293,7 +306,114 @@ def build_highs_mac(dest, version):
     return dest
 
 
-# ---------------------------------------------------------------- 3. pyCmpl + cmplStarter
+# ---------------------------------------------------------------- 3. SCIP
+
+def scip_asset(t):
+    asset = {"macos-arm64": "macos13-arm64.tgz",      # ab macOS 13, nur Apple Silicon
+             "linux-x86_64": "glibc2_28-amd64.tgz",
+             "linux-arm64": "glibc2_28-aarch64.tgz",
+             "windows-x86_64": "win-x64.zip"}.get(str(t))
+    if not asset:
+        raise BuildError(f"Kein SCIP-Binary fuer {t}, bitte --scip oder --no-scip angeben")
+    return asset
+
+
+def scip_needed_libs(exe, libs):
+    """Namen der Bibliotheken aus libs (Name -> Inhalt oder Ziel eines Symlinks), die exe direkt oder indirekt
+    laedt. Gesucht werden die Namen in den Binaries, das geht fuer Mach-O, ELF und PE gleich."""
+    needed, todo = set(), [exe]
+    while todo:
+        data = todo.pop().lower()
+        for name, content in libs.items():
+            if name not in needed and name.lower().encode() in data:
+                needed.add(name)
+                # Symlink: sein Ziel wird ueber den Namen gefunden
+                todo.append(content.encode() if isinstance(content, str) else content)
+    return needed
+
+
+def scip_read_archive(cache):
+    """Dateien des Pakets ohne das oberste Verzeichnis: Pfad -> Inhalt, bei Symlinks -> Ziel (str)."""
+    def wanted(p):
+        return len(p) > 1 and (p[0] in ("bin", "lib", "lib64") and len(p) == 2 and not p[1].endswith((".a", ".lib"))
+                               or p[:2] == ["share", "licenses"])
+    files = {}
+    if cache.suffix == ".zip":
+        with zipfile.ZipFile(cache) as z:
+            for i in z.infolist():
+                p = i.filename.split("/")[1:]
+                if not i.is_dir() and wanted(p):
+                    files["/".join(p)] = z.read(i)
+    else:
+        with tarfile.open(cache) as tf:
+            for m in tf:
+                p = m.name.split("/")[1:]
+                if not wanted(p):
+                    continue
+                if m.isfile():
+                    files["/".join(p)] = tf.extractfile(m).read()
+                elif m.issym():
+                    files["/".join(p)] = m.linkname
+    if any(".." in f.split("/") or "\\" in f for f in files):
+        raise BuildError(f"Unerwartete Pfade in {cache.name}")
+    return files
+
+
+def fetch_scip(t, work, args):
+    """Liefert das Verzeichnis mit bin/scip(.exe), den benoetigten Bibliotheken und den Lizenzen. Die Aufteilung
+    des Pakets bleibt, weil scip seine Bibliotheken relativ zum Programm sucht (../lib, ../lib64, Windows: bin)."""
+    dest = work / "scip"
+    if dest.exists():
+        shutil.rmtree(dest)
+
+    if args.scip:
+        log(f"SCIP aus {args.scip}")
+        if not (Path(args.scip) / "bin" / ("scip" + t.exe)).exists():
+            raise BuildError(f"bin/scip{t.exe} nicht in {args.scip}")
+        copy_tree(args.scip, dest)
+        return dest
+
+    version = args.scip_version
+    asset = scip_asset(t)
+    url = SCIP_URL.format(ver=version, asset=asset)
+    cache = DISTDIR / "cache" / f"scipoptsuite-{version}-{asset}"
+    if not cache.exists():
+        log(f"SCIP {version} laden: {url}")
+        download(url, cache)
+    else:
+        log(f"SCIP {version} aus dem Cache: {cache.name}")
+
+    files = scip_read_archive(cache)
+    exe = f"bin/scip{t.exe}"
+    if exe not in files:
+        raise BuildError(f"{exe} nicht in {cache.name}")
+    libs = {f.split("/")[1]: f for f in files if re.search(r"\.dylib$|\.dll$|\.so(\.|$)", f)}
+    needed = scip_needed_libs(files[exe], {n: files[f] for n, f in libs.items()})
+
+    out = {exe: files[exe]}
+    out.update((libs[n], files[libs[n]]) for n in needed)
+    for f, content in files.items():
+        if f.startswith("share/licenses/") and f.split("/")[2] not in SCIP_NOT_SHIPPED:
+            out["licenses/" + f.split("/", 2)[2]] = content
+    for f, content in out.items():
+        path = dest / f
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, str):
+            if "/" in content:
+                raise BuildError(f"Unerwarteter Symlink in {cache.name}: {f} -> {content}")
+            path.symlink_to(content)
+        else:
+            path.write_bytes(content)
+    if t.is_win:
+        copy_vc_runtime(dest / "bin", "SCIP")
+    else:
+        make_executable(dest / exe)
+    (dest / "NOTICE.txt").write_text((RESOURCES / "scip-NOTICE.txt").read_text().replace("@VERSION@", version))
+    print(f"    {exe} mit {len(needed)} Bibliotheken")
+    return dest
+
+
+# ---------------------------------------------------------------- 4. pyCmpl + cmplStarter
 
 def stage_pycmpl(work, args):
     """Legt pyCmpl/lib3/pyCmpl und pyCmpl/lib3/cmplServer an."""
@@ -390,7 +510,7 @@ def build_server(t, work, pycmpl, args):
                         ["pyCmpl", "cmplServer"])
 
 
-# ---------------------------------------------------------------- 4. CmplIde
+# ---------------------------------------------------------------- 5. CmplIde
 
 def build_ide(t, args):
     """Liefert das gebaute IDE-Bundle (.app bzw. Verzeichnis mit cmpl_ide[.exe])."""
@@ -428,10 +548,10 @@ def build_ide(t, args):
     return bundle
 
 
-# ---------------------------------------------------------------- 5. Zusammenstellen
+# ---------------------------------------------------------------- 6. Zusammenstellen
 
-def assemble_runtime(t, root, cmpl_bin, highs, pycmpl, starter, server, args):
-    """CMPL-Laufzeit: cmpl- und cmplServer-Startskript, bin/, Thirdparty/Highs, pyCmpl/, doc/."""
+def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, starter, server, args):
+    """CMPL-Laufzeit: cmpl- und cmplServer-Startskript, bin/, Thirdparty/Highs, Thirdparty/Scip, pyCmpl/, doc/."""
     bin_ = root / "bin"
     bin_.mkdir(parents=True)
 
@@ -442,7 +562,7 @@ def assemble_runtime(t, root, cmpl_bin, highs, pycmpl, starter, server, args):
 
     # auf dem CmplServer nur die Solver anbieten, die auch dabei sind
     opt = (CMPLDIR / "bin/cmplServer.opt").read_text()
-    opt = re.sub(r"(?m)^solvers\s*=.*$", "solvers = highs", opt)
+    opt = re.sub(r"(?m)^solvers\s*=.*$", "solvers = highs scip" if scip else "solvers = highs", opt)
     (bin_ / "cmplServer.opt").write_text(opt)
 
     if t.is_win:
@@ -466,6 +586,8 @@ def assemble_runtime(t, root, cmpl_bin, highs, pycmpl, starter, server, args):
         copy_tree(server, bin_ / "cmplServer.dist")
 
     copy_tree(highs, root / "Thirdparty" / "Highs")
+    if scip:
+        copy_tree(scip, root / "Thirdparty" / "Scip")
     copy_tree(pycmpl, root / "pyCmpl")
 
     if args.manual:
@@ -476,7 +598,7 @@ def assemble_runtime(t, root, cmpl_bin, highs, pycmpl, starter, server, args):
 def assemble_core(t, stage, cmpl_bin, highs):
     """Nur der CMPL-Kern, wie ihn pyCmpl ueber CMPLHOME braucht:
     bin/cmpl + *.opt + cmplstd.cmpl und Thirdparty/Highs - ohne Startskripte,
-    cmplStarter, cmplServer, pyCmpl und IDE."""
+    cmplStarter, cmplServer, pyCmpl, IDE und SCIP."""
     log(f"CMPL-Kern zusammenstellen: {stage}")
     if stage.exists():
         shutil.rmtree(stage)
@@ -507,13 +629,13 @@ def add_docs(dest):
         shutil.copy2(CMPLDIR / f, dest / f)
 
 
-def copy_vc_runtime(dest):
+def copy_vc_runtime(dest, what):
     sysdir = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
     for dll in VC_RUNTIME:
         if (sysdir / dll).exists():
             shutil.copy2(sysdir / dll, dest / dll)
         else:
-            print(f"    WARNUNG: {dll} nicht gefunden - IDE braucht dann das VC++ Redistributable")
+            print(f"    WARNUNG: {dll} nicht gefunden - {what} braucht dann das VC++ Redistributable")
 
 
 def is_macho(path):
@@ -563,7 +685,7 @@ def signing_identity(args):
 
 
 def codesign_all(stage, identity):
-    """Ohne App: jede Mach-O-Datei (cmpl, highs, cmplStarter, cmplServer, *.so, *.dylib) mit
+    """Ohne App: jede Mach-O-Datei (cmpl, highs, scip, cmplStarter, cmplServer, *.so, *.dylib) mit
     Hardened Runtime und Zeitstempel signieren - Voraussetzung fuer die Notarisierung."""
     log(f"Signieren (Identitaet: {identity})")
     run(["xattr", "-cr", stage])
@@ -619,7 +741,7 @@ def make_dmg(stage, dmg, identity):
     return dmg
 
 
-def assemble(t, stage, cmpl_bin, highs, pycmpl, starter, server, ide, args):
+def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args):
     log(f"Distribution zusammenstellen: {stage}")
     if stage.exists():
         shutil.rmtree(stage)
@@ -635,7 +757,7 @@ def assemble(t, stage, cmpl_bin, highs, pycmpl, starter, server, ide, args):
             if runtime.exists():
                 # Rest einer frueheren Einbettung (bundleCmplIntoApp.sh) im Flutter-Build
                 shutil.rmtree(runtime)
-            assemble_runtime(t, runtime, cmpl_bin, highs, pycmpl, starter, server, args)
+            assemble_runtime(t, runtime, cmpl_bin, highs, scip, pycmpl, starter, server, args)
             for script in ("cmpl", "cmplServer"):
                 launcher = (RESOURCES / "cmpl.macos").read_text() \
                     .replace("@IDE_APP@", app.name).replace("@SCRIPT@", script)
@@ -644,16 +766,16 @@ def assemble(t, stage, cmpl_bin, highs, pycmpl, starter, server, ide, args):
             codesign_app(app, args)
             runtime_root = runtime
         else:
-            assemble_runtime(t, stage, cmpl_bin, highs, pycmpl, starter, server, args)
+            assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, args)
             runtime_root = stage
     else:
         # Windows/Linux: die IDE sucht cmpl(.bat) im Verzeichnis ueber ihrem Programm
-        assemble_runtime(t, stage, cmpl_bin, highs, pycmpl, starter, server, args)
+        assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, args)
         runtime_root = stage
         if ide:
             copy_tree(ide, stage / "CmplIde")
             if t.is_win:
-                copy_vc_runtime(stage / "CmplIde")
+                copy_vc_runtime(stage / "CmplIde", "IDE")
 
     add_docs(stage)
     for junk in list(stage.rglob(".DS_Store")) + list(stage.rglob("__pycache__")):
@@ -663,14 +785,14 @@ def assemble(t, stage, cmpl_bin, highs, pycmpl, starter, server, ide, args):
 
 # ---------------------------------------------------------------- Test und Archiv
 
-def check_smoke_result(out, what):
+def check_smoke_result(out, what, value=11):
     print("    " + "\n    ".join(out.strip().splitlines()[-8:]))
-    if not re.search(r"Objective value\s+11\b", out) or "OPTIMAL" not in out:
-        raise BuildError(f"Test fehlgeschlagen ({what}): erwartet Zielfunktionswert 11 (optimal)\n" + out)
+    if not re.search(rf"Objective value\s+{value}\b", out) or "optimal" not in out.lower():
+        raise BuildError(f"Test fehlgeschlagen ({what}): erwartet Zielfunktionswert {value} (optimal)\n" + out)
     print("    ok")
 
 
-def smoke_test(t, runtime_root, work, port):
+def smoke_test(t, runtime_root, work, port, scip):
     tdir = work / "smoketest"
     if tdir.exists():
         shutil.rmtree(tdir)
@@ -681,6 +803,13 @@ def smoke_test(t, runtime_root, work, port):
     log("Test: Modell ueber das cmpl-Startskript mit HiGHS loesen")
     out = run(cmpl + ["smoke.cmpl", "-solver", "highs"], cwd=tdir, capture=True)
     check_smoke_result(out, "lokal")
+    if scip:
+        log("Test: lineares und quadratisches Modell mit SCIP loesen")
+        out = run(cmpl + ["smoke.cmpl", "-solver", "scip"], cwd=tdir, capture=True)
+        check_smoke_result(out, "SCIP")
+        (tdir / "smokeqp.cmpl").write_text(SMOKE_MODEL_QP)
+        out = run(cmpl + ["smokeqp.cmpl", "-solver", "scip"], cwd=tdir, capture=True)
+        check_smoke_result(out, "SCIP, quadratisch", 4)
 
     # Server direkt starten (das Startskript laesst ihn unter Windows im
     # Vordergrund laufen), Modell mit -url loesen, Server wieder stoppen
@@ -709,6 +838,9 @@ def smoke_test(t, runtime_root, work, port):
         # -solver ausdruecklich: vor pyCmpl 3.0.0 ging sonst immer cbc an den Server
         out = run(cmpl + ["smoke.cmpl", "-url", url, "-solver", "highs"], cwd=tdir, capture=True)
         check_smoke_result(out, "CmplServer")
+        if scip:
+            out = run(cmpl + ["smoke.cmpl", "-url", url, "-solver", "scip"], cwd=tdir, capture=True)
+            check_smoke_result(out, "CmplServer, SCIP")
     finally:
         subprocess.run([str(c) for c in server_cmd + ["-stop", str(port)]], env=env,
                        capture_output=True)
@@ -753,7 +885,7 @@ def pack(t, stage, name, args):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Baut die CMPL-Distribution (cmpl, HiGHS, cmplStarter, CmplIde) "
+        description="Baut die CMPL-Distribution (cmpl, HiGHS, SCIP, cmplStarter, CmplIde) "
                     "fuer das aktuelle Betriebssystem.")
     ap.add_argument("--core", action="store_true",
                     help="nur den CMPL-Kern bauen (bin/cmpl, *.opt, Thirdparty/Highs) - fuer "
@@ -769,6 +901,11 @@ def main():
                     help=f"HiGHS-Release von GitHub (Default: {HIGHS_VERSION})")
     ap.add_argument("--highs", metavar="BINARY",
                     help="eigenes highs-Binary statt Download")
+    ap.add_argument("--scip-version", default=SCIP_VERSION,
+                    help=f"SCIP-Release von GitHub (Default: {SCIP_VERSION})")
+    ap.add_argument("--scip", metavar="DIR",
+                    help="eigenes SCIP statt Download: Verzeichnis mit bin/scip und den Bibliotheken")
+    ap.add_argument("--no-scip", action="store_true", help="Distribution ohne SCIP")
     ap.add_argument("--pycmpl", default=PYCMPL_DEFAULT, metavar="TAG|DIR",
                     help=f"pyCmpl: Git-Tag aus {PYCMPL_REPO} oder lokales Repository "
                          f"(Default: {PYCMPL_DEFAULT})")
@@ -826,16 +963,17 @@ def main():
 
     stage = Path(args.stage).resolve() if args.stage else work / "Cmpl2"
     name = f"Cmpl-{version}-{t}"
+    scip = None if args.no_scip else fetch_scip(t, work, args)
     pycmpl = stage_pycmpl(work, args)
     starter = None if args.no_starter else build_starter(t, work, pycmpl, args)
     server = None if args.no_starter else build_server(t, work, pycmpl, args)
     ide = None if args.no_ide else build_ide(t, args)
 
-    runtime_root = assemble(t, stage, cmpl_bin, highs, pycmpl, starter, server, ide, args)
+    runtime_root = assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args)
     if t.is_mac and not ide and signing_identity(args):
         codesign_all(stage, signing_identity(args))      # mit App signiert codesign_app in assemble()
     if not args.no_test:
-        smoke_test(t, runtime_root, work, args.test_port)
+        smoke_test(t, runtime_root, work, args.test_port, scip)
     if t.is_mac and ide and args.notarize:
         notarize_app(stage / ide.name, work, args.notarize)
     if not args.no_archive:

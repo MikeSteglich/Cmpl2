@@ -4,9 +4,10 @@
 
 1. **cmpl** aus `src/` kompilieren (in einer Kopie unter `dist/build/`, der Arbeitsstand mit `bin/cmpl` bleibt unberuehrt)
 2. **HiGHS** als statisches Binary vom [HiGHS-Release](https://github.com/ERGO-Code/HiGHS/releases) laden (Cache in `dist/cache/`)
-3. **cmplStarter** und **cmplServer** mit Nuitka zu eigenstaendigen Binaries kompilieren, damit kein Python mitgeliefert werden muss
-4. **CmplIde** (Flutter) bauen
-5. alles zusammenstellen, testen und nach `dist/out/` packen. Der Test loest ein Modell lokal mit HiGHS und ueber einen kurz gestarteten CmplServer (`-url`, Port `--test-port`, Default 8123).
+3. **SCIP** als Binary mit seinen Bibliotheken vom [SCIP-Release](https://github.com/scipopt/scip/releases) laden (Cache in `dist/cache/`)
+4. **cmplStarter** und **cmplServer** mit Nuitka zu eigenstaendigen Binaries kompilieren, damit kein Python mitgeliefert werden muss
+5. **CmplIde** (Flutter) bauen
+6. alles zusammenstellen, testen und nach `dist/out/` packen. Der Test loest ein Modell lokal mit HiGHS und SCIP und ueber einen kurz gestarteten CmplServer (`-url`, Port `--test-port`, Default 8123), dazu ein quadratisches Modell mit SCIP.
 
 Flutter und Nuitka koennen nicht cross-compilieren. Fuer Windows, Linux und macOS laeuft das Skript also jeweils auf dem entsprechenden System.
 
@@ -14,13 +15,14 @@ Flutter und Nuitka koennen nicht cross-compilieren. Fuer Windows, Linux und macO
 python3 dist/buildDist.py                  # alles
 python3 dist/buildDist.py --clean          # alles neu bauen
 python3 dist/buildDist.py --no-ide         # nur die CMPL-Laufzeit
+python3 dist/buildDist.py --no-scip        # ohne SCIP
 python3 dist/buildDist.py --core           # nur der CMPL-Kern: bin/cmpl, *.opt, Thirdparty/Highs
 python3 dist/buildDist.py --help           # alle Optionen
 ```
 
 Ergebnis: `dist/out/Cmpl-<version>-<os>-<arch>.zip` (Linux: `.tar.gz`), ausgepackt unter `dist/build/<os>-<arch>/Cmpl2/`.
 
-Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` nutzen, z.B. pyLogisticsLab. Er enthaelt weder Startskripte noch cmplStarter, cmplServer, pyCmpl oder IDE, und Nuitka und Flutter werden dafuer nicht gebraucht. Mit `--stage DIR` wird er direkt in ein anderes Verzeichnis gelegt.
+Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` nutzen, z.B. pyLogisticsLab. Er enthaelt als Solver nur HiGHS und weder Startskripte noch cmplStarter, cmplServer, pyCmpl oder IDE, und Nuitka und Flutter werden dafuer nicht gebraucht. Mit `--stage DIR` wird er direkt in ein anderes Verzeichnis gelegt.
 
 ## Voraussetzungen
 
@@ -29,7 +31,7 @@ Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` 
 | cmpl | `make`, C++14-Compiler | MSYS2 mit MinGW-w64 (`g++`, `make` im PATH) | `g++`, `make` | Xcode Command Line Tools |
 | cmplStarter, cmplServer | Python mit `nuitka` (und `xlwings` fuer CmplXlsData) | | | |
 | CmplIde | Flutter, IDE-Quellen unter `../CmplIde` | Visual Studio mit C++-Workload | GTK-3-Entwicklungspakete, `clang`, `cmake`, `ninja` | Xcode |
-| sonst | `git` (pyCmpl-Tag klonen), Internet (HiGHS-Download) | | | |
+| sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP) | | | |
 
 Das Python fuer Nuitka wird mit `--nuitka-python` oder `$NUITKA_PYTHON` gesetzt, sonst nimmt das Skript das Python, mit dem es gestartet wurde. Auf dem Mac z.B.:
 
@@ -48,9 +50,11 @@ Cmpl2/                         Windows / Linux
     cmplStarter.dist/          Nuitka-Build
     cmplServer.dist/           Nuitka-Build
     cmpl.opt                   Solverpfade, relativ zu bin/
-    cmplServer.opt             Port, maxProblems ... (solvers = highs)
+    cmplServer.opt             Port, maxProblems ... (solvers = highs scip)
     modules.opt solversel.opt cmplstd.cmpl gurobiCmpl* manual
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
+  Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
+                               (Windows: inkl. VC++-Runtime-DLLs)
   pyCmpl/lib3/                 pyCmpl und cmplServer (Quellen)
   CmplIde/                     cmpl_ide[.exe] mit Flutter-Bibliotheken
                                (Windows: inkl. VC++-Runtime-DLLs)
@@ -72,7 +76,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 ```
 
 - **Signieren mit App:** Die App mit ihrer eingebetteten Laufzeit wird signiert, ohne Angabe ad hoc.
-- **Signieren ohne App** (`--no-ide`, `--core`): Signiert wird nur mit `--sign`. Dann bekommt jede Mach-O-Datei eine Signatur (cmpl, highs, cmplStarter, cmplServer und ihre `*.so`), mit Hardened Runtime, Zeitstempel und `resources/entitlements.plist`. Der Test läuft danach mit den signierten Dateien.
+- **Signieren ohne App** (`--no-ide`, `--core`): Signiert wird nur mit `--sign`. Dann bekommt jede Mach-O-Datei eine Signatur (cmpl, highs, scip, cmplStarter, cmplServer und ihre `*.so` und `*.dylib`), mit Hardened Runtime, Zeitstempel und `resources/entitlements.plist`. Der Test läuft danach mit den signierten Dateien.
 - **`--notarize`:**
   1. Die App wird notarisiert und bekommt das Ticket angeheftet (`stapler staple`), so läuft sie auch nach dem Kopieren aus dem `.dmg` ohne Netz.
   2. Danach entsteht `Cmpl-….dmg`. Es wird signiert, notarisiert und bekommt ebenfalls das Ticket.
@@ -85,9 +89,24 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 | | Default | Option |
 |---|---|---|
 | HiGHS | Release 1.15.1, Variante `static-mit`; macOS: aus den Quellen mit cmake gebaut (Universal Binary, ab macOS 14 – die Release-Binaries verlangen macOS 26), Ergebnis in `dist/cache` | `--highs-version`, `--highs BINARY` |
+| SCIP | Release 10.1.0 (`scipoptsuite-…`), unveraendert, nur `scip` und die Bibliotheken, die es laedt | `--scip-version`, `--scip DIR` (mit `bin/scip`), `--no-scip` |
 | pyCmpl | Tag `v3.1.0` aus github.com/MikeSteglich/pyCmpl | `--pycmpl TAG` oder `--pycmpl ../pyCmpl` (lokal) |
 | cmplServer | `../pyCmplBin/pyCmpl/lib3/cmplServer` | `--cmplserver DIR` |
 | CmplIde | `../CmplIde` | `--ide-src DIR`, `--ide-bundle PATH`, `--no-ide` |
 | Handbuch | keins | `--manual CMPL.pdf` |
+
+### SCIP
+
+| | Paket | Voraussetzung | Groesse (ausgepackt) |
+|---|---|---|---|
+| macOS | `macos13-arm64` | ab macOS 13, nur Apple Silicon | 25 MB |
+| Linux | `glibc2_28-amd64`, `glibc2_28-aarch64` | ab glibc 2.28 (z. B. Debian 10, RHEL 8, Ubuntu 18.10) | 70 MB, 39 MB |
+| Windows | `win-x64` | x64 | 157 MB |
+
+Fuer Macs mit Intel-Prozessor und Windows auf ARM gibt es kein Paket. Dort braucht das Skript `--scip DIR` mit einem selbst gebauten SCIP oder `--no-scip`.
+
+**Signatur (macOS):** Die Binaries des Release sind nur ad hoc signiert und werden deshalb wie die anderen mit der Identitaet von `--sign` signiert.
+
+**Lizenzen:** SCIP, SoPlex und PaPILO stehen unter Apache 2.0, Ipopt unter EPL 2.0, ZIMPL, GMP und MPFR unter LGPL 3. CMPL startet SCIP als eigenes Programm. `NOTICE.txt` nennt alle Bestandteile und die Quellen, die Lizenztexte des Pakets liegen in `licenses/`. Im Windows-Paket nutzt Ipopt Laufzeitbibliotheken von Intel (oneMKL, Fortran, OpenMP), deren Lizenztext dem Paket fehlt.
 
 Die Startskripte und `cmpl.opt`-Vorlagen fuer die Distribution liegen in `dist/resources/`.
