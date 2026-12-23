@@ -1,0 +1,16 @@
+# x is only fixed by an equation without a name and isn't used otherwise.
+# The solver gets it with a pseudo constraint, it must not shift the values of the other variables.
+
+variables:
+	x: real[0..10];
+	y: real[0..10];
+	k: integer[0..5];
+
+objectives:
+	cost: 2*y + 3*k -> min;
+
+constraints:
+	x = 1.3;
+	c: y + k >= 2.5;
+	d: k >= 1;
+	e: y - k <= 0.5;

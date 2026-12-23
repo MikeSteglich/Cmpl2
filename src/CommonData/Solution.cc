@@ -168,6 +168,7 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
     _om = om;
     _solver=solver;
     _hasMarginal=true;
+    _addConForUnusedVar=addConForUnusedVar;
 
 
     bool integerRelaxation = intRelaxation;
@@ -280,7 +281,6 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
 
                 hasAddConUV = true;
                 _rowNameMap[ rowName ] = conIdx;
-                _rowIdxMap[i]=conIdx;
 
                 conIdx++;
             }
@@ -326,6 +326,9 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
             }
             else if (hasAddConUV && ov->usedByCon() <= (_addConForUnusedVar == 2 ? 0 : -1))
             {
+                // part of the instance for the solver, therefore it has to be counted as well
+                _nrOfVariables++;
+
                 ModelElement modElem;
                 modElem.setName(colNames[i]);
                 modElem.setType("C");
