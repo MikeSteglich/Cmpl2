@@ -828,6 +828,17 @@ def smoke_test(t, runtime_root, work, port, scip):
         if not re.search(r"Solver name\s+SCIP\b", out):
             raise BuildError("Test fehlgeschlagen: SCIP wird fuer ein quadratisches Modell nicht gewaehlt\n" + out)
 
+    log("Test: Daten aus einer Excel-Datei lesen und die Loesung hineinschreiben")
+    for f in ("15_Excel.cmpl", "15_Excel.xdat", "15a_Excel-Ergebnis.cmpl", "15a_Excel-Ergebnis.xdat"):
+        shutil.copy2(CMPLDIR / "test" / f, tdir / f)
+    shutil.copy2(CMPLDIR / "test/15_Excel.orig.xlsx", tdir / "15_Excel.xlsx")
+    out = run(cmpl + ["15_Excel.cmpl", "-solver", "highs"], cwd=tdir, capture=True)
+    check_smoke_result(out, "Excel", 1020)
+    out = run(cmpl + ["15a_Excel-Ergebnis.cmpl", "-silent"], cwd=tdir, capture=True)
+    if "S2 D1 45" not in out or "OPTIMAL" not in out:
+        raise BuildError("Test fehlgeschlagen: Loesung steht nicht in der Excel-Datei\n" + out)
+    print("    ok")
+
     # Server direkt starten (das Startskript laesst ihn unter Windows im
     # Vordergrund laufen), Modell mit -url loesen, Server wieder stoppen
     log(f"Test: CmplServer auf Port {port} starten und Modell mit -url loesen")

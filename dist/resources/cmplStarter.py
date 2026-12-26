@@ -30,7 +30,6 @@ import sys
 import os
 #import traceback #only for debugging
 import subprocess
-import tempfile
 
 
 from pyCmpl import *
@@ -62,7 +61,8 @@ try:
 
 	
 
-	if args.runMode == CMPL_LOCAL and not args.xlsDataFile:
+	# cmpl reads and writes Excel files itself, only a CmplServer needs the data from pyCmpl
+	if args.runMode == CMPL_LOCAL:
 		cmplCmd="\""+os.getenv('CMPLHOME')+"bin"+os.sep+"cmpl\" -i-opt "+outAlias+".optcmpl "+"-i-pre "+outAlias+".precmpl "+"-i-extern "+outAlias+".extdata -modules woPreComp -silent-start"
 		subprocess.Popen(cmplCmd, shell=True).wait()
 
@@ -72,29 +72,12 @@ try:
 
 		model.setOutput(not args.isSilent,"")
 
-		if args.xlsDataFile and args.runMode in ( CMPL_LOCAL, CMPL_REMOTE_SOLVE, CMPL_REMOTE_SEND): 
+		if args.xlsDataFile and args.runMode in ( CMPL_REMOTE_SOLVE, CMPL_REMOTE_SEND): 
 
 			if args.isDisplayOpt:
 				raise CmplException("ERROR: Display options are not allowed when using CmplXlsData")
 
 			model.setXlsDataFile(args.xlsDataFile)
-
-			if args.runMode==CMPL_LOCAL:
-				isCmplFullPath = (args.cmplFile.startswith(os.sep) or args.cmplFile[1:2] == ":")
-				isCmplXlsDataFullPath =  (args.xlsDataFile.startswith(os.sep) or args.xlsDataFile[1:2] == ":")
-
-				xlsDataFileFullName=""
-				if isCmplFullPath and not isCmplXlsDataFullPath:
-					basePath = os.path.dirname(args.cmplFile)+os.sep 
-					xlsDataFileFullName = basePath + args.xlsDataFile
-					baseName = os.path.splitext(os.path.basename(args.baseName))[0] 
-					xlsDataFileAlias = basePath+baseName+"__"+next(tempfile._get_candidate_names())+"_.cdat"
-				else:
-					xlsDataFileFullName = args.xlsDataFile
-					xlsDataFileAlias=args.baseName+"__"+next(tempfile._get_candidate_names())+"_.cdat"
-		
-				model.setOption("-filealias "+xlsDataFileFullName+"="+xlsDataFileAlias)
-				model.setDataFile(xlsDataFileAlias)
 
 		if args.runMode in (CMPL_REMOTE_SOLVE,CMPL_REMOTE_SEND) and not args.url:
 			raise CmplException("ERROR: Url of the CmplServer is not defined")
@@ -104,21 +87,13 @@ try:
 
 		model.setOption("-mark-used xlsdata url send knock retrieve cancel maxtries maxtime")
 
-		if args.runMode in ( CMPL_LOCAL, CMPL_REMOTE_SOLVE):			
-			if args.runMode==CMPL_REMOTE_SOLVE:
-				if args.isFileOut:
-					raise CmplException("ERROR: CmplServer cannot be used with -m, -fm, -p or -matrix")
+		if args.runMode == CMPL_REMOTE_SOLVE:
+			if args.isFileOut:
+				raise CmplException("ERROR: CmplServer cannot be used with -m, -fm, -p or -matrix")
 
-				model.setMaxServerQueuingTime(args.maxTime)
-				model.setMaxServerTries(args.maxTries)
-				model.connect(args.url)
-			else:
-				model.setOption("-i-opt "+outAlias+".optcmpl")
-				model.setOption("-i-pre "+outAlias+".precmpl")
-				model.setOption("-i-extern "+outAlias+".extdata")
-				model.setOption("-modules woPreComp")
-				model.setOption("-silent-start")
-
+			model.setMaxServerQueuingTime(args.maxTime)
+			model.setMaxServerTries(args.maxTries)
+			model.connect(args.url)
 			model.solve()
 		
 		elif args.runMode ==  CMPL_REMOTE_SEND:
