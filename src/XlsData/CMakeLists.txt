@@ -38,6 +38,9 @@ else()
   # one archive with everything, so that the makefile of cmpl links a single file
   add_library(xlsdata STATIC xlsdata.cpp xlsfile.cpp
     $<TARGET_OBJECTS:OpenXLSX> $<TARGET_OBJECTS:pugixml-static> $<TARGET_OBJECTS:miniz>)
+  if(TARGET nowide) # Windows: file names in UTF-8
+    target_sources(xlsdata PRIVATE $<TARGET_OBJECTS:nowide>)
+  endif()
   target_compile_definitions(xlsdata PUBLIC XLSDATA_STATIC)
   set_target_properties(xlsdata PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 endif()
