@@ -770,7 +770,8 @@ namespace cmpl
                 if (sym == -1)
                     break;
 
-                _values[sym].moveFrom(v, false);
+                if (sym >= 0)
+                    _values[sym].moveFrom(v, false);
             }
         }
     }
@@ -783,11 +784,11 @@ namespace cmpl
      * @param line		current line in the input file
      * @param rec       recover mode, skip file up to next symbol start
      * @param checkSym	check that values for this symbol are read / NULL: any symbol
-     * @return          symbol for which values are read / -1: end of file
+     * @return          symbol for which values are read / -1: end of file / -2: error in a head line without symbol name
      */
     int ExternDataFileImport::readSymbolValues(CmplVal& res, istream *inStr, unsigned& line, bool& rec, int *checkSym)
     {
-        int sym = -1;
+        int sym = -2;
 
         try {
             // read head line for symbol
@@ -802,7 +803,7 @@ namespace cmpl
             ValueMode mode = valueScalar;
             CmplValAuto modePar, valDef;
 
-            sym = parseSymbolHead(mode, modePar, valDef, lstr, line);
+            parseSymbolHead(sym, mode, modePar, valDef, lstr, line);
             if (checkSym && sym != *checkSym)
                 throw FileException("symbol found on given position is not the expected symbol", _mod->data()->globStrings()->at(_filename), line);
 
@@ -828,7 +829,9 @@ namespace cmpl
 
         catch (FileException& e) {
             if (!checkSym || sym != *checkSym) {
-                _mod->ctrl()->errHandler().error((checkSym ? ERROR_LVL_EASY : ERROR_LVL_NORMAL), _mod->ctrl()->printBuffer("error while reading value of external data symbol '%s': %s, in '%s' line %u", _mod->data()->globStrings()->at(checkSym ? *checkSym : sym), e.what(), e.filename().c_str(), e.line()), ((Interpreter *)_mod)->syntaxElement(_syntaxElem)->loc());
+                // sym is -2 if the head line has no symbol name
+                int errSym = (checkSym ? *checkSym : sym);
+                _mod->ctrl()->errHandler().error((checkSym ? ERROR_LVL_EASY : ERROR_LVL_NORMAL), _mod->ctrl()->printBuffer("error while reading value of external data symbol '%s': %s, in '%s' line %u", (errSym >= 0 ? _mod->data()->globStrings()->at(errSym) : ""), e.what(), e.filename().c_str(), e.line()), ((Interpreter *)_mod)->syntaxElement(_syntaxElem)->loc());
                 res.unset();
             }
 
@@ -844,14 +847,14 @@ namespace cmpl
 
     /**
      * parse headline for symbol
+     * @param sym		return symbol, it is also set if an error follows in the rest of the line
      * @param mode		return mode of the values for the symbol
      * @param modePar	return parameter for the mode
      * @param valDef	return default value for sparse array
      * @param lstr		line from data file; return remaining part of the line
      * @param line		line number for error messages
-     * @return		symbol
      */
-    int ExternDataFileImport::parseSymbolHead(ValueMode& mode, CmplVal& modePar, CmplVal& valDef, string& lstr, unsigned line)
+    void ExternDataFileImport::parseSymbolHead(int& sym, ValueMode& mode, CmplVal& modePar, CmplVal& valDef, string& lstr, unsigned line)
     {
         if (lstr[0] != '%') {
             throw FileException("symbol head line starting with '%' expected in cmpl data file", _mod->data()->globStrings()->at(_filename), line);
@@ -863,7 +866,7 @@ namespace cmpl
         }
 
         string symName(lstr.substr(1, p - 1));
-        int sym = _mod->data()->globStrings()->storeInd(symName);
+        sym = _mod->data()->globStrings()->storeInd(symName);
 
         p = lstr.find_first_not_of(WHITE_SPACES, p);
         if (p != string::npos) {
@@ -957,7 +960,6 @@ namespace cmpl
         }
 
         lstr = StringStore::lTrim(lstr.substr(p + 1));
-        return sym;
     }
 
 

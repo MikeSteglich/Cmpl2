@@ -1,0 +1,6 @@
+# Errors in head lines of a cmpl data file are reported, the other symbols are read
+
+%data 14_Datenfehler.cdat
+
+par:
+    echo("b = " + b);

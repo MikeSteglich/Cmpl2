@@ -1,0 +1,2 @@
+error (module interpret: execution): error while reading value of external data symbol 'z': reference to unknown set 'Q' in symbol head line in cmpl data file, in '14_Datenfehler.cdat' line 2; at 14_Datenfehler.cmpl:3.2-25, called from: command line:$1
+error (module interpret: execution): error while reading value of external data symbol '': missing symbol name in symbol head line in cmpl data file, in '14_Datenfehler.cdat' line 3; at 14_Datenfehler.cmpl:3.2-25, called from: command line:$1

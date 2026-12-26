@@ -356,14 +356,14 @@ namespace cmpl
 
         /**
          * parse headline for symbol
+         * @param sym		return symbol, it is also set if an error follows in the rest of the line
          * @param mode		return mode of the values for the symbol
          * @param modePar	return parameter for the mode
          * @param valDef	return default value for sparse array
          * @param lstr		line from data file; return remaining part of the line
          * @param line		line number for error messages
-         * @return          symbol
          */
-        int parseSymbolHead(ValueMode& mode, CmplVal& modePar, CmplVal& valDef, string& lstr, unsigned line);
+        void parseSymbolHead(int& sym, ValueMode& mode, CmplVal& modePar, CmplVal& valDef, string& lstr, unsigned line);
 
         /**
          * read scalar value from data file
