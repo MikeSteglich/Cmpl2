@@ -451,6 +451,8 @@ def stage_pycmpl(work, args):
         shutil.copy2(f, target / f.name)
     (target / "PYCMPL_VERSION").write_text(version + "\n")
 
+    if args.no_server:
+        return work / "pyCmpl"
     server = Path(args.cmplserver)
     if not (server / "cmplServerHandler.py").exists():
         raise BuildError(f"cmplServer-Quellen nicht gefunden: {server} (--cmplserver)")
@@ -570,12 +572,12 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, starter, server, ar
     (bin_ / "cmplServer.opt").write_text(opt)
 
     if t.is_win:
-        for f in ("cmpl.bat", "cmplServer.bat"):
+        for f in ("cmpl.bat",) if args.no_server else ("cmpl.bat", "cmplServer.bat"):
             shutil.copy2(RESOURCES / f, root / f)
         shutil.copy2(RESOURCES / "gurobiCmpl.bat", bin_ / "gurobiCmpl.bat")
     else:
         for src, dst in ((RESOURCES / "cmpl", root / "cmpl"),
-                         (RESOURCES / "cmplServer", root / "cmplServer"),
+                         *([] if args.no_server else [(RESOURCES / "cmplServer", root / "cmplServer")]),
                          (CMPLDIR / "bin/gurobiCmpl", bin_ / "gurobiCmpl"),
                          (RESOURCES / "manual", bin_ / "manual"),
                          *([(RESOURCES / "cmplShell", bin_ / "cmplShell")] if t.is_mac else [])):
@@ -763,7 +765,7 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args
                 # Rest einer frueheren Einbettung (bundleCmplIntoApp.sh) im Flutter-Build
                 shutil.rmtree(runtime)
             assemble_runtime(t, runtime, cmpl_bin, highs, scip, pycmpl, starter, server, args)
-            for script in ("cmpl", "cmplServer"):
+            for script in ("cmpl",) if args.no_server else ("cmpl", "cmplServer"):
                 launcher = (RESOURCES / "cmpl.macos").read_text() \
                     .replace("@IDE_APP@", app.name).replace("@SCRIPT@", script)
                 (stage / script).write_text(launcher)
@@ -805,7 +807,7 @@ def check_smoke_result(out, what, value=11):
     print("    ok")
 
 
-def smoke_test(t, runtime_root, work, port, scip):
+def smoke_test(t, runtime_root, work, port, scip, with_server=True):
     tdir = work / "smoketest"
     if tdir.exists():
         shutil.rmtree(tdir)
@@ -839,6 +841,8 @@ def smoke_test(t, runtime_root, work, port, scip):
         raise BuildError("Test fehlgeschlagen: Loesung steht nicht in der Excel-Datei\n" + out)
     print("    ok")
 
+    if not with_server:
+        return
     # Server direkt starten (das Startskript laesst ihn unter Windows im
     # Vordergrund laufen), Modell mit -url loesen, Server wieder stoppen
     log(f"Test: CmplServer auf Port {port} starten und Modell mit -url loesen")
@@ -940,6 +944,7 @@ def main():
                          f"(Default: {PYCMPL_DEFAULT})")
     ap.add_argument("--cmplserver", default=str(PROJECTS / "pyCmplBin/pyCmpl/lib3/cmplServer"),
                     metavar="DIR", help="cmplServer-Quellen (Default: %(default)s)")
+    ap.add_argument("--no-server", action="store_true", help="Distribution ohne cmplServer")
     ap.add_argument("--test-port", type=int, default=8123,
                     help="Port fuer den CmplServer-Test (Default: %(default)s)")
     ap.add_argument("--nuitka-python", default=os.environ.get("NUITKA_PYTHON", sys.executable),
@@ -996,14 +1001,14 @@ def main():
     scip = None if args.no_scip else fetch_scip(t, work, args)
     pycmpl = stage_pycmpl(work, args)
     starter = None if args.no_starter else build_starter(t, work, pycmpl, args)
-    server = None if args.no_starter else build_server(t, work, pycmpl, args)
+    server = None if args.no_starter or args.no_server else build_server(t, work, pycmpl, args)
     ide = None if args.no_ide else build_ide(t, args)
 
     runtime_root = assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args)
     if t.is_mac and not ide and signing_identity(args):
         codesign_all(stage, signing_identity(args))      # mit App signiert codesign_app in assemble()
     if not args.no_test:
-        smoke_test(t, runtime_root, work, args.test_port, scip)
+        smoke_test(t, runtime_root, work, args.test_port, scip, not args.no_server)
     if t.is_mac and ide and args.notarize:
         notarize_app(stage / ide.name, work, args.notarize)
     if not args.no_archive:
