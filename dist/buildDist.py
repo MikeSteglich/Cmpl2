@@ -793,6 +793,8 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args
                 copy_vc_runtime(ide_dir, "IDE")
 
     add_docs(stage)
+    if ide and (Path(args.ide_src) / "LICENSE").exists():
+        shutil.copy2(Path(args.ide_src) / "LICENSE", stage / f"LICENSE-{IDE_NAME.replace(' ', '-')}")
     for junk in list(stage.rglob(".DS_Store")) + list(stage.rglob("__pycache__")):
         shutil.rmtree(junk) if junk.is_dir() else junk.unlink()
     return runtime_root
