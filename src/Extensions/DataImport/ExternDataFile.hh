@@ -33,6 +33,7 @@
 #define EXTERNDATAFILE_HH
 
 
+#include <memory>
 #include "DataImportBase.hh"
 #include "../../CommonData/ExternDataInfo.hh"
 #include "../../CommonData/CmplVal.hh"
@@ -71,6 +72,7 @@ namespace cmpl
 	{
     protected:
         friend class ExternDataFileHandleOpt;
+        friend class ExternDataFileImport;
 
         const char *_cdatDefault;   ///< default name for cmpl data file
         bool _readAll;              ///< read values for all symbols from a data file at once
@@ -158,6 +160,15 @@ namespace cmpl
          * destructor
          */
         virtual ~ExternDataFile();
+
+        /**
+         * get stream with cmpl data from the opened data file, extensions for other formats convert the content
+         * @param inStr         stream of the opened data file
+         * @param fn            name of data file
+         * @param conv          object for the converted stream if it is not inStr
+         * @return              stream with cmpl data
+         */
+        virtual istream *dataStream(istream *inStr, const string& fn, unique_ptr<istream>& conv)     { return inStr; }
 
         /**
          * read all symbols from a data file

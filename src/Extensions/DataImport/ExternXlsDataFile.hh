@@ -73,6 +73,16 @@ namespace cmpl
 
     protected:
         /**
+         * get stream with cmpl data: reads the Excel file given in the CmplXlsData file.
+         * A file without section @source contains the values already.
+         * @param inStr         stream of the opened CmplXlsData file
+         * @param fn            name of CmplXlsData file
+         * @param conv          object for the converted stream
+         * @return              stream with cmpl data
+         */
+        istream *dataStream(istream *inStr, const string& fn, unique_ptr<istream>& conv) override;
+
+        /**
          * read all symbols from a data file
          * @param fh                file handling object
          * @param inStr             stream for reading data file

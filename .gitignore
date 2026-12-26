@@ -30,3 +30,6 @@ bin/cmpl
 dist/build/
 dist/cache/
 dist/out/
+
+# XlsData library
+src/XlsData/build/

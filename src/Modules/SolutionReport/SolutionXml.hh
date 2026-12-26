@@ -69,8 +69,11 @@ private:
     FileOutput *_SolutionXml;
 
     void solutionReport(Solution *sol, FileOutput *file);
+
+protected:
     void writeSolReport(Solution *sol, ostream& ostr);
 
+private:
     void writeVarValues(Solution *sol, unsigned long i, unsigned long j , ostream& ostr);
     void writeConValues(Solution *sol, unsigned long i, unsigned long j , ostream& ostr);
 

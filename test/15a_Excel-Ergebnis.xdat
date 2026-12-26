@@ -1,0 +1,9 @@
+@source
+%file < 15_Excel.xlsx >
+%sheet < Transport >
+
+@input
+%S set < A10:A12 >
+%D set < B9:E9 >
+%x[S,D] < B10:E12 >
+%status < B16 >

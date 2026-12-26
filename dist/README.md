@@ -28,7 +28,7 @@ Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` 
 
 | | alle Systeme | Windows | Linux | macOS |
 |---|---|---|---|---|
-| cmpl | `make`, C++14-Compiler | MSYS2 mit MinGW-w64 (`g++`, `make` im PATH) | `g++`, `make` | Xcode Command Line Tools |
+| cmpl | `make`, C++17-Compiler, `cmake`, `git` (Excel-Dateien, der erste Lauf laedt OpenXLSX) | MSYS2 mit MinGW-w64 (`g++`, `make`, `cmake` im PATH) | `g++`, `make`, `cmake` | Xcode Command Line Tools, `cmake` |
 | cmplStarter, cmplServer | Python mit `nuitka` (und `xlwings` fuer CmplXlsData) | | | |
 | Cmpl Studio | Flutter, IDE-Quellen unter `../CmplIde` | Visual Studio mit C++-Workload | GTK-3-Entwicklungspakete, `clang`, `cmake`, `ninja` | Xcode |
 | sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP) | | | |

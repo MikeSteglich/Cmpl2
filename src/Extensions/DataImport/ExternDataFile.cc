@@ -540,7 +540,8 @@ namespace cmpl
         try {
             PROTO_OUTL("  open data file '" << dataFile.fileNameReplaced() << "' to read all symbols");
 
-            istream *inStr = dataFile.open();
+            unique_ptr<istream> conv;
+            istream *inStr = ((ExternDataFile *)_ext)->dataStream(dataFile.open(), fn, conv);
             ((ExternDataFile *)_ext)->readFileAllSymbols(this, inStr, fn, nm, loc);
             dataFile.close();
         }
@@ -752,7 +753,8 @@ namespace cmpl
         FileInput dataFile;
         dataFile.setFile(_mod->data(), IO_MODE_FILE, &fn, NULL);
         dataFile.setAliases(&(intMod->fileAlias()));
-        istream *inStr = dataFile.open();
+        unique_ptr<istream> conv;
+        istream *inStr = _parent->dataStream(dataFile.open(), fn, conv);
 
         CmplValAuto v;
         unsigned line = 0;

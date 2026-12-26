@@ -16,6 +16,18 @@ OUTPUT = ../bin/cmpl
 
 # INCLUDES := $(wildcard Control/*.hh)
 
+# Excel files for CmplXlsData (needs CMake, the first build fetches OpenXLSX), without them: make XLSDATA=0
+# CMAKEFLAGS: further options for CMake, e.g. the architecture
+XLSDATA ?= 1
+CMAKEFLAGS ?=
+ifeq ($(OS),Windows_NT)
+CMAKEGEN := -G "MinGW Makefiles"
+endif
+ifneq ($(XLSDATA),0)
+XLSLIB := XlsData/build/libxlsdata.a
+export CPPFLAGS += -DCMPL_XLSDATA -DXLSDATA_STATIC
+endif
+
 OBJS := $(patsubst %.cc,%.o,$(wildcard *.cc))
 LIBS :=
 
@@ -29,10 +41,16 @@ SUBDIRS2 := Modules Extensions
 	rm -f $@.$$$$
 
 
-$(OUTPUT) : $(OBJS) subobjs
-	$(CXX) -o $(OUTPUT) $(OBJS) $(SUBDIRS1:%=%/*.o) $(SUBDIRS2:%=%/*/*.o) $(LIBS) -lpthread  
+$(OUTPUT) : $(OBJS) subobjs $(XLSLIB)
+	$(CXX) -o $(OUTPUT) $(OBJS) $(SUBDIRS1:%=%/*.o) $(SUBDIRS2:%=%/*/*.o) $(XLSLIB) $(LIBS) -lpthread  
 
 all : $(OUTPUT)
+
+XlsData/build/libxlsdata.a : XlsData/CMakeLists.txt $(wildcard XlsData/*.cpp XlsData/*.h)
+	@cmake --version >/dev/null || { echo "CMake is missing. Install it or build without Excel files: make XLSDATA=0"; exit 1; }
+	cmake $(CMAKEGEN) -S XlsData -B XlsData/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(firstword $(CXX))" $(CMAKEFLAGS)
+	cmake --build XlsData/build --target xlsdata --parallel
+	touch $@
 
 
 
@@ -52,6 +70,7 @@ include $(patsubst %.cc,%.d,$(wildcard *.cc))
 
 clean :
 	-rm *.o
+	-rm -r XlsData/build
 	for dir in $(SUBDIRS1) $(SUBDIRS2); do $(MAKE) -C $$dir clean; done
 
 

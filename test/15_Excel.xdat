@@ -1,0 +1,15 @@
+@source
+%file < 15_Excel.xlsx >
+%sheet < Transport >
+
+@input
+%S set < A4:A6 >
+%D set < B3:E3 >
+
+%a[S] < F4:F6 >
+%b[D] < B7:E7 >
+%c[S,D] < B4:E6 >
+
+@output
+%x[S,D].activity < B10:E12 >
+%objStatus < B16 >

@@ -55,6 +55,7 @@ MODULE_CLASS_REG( MODULE_CONF_ORDER_SOLVERHIGHS,       solverHighs,       "execu
 MODULE_CLASS_REG( MODULE_CONF_ORDER_SOLUTIONASCII,   solutionReportAscii,     "standard solution report" )
 MODULE_CLASS_REG( MODULE_CONF_ORDER_SOLUTIONCSV,   solutionReportCsv   ,     "csv solution report" )
 MODULE_CLASS_REG( MODULE_CONF_ORDER_SOLUTIONXML,   solutionReportXml   ,     "CmplSolution solution report" )
+MODULE_CLASS_REG( MODULE_CONF_ORDER_SOLUTIONXLS,   solutionReportXls   ,     "writes the solution to the Excel file of the CmplXlsData" )
 
 
 

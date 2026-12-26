@@ -29,11 +29,30 @@
  ***********************************************************************/
 
 
+#include <cstring>
+#include <sstream>
+#include <iterator>
 #include "ExternXlsDataFile.hh"
+#include "XlsDataFiles.hh"
 
 
 namespace cmpl
 {
+    /**
+     * get stream with cmpl data: reads the Excel file given in the CmplXlsData file
+     * @param inStr         stream of the opened CmplXlsData file
+     * @param fn            name of CmplXlsData file
+     * @param conv          object for the converted stream
+     * @return              stream with cmpl data
+     */
+    istream *ExternXlsDataFile::dataStream(istream *inStr, const string& fn, unique_ptr<istream>& conv)
+    {
+        string text((istreambuf_iterator<char>(*inStr)), istreambuf_iterator<char>());
+        string cdat = (XlsDataFiles::isXlsData(text) ? XlsDataFiles::instance().cmplData(fn, text) : text);
+        conv.reset(new istringstream(cdat));
+        return conv.get();
+    }
+
     /**
      * read all symbols from a data file
      * @param fh                file handling object
@@ -48,6 +67,15 @@ namespace cmpl
         string l, s;
         streampos p;
         size_t i;
+
+        // cmpl data, made of the Excel file or passed by pyCmpl
+        string text((istreambuf_iterator<char>(*inStr)), istreambuf_iterator<char>());
+        istringstream txtStr(text);
+        inStr = &txtStr;
+        if ((text.empty() || text[0] != '@') && text.find("\n@") == string::npos) {
+            ExternDataFile::readFileAllSymbols(fh, inStr, fn, nm, loc);
+            return;
+        }
 
         const char *inpstart = "@input";
         bool inpsect = false;

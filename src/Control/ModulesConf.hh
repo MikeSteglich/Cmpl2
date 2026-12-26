@@ -64,6 +64,7 @@
 #define MODULE_CONF_ORDER_SOLUTIONASCII 300         // ascii solution report
 #define MODULE_CONF_ORDER_SOLUTIONCSV   301         // csv solution report
 #define MODULE_CONF_ORDER_SOLUTIONXML   302         // CmplSolution report
+#define MODULE_CONF_ORDER_SOLUTIONXLS   303         // solution in the Excel file of the CmplXlsData
 
 
 using namespace std;

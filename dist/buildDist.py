@@ -167,7 +167,7 @@ def build_cmpl(t, work, args):
     # Kopie ohne Objekte; copy2 behaelt die Zeitstempel, so dass ein
     # erneuter Lauf inkrementell baut
     shutil.copytree(CMPLDIR / "src", src, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("*.o", "*.d", ".DS_Store"))
+                    ignore=shutil.ignore_patterns("*.o", "*.d", ".DS_Store", "build"))
 
     make = which("make", "mingw32-make") if t.is_win else which("make")
     if not make:
@@ -176,7 +176,9 @@ def build_cmpl(t, work, args):
     cxx = os.environ.get("CXX") or ("clang++" if t.is_mac else "g++")
     cxxflags = "-std=c++14 -O2 -DSTANDALONE -DPROTO -DCHDIR -w"
     libs = ""
+    cmakeflags = ""                                      # library for Excel files, src/XlsData
     if t.is_mac:
+        cmakeflags = "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"
         cxxflags += " -mmacosx-version-min=11.0"
         libs = "-mmacosx-version-min=11.0"
     elif t.is_linux:
@@ -187,7 +189,7 @@ def build_cmpl(t, work, args):
     out = work / "cmpl-bin" / "cmpl"
     out.parent.mkdir(parents=True, exist_ok=True)
     run([make, "-C", src, f"-j{args.jobs}", f"CXX={cxx}", f"CXXFLAGS={cxxflags}",
-         f"LIBS={libs}", f"OUTPUT={out.as_posix()}"])
+         f"LIBS={libs}", f"CMAKEFLAGS={cmakeflags}", f"OUTPUT={out.as_posix()}"])
 
     binary = out.with_name("cmpl" + t.exe)
     if not binary.exists():

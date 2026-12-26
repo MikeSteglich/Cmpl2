@@ -79,6 +79,7 @@ namespace cmpl
         s << "  -xdat <file>                  set name for default data file" << endl;
         s << "  -xlsdata <string>             string with data declaration, mainly for use in cmpl header" << endl;
         s << "  -xlsdata: <string>            synonym for '-xlsdata : <string>', mainly for use in cmpl header" << endl;
+        s << "                                the source section of the data file names the Excel file, which is read and written without Excel" << endl;
         s << "  -read-all                     read values for all symbols from a data file at once (default: false)" << endl;
         s << "  -assert-array-sub             check for a given array assertion of an extern data symbol only that the definition set is a subset (default: true)" << endl;
     }

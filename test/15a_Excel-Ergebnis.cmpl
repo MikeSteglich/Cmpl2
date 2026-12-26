@@ -1,0 +1,7 @@
+# Reads the solution written by 15_Excel
+
+%xlsdata
+
+par:
+	{ i in S, j in D, x[i,j] > 0: echo(i + " " + j + " " + x[i,j]); }
+	echo(status);
