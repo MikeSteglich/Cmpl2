@@ -5,11 +5,11 @@
 1. **cmpl** aus `src/` kompilieren (in einer Kopie unter `dist/build/`, der Arbeitsstand mit `bin/cmpl` bleibt unberuehrt)
 2. **HiGHS** als statisches Binary vom [HiGHS-Release](https://github.com/ERGO-Code/HiGHS/releases) laden (Cache in `dist/cache/`)
 3. **SCIP** als Binary mit seinen Bibliotheken vom [SCIP-Release](https://github.com/scipopt/scip/releases) laden (Cache in `dist/cache/`)
-4. **cmplStarter** und **cmplServer** mit Nuitka zu eigenstaendigen Binaries kompilieren, damit kein Python mitgeliefert werden muss
+4. **pyCmpl** beilegen
 5. die IDE **Cmpl Studio** (Projekt CmplIde, Flutter) bauen
-6. alles zusammenstellen, testen und nach `dist/out/` packen. Der Test loest ein Modell lokal mit HiGHS und SCIP und ueber einen kurz gestarteten CmplServer (`-url`, Port `--test-port`, Default 8123), dazu ein quadratisches Modell mit SCIP.
+6. alles zusammenstellen, testen und nach `dist/out/` packen. Der Test loest ein Modell lokal mit HiGHS und SCIP, dazu ein quadratisches Modell mit SCIP.
 
-Flutter und Nuitka koennen nicht cross-compilieren. Fuer Windows, Linux und macOS laeuft das Skript also jeweils auf dem entsprechenden System.
+Flutter kann nicht cross-compilieren. Fuer Windows, Linux und macOS laeuft das Skript also jeweils auf dem entsprechenden System.
 
 ```bash
 python3 dist/buildDist.py                  # alles
@@ -22,51 +22,40 @@ python3 dist/buildDist.py --help           # alle Optionen
 
 Ergebnis: `dist/out/Cmpl-Studio-<version>-<os>-<arch>.zip` (Linux: `.tar.gz`, mit `--no-ide`: `Cmpl-<version>-…`), ausgepackt unter `dist/build/<os>-<arch>/Cmpl2/`. Die Version ist die von Cmpl Studio (`pubspec.yaml`), mit `--no-ide` die von cmpl.
 
-Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` nutzen, z.B. pyLogisticsLab. Er enthaelt als Solver nur HiGHS und weder Startskripte noch cmplStarter, cmplServer, pyCmpl oder IDE, und Nuitka und Flutter werden dafuer nicht gebraucht. Mit `--stage DIR` wird er direkt in ein anderes Verzeichnis gelegt.
+Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` nutzen, z.B. pyLogisticsLab. Er enthaelt als Solver nur HiGHS und weder Startskript noch pyCmpl oder IDE, und Flutter wird dafuer nicht gebraucht. Mit `--stage DIR` wird er direkt in ein anderes Verzeichnis gelegt.
 
 ## Voraussetzungen
 
 | | alle Systeme | Windows | Linux | macOS |
 |---|---|---|---|---|
 | cmpl | `make`, C++17-Compiler, `cmake`, `git` (Excel-Dateien, der erste Lauf laedt OpenXLSX) | MSYS2 mit MinGW-w64 (`g++`, `make`, `cmake` im PATH) | `g++`, `make`, `cmake` | Xcode Command Line Tools, `cmake` |
-| cmplStarter, cmplServer | Python mit `nuitka` (und `xlwings` fuer CmplXlsData) | | | |
 | Cmpl Studio | Flutter, IDE-Quellen unter `../CmplIde` | Visual Studio mit C++-Workload | GTK-3-Entwicklungspakete, `clang`, `cmake`, `ninja` | Xcode |
 | sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP) | | | |
-
-Das Python fuer Nuitka wird mit `--nuitka-python` oder `$NUITKA_PYTHON` gesetzt, sonst nimmt das Skript das Python, mit dem es gestartet wurde. Auf dem Mac z.B.:
-
-```bash
-/opt/anaconda3/envs/nuitka/bin/python dist/buildDist.py
-```
 
 ## Inhalt der Distribution
 
 ```
 Cmpl2/                         Windows / Linux
-  cmpl | cmpl.bat              Startskript (setzt CMPLHOME, ruft cmplStarter)
-  cmplServer | cmplServer.bat  CmplServer starten/stoppen: -start, -startInGrid, -startScheduler, -stop, -status
+  cmpl | cmpl.bat              Startskript (setzt CMPLHOME)
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
-    cmplStarter.dist/          Nuitka-Build
-    cmplServer.dist/           Nuitka-Build
     cmpl.opt                   Solverpfade, relativ zu bin/
-    cmplServer.opt             Port, maxProblems ... (solvers = highs scip)
     modules.opt solversel.opt cmplstd.cmpl gurobiCmpl* manual
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
                                (Windows: inkl. VC++-Runtime-DLLs)
-  pyCmpl/lib3/                 pyCmpl und cmplServer (Quellen)
+  pyCmpl/lib3/                 pyCmpl (Quellen)
   Cmpl Studio/                 Cmpl Studio[.exe] mit Flutter-Bibliotheken
                                (Windows: inkl. VC++-Runtime-DLLs)
   doc/CMPL.pdf                 nur mit --manual
   README.md LICENSE AUTHORS
 ```
 
-Der CmplServer laeuft unter Unix mit `cmplServer -start [<port>]` im Hintergrund, unter Windows mit `cmplServer.bat -start [<port>]` im Vordergrund. Gestoppt wird er mit `-stop`. Logs und Problemdateien liegen in `~/CmplServer`. Geloest wird auf einem Server mit der CMPL-Option `-url http://<host>:<port>`, die IDE hat dafuer keine eigene Aktion mehr.
+cmpl liest und schreibt Excel-Dateien selbst und loest mit `-onServer` (Standardserver) oder `-url https://<server>` auf einem CMPL-Server, Python wird fuer beides nicht gebraucht. Fuer den Server ruft cmpl das Programm `curl` auf, das zu macOS und Windows gehoert und auf Linux-Systemen meist installiert ist. Den API-Key nimmt cmpl aus der Umgebungsvariablen `CMPL_API_KEY` oder aus der Datei `~/.cmpl/servers`, in der ihn `cmpl -url https://<server> -save-key` ablegt. Der erste so gespeicherte Server ist der Standardserver, `cmpl -url https://<server> -default-server` aendert ihn. Der CMPL-Server ist ein eigenes Projekt und nicht Teil der Distribution.
 
 Die IDE sucht `cmpl` bzw. `cmpl.bat` im Verzeichnis ueber ihrem Programm, also in `Cmpl2/`.
 
-Unter **macOS** liegt die ganze Laufzeit in der App (`Cmpl Studio.app/Contents/Resources/cmpl/`). So funktioniert sie auch nach App Translocation, also wenn sie direkt aus dem Download-Ordner gestartet wird. `Cmpl2/cmpl` und `Cmpl2/cmplServer` sind kleine Wrapper fuer die Kommandozeile. `bin/cmplShell` gibt es nur hier, die IDE oeffnet damit die CmplShell im Terminal. Nach dem Einbetten wird die App neu signiert: ohne weitere Angabe ad hoc, mit `--sign "Developer ID Application: ..."` oder `$CMPL_CODESIGN_IDENTITY` mit einer Identitaet (dann mit Hardened Runtime).
+Unter **macOS** liegt die ganze Laufzeit in der App (`Cmpl Studio.app/Contents/Resources/cmpl/`). So funktioniert sie auch nach App Translocation, also wenn sie direkt aus dem Download-Ordner gestartet wird. `Cmpl2/cmpl` ist ein kleiner Wrapper fuer die Kommandozeile. `bin/cmplShell` gibt es nur hier, die IDE oeffnet damit die CmplShell im Terminal. Nach dem Einbetten wird die App neu signiert: ohne weitere Angabe ad hoc, mit `--sign "Developer ID Application: ..."` oder `$CMPL_CODESIGN_IDENTITY` mit einer Identitaet (dann mit Hardened Runtime).
 
 ### macOS: Signieren, Notarisieren, `.dmg`
 
@@ -76,7 +65,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 ```
 
 - **Signieren mit App:** Die App mit ihrer eingebetteten Laufzeit wird signiert, ohne Angabe ad hoc.
-- **Signieren ohne App** (`--no-ide`, `--core`): Signiert wird nur mit `--sign`. Dann bekommt jede Mach-O-Datei eine Signatur (cmpl, highs, scip, cmplStarter, cmplServer und ihre `*.so` und `*.dylib`), mit Hardened Runtime, Zeitstempel und `resources/entitlements.plist`. Der Test läuft danach mit den signierten Dateien.
+- **Signieren ohne App** (`--no-ide`, `--core`): Signiert wird nur mit `--sign`. Dann bekommt jede Mach-O-Datei eine Signatur (cmpl, highs, scip und ihre `*.so` und `*.dylib`), mit Hardened Runtime, Zeitstempel und `resources/entitlements.plist`. Der Test läuft danach mit den signierten Dateien.
 - **`--notarize`:**
   1. Die App wird notarisiert und bekommt das Ticket angeheftet (`stapler staple`), so läuft sie auch nach dem Kopieren aus dem `.dmg` ohne Netz.
   2. Danach entsteht `Cmpl-Studio-….dmg` mit der App und einem Verweis auf `/Applications` zum Hineinziehen, die Lizenzen liegen in der App. Es wird signiert, notarisiert und bekommt ebenfalls das Ticket.
@@ -90,8 +79,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 |---|---|---|
 | HiGHS | Release 1.15.1, Variante `static-mit`; macOS: aus den Quellen mit cmake gebaut (Universal Binary, ab macOS 14 – die Release-Binaries verlangen macOS 26), Ergebnis in `dist/cache` | `--highs-version`, `--highs BINARY` |
 | SCIP | Release 10.1.0 (`scipoptsuite-…`), unveraendert, nur `scip` und die Bibliotheken, die es laedt | `--scip-version`, `--scip DIR` (mit `bin/scip`), `--no-scip` |
-| pyCmpl | Tag `v3.1.0` aus github.com/MikeSteglich/pyCmpl | `--pycmpl TAG` oder `--pycmpl ../pyCmpl` (lokal) |
-| cmplServer | `../pyCmplBin/pyCmpl/lib3/cmplServer` | `--cmplserver DIR` |
+| pyCmpl | Branch `devCmpl3` (pyCmpl 4 fuer CMPL 3) aus github.com/MikeSteglich/pyCmpl | `--pycmpl TAG` bzw. `--pycmpl BRANCH` oder `--pycmpl ../pyCmpl` (lokal) |
 | Cmpl Studio | `../CmplIde` | `--ide-src DIR`, `--ide-bundle PATH`, `--no-ide` |
 | Handbuch | keins | `--manual CMPL.pdf` |
 

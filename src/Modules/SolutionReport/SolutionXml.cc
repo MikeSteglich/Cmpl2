@@ -46,6 +46,7 @@ void SolutionXml::init(MainControl *ctrl, MainData *data, const char *name)
     SolutionReport::init(ctrl, data, name);
 
     _SolutionXml=NULL;
+    _digits=0;
 }
 
 
@@ -53,6 +54,7 @@ void SolutionXml::init(MainControl *ctrl, MainData *data, const char *name)
 
 
 #define OPTION_SOLXML_XML       		100
+#define OPTION_SOLXML_DIGITS       		101
 
 
 
@@ -65,6 +67,7 @@ void SolutionXml::regModOptions(vector<CmdLineOptList::RegOption> &modOptReg)
     SolutionReport::regModOptions(modOptReg);
 
     REG_CMDL_OPTION( OPTION_SOLXML_XML, "solution", 0, 1, CMDL_OPTION_NEG_NO_ARG, true );
+    REG_CMDL_OPTION( OPTION_SOLXML_DIGITS, "solution-digits", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
 
 }
 
@@ -95,6 +98,10 @@ bool SolutionXml::parseOption(int ref, int prio, CmdLineOptList::SingleOption *o
         }
         return true;
 
+    case OPTION_SOLXML_DIGITS:
+        _digits = (opt->neg() ? 0 : opt->argAsInt(0, _ctrl));
+        return true;
+
     }
 
 
@@ -108,7 +115,9 @@ bool SolutionXml::parseOption(int ref, int prio, CmdLineOptList::SingleOption *o
 void SolutionXml::usage(ostream& s)
 {
     SolutionReport::usage(s);
-    //toDO
+
+    s << "  -solution [<file>]            write the solution as CmplSolution file" << endl;
+    s << "  -solution-digits <n>          significant digits of the values in the CmplSolution file (default 6)" << endl;
 }
 
 /**
@@ -144,6 +153,8 @@ void SolutionXml::solutionReport(Solution *sol, FileOutput *file) {
         PROTO_OUTL("write solution >> " << file->fileName());
 
         ostream *ostr = file->open();
+        if (_digits > 0)
+            ostr->precision(_digits);
         writeSolReport(sol, *ostr);
         file->close();
     }

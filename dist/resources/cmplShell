@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# CmplShell: Terminal, in dem cmpl und cmplServer dieser CMPL-Laufzeit
-# im Suchpfad liegen. Wird von Cmpl Studio ueber "Open CmplShell" gestartet.
+# CmplShell: Terminal, in dem cmpl dieser CMPL-Laufzeit im Suchpfad
+# liegt. Wird von Cmpl Studio ueber "Open CmplShell" gestartet.
 
 CMPLHOME="$(cd "$(dirname "$0")/.." && pwd)/"
 export CMPLHOME

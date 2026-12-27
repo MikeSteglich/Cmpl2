@@ -158,6 +158,49 @@ namespace cmpl
 
 
     /**
+     * get whether a message has already been reported, e.g. by the precompiler here and again by a cmpl server
+     * @param text          message with location in the form "<message>; at <location>"
+     */
+    bool ErrorHandler::isReported(const string& text)
+    {
+        if (_ctrl->data()->errorList()) {
+            for (const MainData::ErrorEntry& e : *_ctrl->data()->errorList()) {
+                ostringstream s;
+                s << e.msg << "; at " << *e.loc;
+                if (s.str() == text)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * insert a message of a cmpl server. It is only written to an error file, because the output of the server
+     * already contains it.
+     * @param warn          warning, no error
+     * @param module        module name on the server / empty: continues the previous message
+     * @param loc           location as text
+     * @param msg           message
+     */
+    void ErrorHandler::serverMessage(bool warn, const string& module, const string& loc, const string& msg)
+    {
+        int level = (warn ? ERROR_LVL_WARN : ERROR_LVL_NORMAL);
+        StringStore *ss = _ctrl->data()->globStrings();
+        LocationInfo li(PositionInfo(POSITION_TYPE_DESCR, ss->store(loc)));
+        _ctrl->data()->addError(level, module.empty(), msg.c_str(), NULL, ss->store(module), NULL, li);
+
+        if (_errOut && _errOut->mode() == IO_MODE_FILE) {
+            ostream *oOut = openOutput();
+            if (module.empty())
+                *oOut << "                ";
+            else
+                *oOut << _errorLevelName[level] << " (module " << module << "): ";
+            *oOut << msg << "; at " << loc << endl;
+            closeOutput();
+        }
+    }
+
+    /**
      * write error messages to cmplMsg file
      */
     void ErrorHandler::writeCmplMsg() {

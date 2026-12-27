@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- cmplStarter/cmplServer (Nuitka) laden die Erweiterungsmodule von Python -->
+	<!-- SCIP laedt seine mitgelieferten Bibliotheken -->
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
 </dict>

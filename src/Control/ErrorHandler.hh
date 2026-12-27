@@ -111,6 +111,22 @@ namespace cmpl
 
 
         /**
+         * get whether a message has already been reported, e.g. by the precompiler here and again by a cmpl server
+         * @param text          message with location in the form "<message>; at <location>"
+         */
+        bool isReported(const string& text);
+
+        /**
+         * insert a message of a cmpl server. It is only written to an error file, because the output of the server
+         * already contains it.
+         * @param warn          warning, no error
+         * @param module        module name on the server / empty: continues the previous message
+         * @param loc           location as text
+         * @param msg           message
+         */
+        void serverMessage(bool warn, const string& module, const string& loc, const string& msg);
+
+        /**
          * write error messages to cmplMsg file
          */
         void writeCmplMsg();

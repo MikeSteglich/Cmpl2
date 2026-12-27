@@ -126,6 +126,9 @@ namespace cmpl
 		map<int, FileOutput *> _protoFiles;			///< protocol output files per number of filename in _protoFileNames
 #endif //PROTO
 
+		bool _saveServerKey;						///< ask for the API key of a cmpl server, store it and exit
+		bool _defaultServer;						///< store or show the default cmpl server and exit
+		string _serverUrl;							///< url of the cmpl server (only used for _saveServerKey and _defaultServer)
 		bool _printVersion;							///< print version and exit
 		bool _printUsage;							///< print usage and exit
         bool _usageAll;                             ///< print usage for MainControl and all modules
@@ -407,6 +410,16 @@ namespace cmpl
 		 * @param cnt		count of elements within the section
 		 */
 		void deserializeCmdLineOptsFrom(MainData::SerializeInfo& si, const MainData *data, int cnt);
+
+    public:
+        /**
+         * write the command line options and header options for the execution on a cmpl server, they are marked as used here
+         * @param ostr          stream to write to (format of a command line option file)
+         * @param clientOpts    names of options which are only handled on client side
+         * @param usedNames     file names already used on the server
+         * @param files         return of result files: file name on the server -> file name here (can contain "{}")
+         */
+        void writeServerOptFile(ostream& ostr, const set<string>& clientOpts, set<string> usedNames, map<string, string>& files);
 
     private:
         /**

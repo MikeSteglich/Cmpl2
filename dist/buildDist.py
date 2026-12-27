@@ -7,12 +7,12 @@
 #      Objekte und bin/cmpl des Arbeitsstands unberuehrt bleiben)
 #   2. HiGHS als statisches Binary von github.com/ERGO-Code/HiGHS holen
 #   3. SCIP als Binary mit seinen Bibliotheken von github.com/scipopt/scip holen
-#   4. cmplStarter mit Nuitka zu einem eigenstaendigen Binary bauen
+#   4. pyCmpl beilegen
 #   5. die IDE Cmpl Studio (Projekt CmplIde, Flutter) bauen
 #   6. alles zusammenstellen, testen und als Archiv nach dist/out packen
 #
-# Ein Cross-Build ist nicht moeglich (Flutter und Nuitka bauen nur fuer das
-# eigene System), fuer drei Plattformen laeuft das Skript also dreimal.
+# Ein Cross-Build ist nicht moeglich (Flutter baut nur fuer das eigene
+# System), fuer drei Plattformen laeuft das Skript also dreimal.
 #
 # Aufruf:  python3 dist/buildDist.py [Optionen]      (Optionen: --help)
 #
@@ -50,7 +50,7 @@ SCIP_NOT_SHIPPED = {"gcg", "ug", "highs"}
 IDE_NAME = "Cmpl Studio"                              # Programmname der IDE (Projekt CmplIde, Dart-Paket cmpl_ide)
 MACOS_MIN = "14.0"                                    # as numpy in the computing core of LogisticsLab
 PYCMPL_REPO = "https://github.com/MikeSteglich/pyCmpl.git"
-PYCMPL_DEFAULT = "v3.1.0"
+PYCMPL_DEFAULT = "devCmpl3"                           # Branch von pyCmpl 4 (fuer CMPL 3), spaeter ein Tag
 
 # Dateien aus Cmpl2/bin, die unveraendert in die Distribution gehen
 BIN_FILES = ["modules.opt", "solversel.opt", "cmplstd.cmpl", "gurobiCmpl.py"]
@@ -487,10 +487,10 @@ def fetch_scip(t, work, args):
     return dest
 
 
-# ---------------------------------------------------------------- 4. pyCmpl + cmplStarter
+# ---------------------------------------------------------------- 4. pyCmpl
 
 def stage_pycmpl(work, args):
-    """Legt pyCmpl/lib3/pyCmpl und pyCmpl/lib3/cmplServer an."""
+    """Legt pyCmpl/lib3/pyCmpl an."""
     lib3 = work / "pyCmpl" / "lib3"
     if lib3.exists():
         shutil.rmtree(lib3)
@@ -514,7 +514,10 @@ def stage_pycmpl(work, args):
             shutil.rmtree(clone)
         run(["git", "clone", "-q", "--depth", "1", "--branch", spec, PYCMPL_REPO, clone])
         src = clone / "pyCmpl"
-        version = spec
+        # ein Branch bewegt sich: der Commit gehoert zur Angabe
+        commit = subprocess.run(["git", "-C", str(clone), "rev-parse", "--short", "HEAD"],
+                                capture_output=True, text=True).stdout.strip()
+        version = f"{spec} ({commit})"
 
     if not (src / "Cmpl.py").exists():
         raise BuildError(f"Keine pyCmpl-Quellen gefunden: {src}")
@@ -522,68 +525,7 @@ def stage_pycmpl(work, args):
         shutil.copy2(f, target / f.name)
     (target / "PYCMPL_VERSION").write_text(version + "\n")
 
-    if args.no_server:
-        return work / "pyCmpl"
-    server = Path(args.cmplserver)
-    if not (server / "cmplServerHandler.py").exists():
-        raise BuildError(f"cmplServer-Quellen nicht gefunden: {server} (--cmplserver)")
-    (lib3 / "cmplServer").mkdir()
-    for f in server.glob("*.py"):
-        shutil.copy2(f, lib3 / "cmplServer" / f.name)
     return work / "pyCmpl"
-
-
-def nuitka_build(t, work, pycmpl, args, name, script, packages):
-    """Kompiliert script mit Nuitka zu <name>.dist/<name>[.exe]."""
-    log(f"{name} mit Nuitka bauen")
-    py = args.nuitka_python
-    try:
-        run([py, "-m", "nuitka", "--version"], capture=True)
-    except BuildError:
-        raise BuildError(f"Nuitka laeuft nicht mit {py} - bitte --nuitka-python setzen "
-                         "(z.B. conda create -n nuitka python nuitka xlwings)")
-
-    out = work / "nuitka" / name
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
-    # Dateiname bleibt (cmplServerHandler.py heisst nicht wie das Paket
-    # cmplServer, das es importiert), nur das Binary bekommt den neuen Namen
-    src = out / Path(script).name
-    shutil.copy2(script, src)
-
-    env = dict(os.environ, PYTHONPATH=str(pycmpl / "lib3"))
-    if t.is_mac:
-        # install_name_tool/codesign von Xcode, nicht die aus Anaconda
-        env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
-
-    run([py, "-m", "nuitka", "--standalone", "--assume-yes-for-downloads",
-         *[f"--include-package={p}" for p in packages],
-         "--nofollow-import-to=pandas", "--nofollow-import-to=numpy",
-         "--nofollow-import-to=PIL", "--nofollow-import-to=matplotlib",
-         "--nofollow-import-to=tkinter", "--nofollow-import-to=pytest",
-         f"--output-dir={out}", f"--output-filename={name}", "--remove-output",
-         "--company-name=TH Wildau", "--product-name=CMPL",
-         f"--product-version={cmpl_version()}",
-         src], env=env)
-
-    dist = out / f"{src.stem}.dist"
-    if src.stem != name and dist.exists():
-        dist = dist.rename(out / f"{name}.dist")
-    if not (dist / (name + t.exe)).exists():
-        raise BuildError(f"Nuitka hat kein {name}{t.exe} erzeugt")
-    return dist
-
-
-def build_starter(t, work, pycmpl, args):
-    return nuitka_build(t, work, pycmpl, args, "cmplStarter",
-                        RESOURCES / "cmplStarter.py", ["pyCmpl"])
-
-
-def build_server(t, work, pycmpl, args):
-    return nuitka_build(t, work, pycmpl, args, "cmplServer",
-                        pycmpl / "lib3/cmplServer/cmplServerHandler.py",
-                        ["pyCmpl", "cmplServer"])
 
 
 # ---------------------------------------------------------------- 5. Cmpl Studio (CmplIde)
@@ -627,8 +569,8 @@ def build_ide(t, args):
 
 # ---------------------------------------------------------------- 6. Zusammenstellen
 
-def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, starter, server, args):
-    """CMPL-Laufzeit: cmpl- und cmplServer-Startskript, bin/, Thirdparty/Highs, Thirdparty/Scip, pyCmpl/, doc/."""
+def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, args):
+    """CMPL-Laufzeit: Startskript cmpl, bin/, Thirdparty/Highs, Thirdparty/Scip, pyCmpl/, doc/."""
     bin_ = root / "bin"
     bin_.mkdir(parents=True)
 
@@ -637,31 +579,16 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, starter, server, ar
     for f in BIN_FILES:
         shutil.copy2(CMPLDIR / "bin" / f, bin_ / f)
 
-    # auf dem CmplServer nur die Solver anbieten, die auch dabei sind
-    opt = (CMPLDIR / "bin/cmplServer.opt").read_text()
-    opt = re.sub(r"(?m)^solvers\s*=.*$", "solvers = highs scip" if scip else "solvers = highs", opt)
-    (bin_ / "cmplServer.opt").write_text(opt)
-
     if t.is_win:
-        for f in ("cmpl.bat",) if args.no_server else ("cmpl.bat", "cmplServer.bat"):
-            shutil.copy2(RESOURCES / f, root / f)
+        shutil.copy2(RESOURCES / "cmpl.bat", root / "cmpl.bat")
         shutil.copy2(RESOURCES / "gurobiCmpl.bat", bin_ / "gurobiCmpl.bat")
     else:
         for src, dst in ((RESOURCES / "cmpl", root / "cmpl"),
-                         *([] if args.no_server else [(RESOURCES / "cmplServer", root / "cmplServer")]),
                          (CMPLDIR / "bin/gurobiCmpl", bin_ / "gurobiCmpl"),
                          (RESOURCES / "manual", bin_ / "manual"),
                          *([(RESOURCES / "cmplShell", bin_ / "cmplShell")] if t.is_mac else [])):
             shutil.copy2(src, dst)
             make_executable(dst)
-
-    # ohne Nuitka-Build laufen cmplStarter und cmplServer aus den Quellen (mit Python)
-    if starter:
-        copy_tree(starter, bin_ / "cmplStarter.dist")
-    else:
-        shutil.copy2(RESOURCES / "cmplStarter.py", bin_ / "cmplStarter.py")
-    if server:
-        copy_tree(server, bin_ / "cmplServer.dist")
 
     copy_tree(highs, root / "Thirdparty" / "Highs")
     if scip:
@@ -675,8 +602,8 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, starter, server, ar
 
 def assemble_core(t, stage, cmpl_bin, highs):
     """Nur der CMPL-Kern, wie ihn pyCmpl ueber CMPLHOME braucht:
-    bin/cmpl + *.opt + cmplstd.cmpl und Thirdparty/Highs - ohne Startskripte,
-    cmplStarter, cmplServer, pyCmpl, IDE und SCIP."""
+    bin/cmpl + *.opt + cmplstd.cmpl und Thirdparty/Highs - ohne Startskript,
+    pyCmpl, IDE und SCIP."""
     log(f"CMPL-Kern zusammenstellen: {stage}")
     if stage.exists():
         shutil.rmtree(stage)
@@ -770,7 +697,7 @@ def signing_identity(args):
 
 
 def codesign_all(stage, identity):
-    """Ohne App: jede Mach-O-Datei (cmpl, highs, scip, cmplStarter, cmplServer, *.so, *.dylib) mit
+    """Ohne App: jede Mach-O-Datei (cmpl, highs, scip, *.so, *.dylib) mit
     Hardened Runtime und Zeitstempel signieren - Voraussetzung fuer die Notarisierung."""
     log(f"Signieren (Identitaet: {identity})")
     run(["xattr", "-cr", stage])
@@ -844,7 +771,7 @@ def make_dmg(source, dmg, volname, identity, work):
     return dmg
 
 
-def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args):
+def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, ide, args):
     log(f"Distribution zusammenstellen: {stage}")
     if stage.exists():
         shutil.rmtree(stage)
@@ -860,12 +787,10 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args
             if runtime.exists():
                 # Rest einer frueheren Einbettung (bundleCmplIntoApp.sh) im Flutter-Build
                 shutil.rmtree(runtime)
-            assemble_runtime(t, runtime, cmpl_bin, highs, scip, pycmpl, starter, server, args)
-            for script in ("cmpl",) if args.no_server else ("cmpl", "cmplServer"):
-                launcher = (RESOURCES / "cmpl.macos").read_text() \
-                    .replace("@IDE_APP@", app.name).replace("@SCRIPT@", script)
-                (stage / script).write_text(launcher)
-                make_executable(stage / script)
+            assemble_runtime(t, runtime, cmpl_bin, highs, scip, pycmpl, args)
+            launcher = (RESOURCES / "cmpl.macos").read_text().replace("@IDE_APP@", app.name)
+            (stage / "cmpl").write_text(launcher)
+            make_executable(stage / "cmpl")
             # im .dmg liegt nur die App
             licenses = app / "Contents/Resources/licenses"
             licenses.mkdir(exist_ok=True)
@@ -876,11 +801,11 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args
             codesign_app(app, args)
             runtime_root = runtime
         else:
-            assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, args)
+            assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, args)
             runtime_root = stage
     else:
         # Windows/Linux: die IDE sucht cmpl(.bat) im Verzeichnis ueber ihrem Programm
-        assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, args)
+        assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, args)
         runtime_root = stage
         if ide:
             ide_dir = stage / IDE_NAME
@@ -912,7 +837,7 @@ def check_smoke_result(out, what, value=11):
     print("    ok")
 
 
-def smoke_test(t, runtime_root, work, port, scip, with_server=True):
+def smoke_test(t, runtime_root, work, scip):
     tdir = work / "smoketest"
     if tdir.exists():
         shutil.rmtree(tdir)
@@ -945,46 +870,6 @@ def smoke_test(t, runtime_root, work, port, scip, with_server=True):
     if "S2 D1 45" not in out or "OPTIMAL" not in out:
         raise BuildError("Test fehlgeschlagen: Loesung steht nicht in der Excel-Datei\n" + out)
     print("    ok")
-
-    if not with_server:
-        return
-    # Server direkt starten (das Startskript laesst ihn unter Windows im
-    # Vordergrund laufen), Modell mit -url loesen, Server wieder stoppen
-    log(f"Test: CmplServer auf Port {port} starten und Modell mit -url loesen")
-    server = runtime_root / "bin/cmplServer.dist" / ("cmplServer" + t.exe)
-    if server.exists():
-        server_cmd = [server]
-    else:
-        server_cmd = [sys.executable, runtime_root / "pyCmpl/lib3/cmplServer/cmplServerHandler.py"]
-    env = dict(os.environ, CMPLHOME=str(runtime_root) + os.sep,
-               PYTHONPATH=str(runtime_root / "pyCmpl/lib3"))
-    proc = subprocess.Popen([str(c) for c in server_cmd + ["-start", str(port)]], env=env,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    try:
-        url = f"http://127.0.0.1:{port}"
-        for _ in range(30):
-            if proc.poll() is not None:
-                raise BuildError("CmplServer hat sich beendet:\n" + proc.stdout.read())
-            st = subprocess.run([str(c) for c in server_cmd + ["-status", str(port)]], env=env,
-                                capture_output=True, text=True).stdout
-            if "is running" in st:
-                break
-            subprocess.run([sys.executable, "-c", "import time; time.sleep(1)"])
-        else:
-            raise BuildError("CmplServer meldet sich nicht")
-        # -solver ausdruecklich: vor pyCmpl 3.0.0 ging sonst immer cbc an den Server
-        out = run(cmpl + ["smoke.cmpl", "-url", url, "-solver", "highs"], cwd=tdir, capture=True)
-        check_smoke_result(out, "CmplServer")
-        if scip:
-            out = run(cmpl + ["smoke.cmpl", "-url", url, "-solver", "scip"], cwd=tdir, capture=True)
-            check_smoke_result(out, "CmplServer, SCIP")
-    finally:
-        subprocess.run([str(c) for c in server_cmd + ["-stop", str(port)]], env=env,
-                       capture_output=True)
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            proc.kill()
 
 
 def pack(t, stage, name, args):
@@ -1024,7 +909,7 @@ def pack(t, stage, name, args):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Baut die CMPL-Distribution (cmpl, HiGHS, SCIP, cmplStarter, Cmpl Studio) "
+        description="Baut die CMPL-Distribution (cmpl, HiGHS, SCIP, Cmpl Studio) "
                     "fuer das aktuelle Betriebssystem.")
     ap.add_argument("--core", action="store_true",
                     help="nur den CMPL-Kern bauen (bin/cmpl, *.opt, Thirdparty/Highs) - fuer "
@@ -1045,19 +930,11 @@ def main():
     ap.add_argument("--scip", metavar="DIR",
                     help="eigenes SCIP statt Download: Verzeichnis mit bin/scip und den Bibliotheken")
     ap.add_argument("--no-scip", action="store_true", help="Distribution ohne SCIP")
-    ap.add_argument("--pycmpl", default=PYCMPL_DEFAULT, metavar="TAG|DIR",
-                    help=f"pyCmpl: Git-Tag aus {PYCMPL_REPO} oder lokales Repository "
+    ap.add_argument("--pycmpl", default=PYCMPL_DEFAULT, metavar="TAG|BRANCH|DIR",
+                    help=f"pyCmpl: Git-Tag oder Branch aus {PYCMPL_REPO} oder lokales Repository "
                          f"(Default: {PYCMPL_DEFAULT})")
-    ap.add_argument("--cmplserver", default=str(PROJECTS / "pyCmplBin/pyCmpl/lib3/cmplServer"),
-                    metavar="DIR", help="cmplServer-Quellen (Default: %(default)s)")
-    ap.add_argument("--no-server", action="store_true", help="Distribution ohne cmplServer")
-    ap.add_argument("--test-port", type=int, default=8123,
-                    help="Port fuer den CmplServer-Test (Default: %(default)s)")
-    ap.add_argument("--nuitka-python", default=os.environ.get("NUITKA_PYTHON", sys.executable),
-                    metavar="PYTHON", help="Python mit Nuitka (Default: $NUITKA_PYTHON oder dieses Python)")
-    ap.add_argument("--no-starter", action="store_true",
-                    help="cmplStarter und cmplServer nicht kompilieren, nur die Python-Quellen "
-                         "beilegen (braucht dann Python)")
+    # frueher: ohne den alten CmplServer, die Distribution enthaelt ihn nicht mehr
+    ap.add_argument("--no-server", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--ide-src", default=str(PROJECTS / "CmplIde"), metavar="DIR",
                     help="Flutter-Projekt von Cmpl Studio (Default: %(default)s)")
     ap.add_argument("--ide-bundle", metavar="PATH",
@@ -1106,15 +983,13 @@ def main():
     name = f"Cmpl-{version}-{t}" if args.no_ide else f"{IDE_NAME.replace(' ', '-')}-{ide_version(args)}-{t}"
     scip = None if args.no_scip else fetch_scip(t, work, args)
     pycmpl = stage_pycmpl(work, args)
-    starter = None if args.no_starter else build_starter(t, work, pycmpl, args)
-    server = None if args.no_starter or args.no_server else build_server(t, work, pycmpl, args)
     ide = None if args.no_ide else build_ide(t, args)
 
-    runtime_root = assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args)
+    runtime_root = assemble(t, stage, cmpl_bin, highs, scip, pycmpl, ide, args)
     if t.is_mac and not ide and signing_identity(args):
         codesign_all(stage, signing_identity(args))      # mit App signiert codesign_app in assemble()
     if not args.no_test:
-        smoke_test(t, runtime_root, work, args.test_port, scip, not args.no_server)
+        smoke_test(t, runtime_root, work, scip)
     if t.is_mac and ide and args.notarize:
         notarize_app(stage / ide.name, work, args.notarize)
     if not args.no_archive:

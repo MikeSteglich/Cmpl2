@@ -30,6 +30,7 @@
 
 #include <cstdint>
 #include "MainControl.hh"
+#include "../Modules/Transfer/ServerKeys.hh"
 #include "ModulesConf.hh"
 #include "ModuleBase.hh"
 #include "MainData.hh"
@@ -120,7 +121,8 @@ namespace cmpl
         _optWarnUnused = true;
         _isSilentStart = false;
 
-        _printVersion = _printUsage = _usageAll = false;
+        _printVersion = _printUsage = _usageAll = _saveServerKey = false;
+            _defaultServer = false;
 	}
 
 
@@ -142,7 +144,15 @@ namespace cmpl
 
             // handle output of version or usage
             parseControlOpts(opts, true, false, false, false, false, false);
-			if (_printVersion || _printUsage) {
+			if (_saveServerKey) {
+				if (!ServerKeys::askAndSave(_serverUrl))
+					return 1;
+				return (!_defaultServer || ServerKeys::setDefault(_serverUrl) ? 0 : 1);
+			}
+			else if (_defaultServer) {
+				return (ServerKeys::setDefault(_serverUrl) ? 0 : 1);
+			}
+			else if (_printVersion || _printUsage) {
 				if (_printVersion)
 					version(cout);
 
@@ -491,6 +501,14 @@ namespace cmpl
 					opt->markUsed();
 				}
 
+				// store API key for a cmpl server
+				if (opt->opt() == "save-key" && !opt->neg())
+					_saveServerKey = true;
+				if (opt->opt() == "default-server" && !opt->neg())
+					_defaultServer = true;
+				if (opt->opt() == "url" && !opt->neg() && opt->size() > 0)
+					_serverUrl = (*opt)[0];
+
 				// print usage
                 if ((opt->opt() == "h" || opt->opt() == "help") && !opt->neg()) {
 					_printUsage = true;
@@ -754,6 +772,73 @@ namespace cmpl
     }
 
 
+    /**
+     * write the command line options and header options for the execution on a cmpl server, they are marked as used here
+     * @param ostr          stream to write to (format of a command line option file)
+     * @param clientOpts    names of options which are only handled on client side
+     * @param usedNames     file names already used on the server
+     * @param files         return of result files: file name on the server -> file name here (can contain "{}")
+     */
+    void MainControl::writeServerOptFile(ostream& ostr, const set<string>& clientOpts, set<string> usedNames, map<string, string>& files)
+    {
+        // options with the name of a result file, and its standard name
+        static const map<string, string> fileOpts({ { "m", IO_FILE_STANDARD_MPS }, { "fm", IO_FILE_STANDARD_MPS },
+                                                    { "nl", IO_FILE_STANDARD_NL }, { "matrix", IO_FILE_STANDARD_MATRIX } });
+
+        set<string> nowrite = noWriteOptions();
+        nowrite.erase("warn-unused");
+        nowrite.erase("mark-used");
+        nowrite.insert(clientOpts.begin(), clientOpts.end());
+        for (const ModulesConf::ModDescr& mod : _modConf->_modDescr)
+            nowrite.insert(mod.name);
+
+        int tp = 1;
+        for (CmdLineOptList *list : { _startOpts, &_headerOpts }) {
+            for (CmdLineOptList::SingleOption *opt : list->_opts) {
+                // the name can be followed by a colon, e.g. "%data: a, b"
+                if (nowrite.count(opt->opt().substr(0, opt->opt().find(':'))))
+                    continue;
+
+                CmdLineOptList::SingleOption srv(opt, NULL);
+                if (fileOpts.count(opt->opt()) && !opt->neg()) {
+                    string fn = (opt->size() > 0 ? (*opt)[0] : string());
+                    if (fn != "1" && fn != "2") {
+                        if (fn.empty() || fn == "-" || fn == "--")
+                            fn = fileOpts.at(opt->opt());
+
+                        // on the server a plain and unique name
+                        FileOutput f;
+                        f.setData(_data);
+                        string sn = f.fileNameReplaced(fn);
+                        sn = sn.substr(sn.find_last_of("/\\:") + 1);
+                        if (sn.empty() || sn[0] == '-' || sn[0] == '_' || sn[0] == '.' || sn.find_first_of("=\"") != string::npos || !usedNames.insert(sn).second) {
+                            int nr = 1;
+                            while (!usedNames.insert(sn = "result" + to_string(nr)).second)
+                                nr++;
+                        }
+                        files[sn] = fn;
+
+                        if (srv.size() > 0)
+                            srv[0] = sn;
+                        else {
+                            PositionInfo pos = srv.loc(true).begin();
+                            srv.arg(sn, pos);
+                        }
+                    }
+                }
+
+                CmdLineOptList::writeToOptFile(&ostr, tp, &srv);
+                opt->markUsed();
+            }
+            tp++;
+        }
+
+        // the server has its own module config file
+        for (CmdLineOptList::SingleOption *opt : _modConfOpts._opts)
+            opt->markUsed();
+    }
+
+
 	/**
 	 * writes usage info for the module to stream
 	 * @param s             stream to write to
@@ -782,6 +867,10 @@ namespace cmpl
             s << "  -mark-used <opt1> ...         mark command line options given as arguments as used" << endl;
             s << "  -silent-start                 suppresses output of start message" << endl;
             s << "  -data-stdin [<file>]          read the content of the data file <file> (default " << IO_FILE_STANDARD_CDAT << ") from stdin instead of from disk" << endl;
+
+            s << "  -save-key                     ask for the API key of the cmpl server given by -url and store it, then exit" << endl;
+            s << "                                    the first stored server becomes the default server for -onServer" << endl;
+            s << "  -default-server               make the cmpl server given by -url the default server, without -url only show it, then exit" << endl;
 
             ModuleBase::usage(s);
 

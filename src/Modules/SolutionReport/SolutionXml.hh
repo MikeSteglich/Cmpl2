@@ -67,6 +67,7 @@ protected:
 
 private:
     FileOutput *_SolutionXml;
+    int _digits;                    ///< significant digits of values in the CmplSolution file / 0: default of the stream
 
     void solutionReport(Solution *sol, FileOutput *file);
 

@@ -29,10 +29,22 @@
  ***********************************************************************/
 
 
+#include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <sstream>
+
 #include "TransferToServer.hh"
+#include "ServerKeys.hh"
 #include "../../Control/MainControl.hh"
 #include "../../Control/ModulesConf.hh"
+#include "../../CommonData/CmplSourceInput.hh"
 #include "../../CommonData/ExternDataInfo.hh"
+#include "../../CommonData/Solution.hh"
+#include "../../CommonData/XmlReader.hh"
+#include "../../Extensions/DataImport/XlsDataFiles.hh"
 
 
 namespace cmpl
@@ -43,6 +55,11 @@ namespace cmpl
 	// to register this module you have to insert "MODULE_CLASS_REG(<execution step>, transferToServer, <description>)" to file "modules.reg"
 	MODULE_CLASS( transferToServer, TransferToServer )
 
+	// a request for the results is answered at the latest after this time (seconds), new output comes at once
+	#define SERVER_WAIT			15
+
+	// give up if the server does not answer for this time (seconds), it cancels problems after a similar time without requests
+	#define SERVER_MAX_PAUSE	120
 
 
 	/*********** initialization **********/
@@ -57,18 +74,19 @@ namespace cmpl
 	{
 		ModuleBase::init(ctrl, data, name);
 
-		_clientOnly = false;
+		_urlSrc = -1;
+		_onServer = false;
+		_onServerSrc = -1;
+		_solutionPool = false;
 	}
 
 
 	/*********** handling of command line options **********/
 
 #define OPTION_SERVER_URL		10
-#define OPTION_CLIENT_ONLY		11
-
-// beispielhafte Kommandozeilenoptionen, die für die Server-Steuerung bestimmt sind
-#define OPTION_SERVER_EXAMPLE_BOOL		101
-#define OPTION_SERVER_EXAMPLE_INT		102
+#define OPTION_FILEALIAS		11
+#define OPTION_DISPLAY			12
+#define OPTION_ON_SERVER		13
 
 	/**
 	 * register command line options options for delivery to this module
@@ -78,11 +96,10 @@ namespace cmpl
 	{
 		ModuleBase::regModOptions(modOptReg);
 
-		REG_CMDL_OPTION( OPTION_SERVER_URL, "url", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );	// Falls es mehrere URLs zur alternativ Verwendung durch den Client geben kann, ist hier entsprechend die Argumentmaximalanzahl statt mit 1 als beliebig anzugeben. (In parseOption() sind dann alle Argumente durchzugehen und die URLs z.B. in einem vector zu speichern.)
-		REG_CMDL_OPTION( OPTION_CLIENT_ONLY, "client-only", 0, 0, CMDL_OPTION_NEG_DELIV, true );
-
-		REG_CMDL_OPTION( OPTION_SERVER_EXAMPLE_BOOL, "example-bool-for-server", 0, 0, CMDL_OPTION_NEG_DELIV, true );	// nur beispielhaft für eine boolesche Kommandozeilenoption, die für die Server-Steuerung bestimmt ist
-		REG_CMDL_OPTION( OPTION_SERVER_EXAMPLE_INT, "example-int-for-server", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );		// nur beispielhaft für eine Kommandozeilenoption mit einem int-Argument, die für die Server-Steuerung bestimmt ist
+		REG_CMDL_OPTION( OPTION_SERVER_URL, "url", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
+		REG_CMDL_OPTION( OPTION_ON_SERVER, "onServer", 0, 0, CMDL_OPTION_NEG_DELIV, true );
+		REG_CMDL_OPTION( OPTION_FILEALIAS, "filealias", 0, -1, CMDL_OPTION_NEG_ERROR, false );
+		REG_CMDL_OPTION( OPTION_DISPLAY, "display", 1, 200, CMDL_OPTION_NEG_NO_ARG, false );
 	}
 
 	/**
@@ -99,27 +116,28 @@ namespace cmpl
 
 		switch (ref) {
 			case OPTION_SERVER_URL:
-				if (opt->neg())
-					_url.clear();		// dadurch kann mit "-no-url" als Kommandozeilenoption (bzw "%arg no-url" in cmpl-Header) die lokale Ausführung erzwungen werden, auch wenn in der Konfigurationsdatei ein Server vorgesehen ist 
-				else
-					_url = (*opt)[0];	// Für die Kommandozeilenoption "url" ist hier genau ein Argument vorgesehen (siehe REG_CMDL_OPTION dafür), dies wird hier mit Index 0 angesprochen
+				// with "-no-url" the local execution can be forced for a cmpl file with an url in its header
+				_url = (opt->neg() ? string() : (*opt)[0]);
+				_urlSrc = (prio >> 12) & 0xF;
 				_urlLoc = opt->loc(true);
 				return true;
 
-			case OPTION_CLIENT_ONLY:
-				_clientOnly = !opt->neg();		// Kommandozeilenoption "client-only" hat kein Argument (siehe REG_CMDL_OPTION dafür), es wird nur unterschieden, ob sie negiert angegeben ist
-				_clientOnlyLoc = opt->loc(true);
+			case OPTION_ON_SERVER:
+				_onServer = !opt->neg();
+				_onServerSrc = (prio >> 12) & 0xF;
+				_onServerLoc = opt->loc(true);
 				return true;
 
-			// nur beispielhaft für eine boolesche Kommandozeilenoption, die für die Server-Steuerung bestimmt ist
-			case OPTION_SERVER_EXAMPLE_BOOL:
-				_exampleForServerBool = !opt->neg();
+			case OPTION_FILEALIAS:
+				parseFileAliases(opt, _fileAlias, _fileAliasPrio);
 				return true;
 
-			// nur beispielhaft für eine Kommandozeilenoption mit einem int-Argument, die für die Server-Steuerung bestimmt ist
-			case OPTION_SERVER_EXAMPLE_INT:
-				_exampleForServerInt = (opt->neg() ? -1 : opt->argAsInt(0, _ctrl));
-				return true;
+			case OPTION_DISPLAY:
+				for (size_t i = 0; i < opt->size(); i++) {
+					if (StringStore::lrTrim(StringStore::upperCase((*opt)[i])) == "SOLUTIONPOOL")
+						_solutionPool = true;
+				}
+				return false;	// the option belongs to the solution reports
 		}
 
 		return false;
@@ -133,11 +151,9 @@ namespace cmpl
 	{
 		ModuleBase::usage(s);
 
-		s << "  -url <server-url>             request transfer of execution to the given cmpl server" << endl;
-		s << "  -client-only                  mark this cmpl as client only, that means it cannot run without a cmpl server" << endl;
-
-		s << "  -example-bool-for-server      example bool option for server" << endl;		// nur beispielhaft für eine boolesche Kommandozeilenoption, die für die Server-Steuerung bestimmt ist
-		s << "  -example-int-for-server <i>   example int option for server" << endl;		// nur beispielhaft für eine Kommandozeilenoption mit einem int-Argument, die für die Server-Steuerung bestimmt ist
+		s << "  -onServer                     solve the problem on the default cmpl server, see -save-key and -default-server" << endl;
+		s << "  -url <server-url>             solve the problem on the given cmpl server" << endl;
+		s << "                                    API key: environment variable CMPL_API_KEY or stored with -url <server-url> -save-key" << endl;
 	}
 
 	/**
@@ -149,167 +165,328 @@ namespace cmpl
 
 		PROTO_OUTL("Start run module " << moduleName());
 
-		// check if transfer to server is requested
-		if (!_url.empty()) {
-			executeTransfer();
-		}
-		else if (_clientOnly) {
-			_ctrl->errHandler().error(ERROR_LVL_NORMAL, "server url missing for a client only cmpl", _clientOnlyLoc);
+		// an option of the command line goes before one in the cmpl header, and with the same source a given url before the default server
+		bool useUrl = (!_url.empty() && (_urlSrc >= _onServerSrc));
+		bool useDefault = (!useUrl && _onServer && _onServerSrc >= _urlSrc);
+		LocationInfo& loc = (useUrl ? _urlLoc : _onServerLoc);
+
+		if (useUrl || useDefault) {
+			// all other modules between precompiler and solution reports run on the server
+			int delMod = _ctrl->delModules(MODULE_CONF_ORDER_TO_SERVER + 1, MODULE_CONF_ORDER_SOLUTIONASCII - 1);
+			PROTO_OUTL("de-activate " << delMod << " modules on client side");
+
+			string url = (useUrl ? ServerKeys::normUrl(_url) : ServerKeys::defaultServer());
+			if (url.empty()) {
+				_ctrl->errHandler().error(ERROR_LVL_NORMAL, "there is no default CMPL server for -onServer (store it with: cmpl -url <server-url> -save-key)", loc);
+				PROTO_OUTL("End run module " << moduleName());
+				return;
+			}
+
+			JsonValue problem = getProblem();
+
+			// the key of the environment variable is not bound to a server, therefore a cmpl file must not decide where it is sent to
+			string key = ServerKeys::key(url, !(useUrl && _urlSrc == CMDLINE_OPT_PARSE_HEADER));
+
+			try {
+				ServerConnection con(url, key);
+				CmplOutput(cout, "Solving on CMPL server " + url);
+
+				// without a key ask first, so that the problem is not sent in vain
+				if (key.empty())
+					con.info();
+
+				JsonValue res = solve(con, problem);
+				insertResults(res);
+			}
+			catch (ServerException& e) {
+				string msg = string("CMPL server: ") + e.what();
+				if (e.httpCode() == 401)
+					msg += " (set the environment variable CMPL_API_KEY or store the key with: cmpl -url " + url + " -save-key)";
+				_ctrl->errHandler().error(ERROR_LVL_NORMAL, msg.c_str(), loc);
+			}
 		}
 
 		PROTO_OUTL("End run module " << moduleName());
 	}
 
 	/**
-	 * execute the transfer
+	 * get the problem for the server
+	 * @return				request
 	 */
-	void TransferToServer::executeTransfer()
+	JsonValue TransferToServer::getProblem()
 	{
-		//--------------------------------------------------------------------------
-		// XML-Datei für die Anforderung an den Server schreiben.
-		// Diese Datei ist für die Serversteuerung gedacht und muss auf Seite des Servers von der Serversteuerung
-		// eingelesen und verarbeitet werden.
-		// (Vielleicht muss es auf der Client-Seite gar nicht erst als Datei geschrieben werden, sondern kann
-		// direkt an den Server gehen, dann entsprechend anzupassen (das Schreiben erfolgt sowieso in einen Stream).
-		//--------------------------------------------------------------------------
-		string filenameServerRequest = "TODO-ServerRequest.xml";	// falls in eine Datei geschrieben wird, muss hier ein eindeutiger Name dafür bereitgestellt werden
-        FileOutput fileServerRequest;
-        fileServerRequest.setFile(_data, IO_MODE_FILE, &filenameServerRequest, NULL);
+		// options which are only relevant for the precompiler or the results here
+		static const set<string> clientOpts({ "url", "onServer", "i", "cmpl", "arg", "include", "filealias", "startdefloc", "data", "cdat", "xlsdata", "xdat",
+				"o-pre", "o-extern", "p", "e", "cmsg", "silent-start", "trace-scanner",
+				"display", "solution", "solution-digits", "solutionAscii", "solutionCsv", "solutionStdOut", "solStdOut" });
 
-		ostream *strServerRequest;
-		try {
-			strServerRequest = fileServerRequest.open();
-		}
-		catch (exception& ex) {
-			_ctrl->errHandler().error(ERROR_LVL_FATAL, "write file error", _urlLoc, &ex);	// Als fehlerverursachende Location wird hier die der URL-Angabe genommen, weil die URL-Angabe letztlich dafür sorgt, dass hier die Datei zu schreiben ist
-		}
+		// name of the model as it is used in messages; the server allows only simple names
+		string base = StringStore::modelName(_data->cmplFileBase());
+		if (base.empty() || base[0] == '-' || base[0] == '_' || base[0] == '.' || base.find_first_of("=\"{}:") != string::npos)
+			base = "model";
 
-		try {
-			PROTO_OUTL("write xml file '" << filenameServerRequest << "' with server request");
-			writeServerRequest(*strServerRequest);
-		}
-		catch (exception& ex) {
-			_ctrl->errHandler().error(ERROR_LVL_FATAL, "write server request error", _urlLoc, &ex);
-		}
+		string model = base + ".cmpl";
+		string extdata = base + ".extdata";
+		string optfile = base + ".optcmpl";
 
-		fileServerRequest.close();
+		JsonValue files(JsonValue::object);
+		set<string> names({ model, extdata, optfile });
 
+		// cmpl text with position marks, so that the locations in messages are the original ones
+		GET_DATA(CmplSourceInput, src);
+		files.add(model, src ? src->contents() : string());
 
-		//--------------------------------------------------------------------------
-		// Datei mit den Daten für das Server-Cmpl schreiben.
-		// Hier wird beispielhaft in eine Datei geschrieben, aber da das eigentliche Schreiben in einen Stream erfolgt,
-		// könnte es zum Beispiel auch als Teil der XML-Datei mit der Anforderung an den Server geschrieben werden,
-		// dann sinnvollerweise als CDATA-Block.
-		// (Von der Performance her scheint es mir aber besser, es gleich von der XML-Datei zu trennen, denn ansonsten muss
-		// die Serversteuerung es doch nur aus der XML-Datei holen und auf dem Server als separate Datei speichern.)
-		//
-		// Die Daten hier für das Server-Cmpl sind selbst kein XML.
-		// Denn sowohl Sender (dieses Modul) als auch Empfänger (Modul TransferFromClient) sind Module in Cmpl, so dass kein Bedarf
-		// für ein allgemein lesbares Format besteht. (Die Serversteuerung braucht und soll jedenfalls nichts aus diesen Daten lesen.)
-		// Deshalb hier ein einfaches Textformat, das ich in Hinblick auf möglichst kompakte Darstellung und einfache Einlesbarkeit gewählt habe.
-		//--------------------------------------------------------------------------
-		string filenameMainData = "TODO-Data";	// falls in eine Datei geschrieben wird, muss hier ein eindeutiger Name dafür bereitgestellt werden
-        FileOutput fileMainData;
-        fileMainData.setFile(_data, IO_MODE_FILE, &filenameMainData, NULL);
+		JsonValue options(JsonValue::array);
 
-		ostream *strMainData;
-		try {
-			strMainData = fileMainData.open();
-		}
-		catch (exception& ex) {
-			_ctrl->errHandler().error(ERROR_LVL_FATAL, "write file error", _urlLoc, &ex);	// Als fehlerverursachende Location wird hier die der URL-Angabe genommen, weil die URL-Angabe letztlich dafür sorgt, dass hier die Datei zu schreiben ist
-		}
-
-		try {
-			PROTO_OUTL("write data file '" << filenameServerRequest << "' to deliver to server cmpl");
-			writeDataForServerCmpl(*strMainData);
-		}
-		catch (exception& ex) {
-			_ctrl->errHandler().error(ERROR_LVL_FATAL, "write data for cmpl server error", _urlLoc, &ex);
-		}
-
-		fileMainData.close();
-
-
-		//--------------------------------------------------------------------------
-		// Eigentliche Serveransteuerung, meinem Verständnis nach:
-		// - Übertragung der Datei zur Server-Anforderung an Server bzw. Scheduler
-		// - Wenn Scheduler, dann nach der Antwort Übertragung der Datei zur Server-Anforderung an den zugeteilten Server
-		// - Übertragung der Datei für das Server-Cmpl an den Server, ebenfalls aller benötigten cdat-Dateien
-		// - Hier erzeugte Übertragungsdateien Client-seitig wieder löschen
-		// - (Serversteuerung sorgt auf dem Server für den Start des Server-Cmpl)
-		// 
-		// (Sollte kein Server zur Ausführung verfügbar sein, könnte hier dieses Modul immer noch abgebrochen werden,
-		// und ersatzweise mit der lokalen Ausführung fortgefahren werden.)
-		//--------------------------------------------------------------------------
-		int serverJobId = 0; //TODO: Ich nehme an, es gibt eine Art Identifikation für die Ausführung auf dem Server, mit der dann das zurückkommende Ergebnis zugeordnet werden kann
-
-
-		// de-activate all modules here, which are now executed in the server cmpl
-		int delMod = _ctrl->delModules(_ctrl->getOrderForRunningModule(this), MODULE_CONF_ORDER_FROM_SERVER);
-		PROTO_OUTL("de-activate " << delMod << " modules on client side");
-
-		// execute the module for return data from server to client as next module; with serverJobId as command line option
-		// (Ich weiß nicht, wie genau das Ergebnis zurückkommt und vom Client erkannt wird. Hier wird einfach angenommen, dass das über eine serverJobId geht)
-		PROTO_OUTL("execute 'transferFromServer' for server job " << serverJobId);
-		CmdLineOptList clOpts;
-		PositionInfo pos(POSITION_TYPE_DESCR, "(internal)");
-		string opts = _ctrl->printBuffer("-server-job-id %d", serverJobId);
-
-		clOpts.addOption(opts, pos);
-		_ctrl->addModule("transferFromServer", MODULE_CONF_ORDER_FROM_SERVER, &clOpts);
-	}
-
-	/**
-	 * write XML for server request
-	 * @param s				stream to write to
-	 */
-	void TransferToServer::writeServerRequest(ostream &s)
-	{
-		// Schreibt die XML-Datei zur Anforderung der Ausführung auf dem Server.
-		// Prinzipiell wie die bisherige Datei CmplInstance, enthält nun aber nicht mehr:
-		// 	- Kommandozeilenoptionen für cmpl (sondern nur noch die speziell für die Serversteuerung gedachten Kommandozeilenoptionen)
-		// 	- cmpl-Eingabedatei
-
-		// Hier nur ausschnittsweise das Schreiben einiger Daten:
-		// (die Benennung und Struktur der XML-Tags nur beispielhaft)
-		
-		// Schreiben Kommandozeilenoptionen für die Serversteuerung
-		// (hier nur ganz beispielhaft)
-		s << "<options>" << endl;
-		s << "  <opt name='example-bool-for-server'>" << (_exampleForServerBool ? 1 : 0) << "</opt>" << endl;
-		s << "  <opt name='example-int-for-server'>" << _exampleForServerInt << "</opt>" << endl;
-		s << "</options>" << endl;
-
-		// Schreiben Namen der cdat-Dateien
-		// (Die Serversteuerung muss diese Dateien auf den Server kopieren, so dass sie dort für das Server-Cmpl zugreifbar sind.
-		// Soweit die Dateien auf dem Server andere Namen erhalten (bzw. in anderen Verzeichnissen liegen), muss die Serversteuerung
-		// dies dem Server-Cmpl beim Start per Kommandozeilenoption "-filealias <from1>=<to1> ..." mitteilen.)
+		// extern data
 		GET_DATA(ExternDataInfo, ed);
 		if (ed) {
-			set<const char *> filenames;
-            ed->getDataFileNames(_data, filenames);
+			// the known positions of the values are only valid if the files are the same there
+#if defined(_WIN32) || defined(WIN32)
+			bool samePos = false;
+#else
+			bool samePos = true;
+#endif
 
-			if (!filenames.empty()) {
-				s << "<datafiles>" << endl;
-				for (set<const char *>::iterator it = filenames.begin(); it != filenames.end(); it++)
-					s << "  <file>" << *it << "</file>" << endl;
-				s << "</datafiles>" << endl;
+			set<const char *> data;
+			ed->getDataFileNames(_data, data);
+			for (const char *d : data) {
+				if (names.insert(d).second) {
+					string text = readDataFile(d);
+					samePos = samePos && JsonValue::isUtf8(text);
+					files.add(d, text);
+				}
+			}
+
+			ostringstream ext;
+			ed->writeTo(ext, _data, samePos);
+			if (!ext.str().empty()) {
+				files.add(extdata, ext.str());
+				options.add("-i-extern");
+				options.add(extdata);
 			}
 		}
+
+		// options
+		ostringstream opts;
+		_ctrl->writeServerOptFile(opts, clientOpts, names, _resultFiles);
+		if (!opts.str().empty()) {
+			files.add(optfile, opts.str());
+			options.add("-i-opt");
+			options.add(optfile);
+		}
+
+		// the complete solution with all digits, what of it is shown is decided here
+		for (const char *o : { "-silent-start", "-solution-digits", "17", "-display", "generatedElements" })
+			options.add(o);
+		if (_solutionPool)
+			options.add("solutionPool");
+
+		JsonValue problem(JsonValue::object);
+		problem.add("model", model);
+		problem.add("files", files);
+		problem.add("options", options);
+		return problem;
 	}
 
 	/**
-	 * write data for transfer to the server cmpl
-	 * @param s				stream to write to
+	 * read content of a data file, XlsData is converted to cmpl data
+	 * @param name			name of the data file
+	 * @return				content
 	 */
-	void TransferToServer::writeDataForServerCmpl(ostream &s)
+	string TransferToServer::readDataFile(const string& name)
 	{
-		MainData::SerializeInfo si(this, &s, _data->version(), _data->globStrings()->storeInd(_ctrl->instanceName()), false);
-		si.setIoControl(true, true, true);
-		si.setIoServer(1, _ctrl->getOrderForRunningModule(this));
+		string text, fn = name;
+		LocationInfo loc(PositionInfo(POSITION_TYPE_DESCR, _data->globStrings()->store(name)));
 
-		_data->serializeTo(si);
+		try {
+			FileInput file;
+			file.setFile(_data, IO_MODE_FILE, &fn, NULL);
+			file.setAliases(&_fileAlias);
+			istream *is = file.open();
+			text.assign((istreambuf_iterator<char>(*is)), istreambuf_iterator<char>());
+			file.close();
+
+			if (XlsDataFiles::isXlsData(text))
+				text = XlsDataFiles::instance().cmplData(name, text);
+		}
+		catch (FileException& e) {
+			_ctrl->errHandler().error(ERROR_LVL_FATAL, _ctrl->printBuffer("%s: data file '%s'", e.what(), e.filename().c_str()), loc);
+		}
+		catch (exception& e) {
+			_ctrl->errHandler().error(ERROR_LVL_FATAL, "error in data file", loc, &e);
+		}
+
+		return text;
+	}
+
+	/**
+	 * submit the problem and wait for the results
+	 * @param con			connection to the server
+	 * @param problem		problem for the server
+	 * @return				results
+	 */
+	JsonValue TransferToServer::solve(ServerConnection& con, const JsonValue& problem)
+	{
+		// not breakable, because without the id the problem could not be cancelled
+		JsonValue res = con.request("/v1/solve", &problem, 600, false);
+		string id = res["id"].str();
+
+		JsonValue query(JsonValue::object);
+		query.add("id", id);
+
+		double offset = 0;
+		bool waiting = false;
+		int pause = 0;
+		chrono::steady_clock::time_point last = chrono::steady_clock::now();
+
+		while (!con.interrupted()) {
+			JsonValue q = query;
+			q.add("outputOffset", offset);
+			q.add("wait", SERVER_WAIT);
+
+			try {
+				res = con.request("/v1/results", &q, SERVER_WAIT + 60, true);
+			}
+			catch (ServerException& e) {
+				if (con.interrupted())
+					break;
+
+				// the problem is still on the server if only the connection is interrupted
+				if (!e.retry() || chrono::steady_clock::now() - last > chrono::seconds(SERVER_MAX_PAUSE))
+					throw;
+				pause = min(pause + 1, 10);
+				con.wait(pause * 1000);
+				continue;
+			}
+
+			last = chrono::steady_clock::now();
+			pause = 0;
+			offset = res["outputOffset"].num();
+			writeOutput(res["output"].str());
+
+			const string& status = res["status"].str();
+			if (status == "waiting") {
+				if (!waiting)
+					CmplOutput(cout, "Waiting for a free place on the server");
+				waiting = true;
+			}
+			else if (status != "running")
+				return res;
+		}
+
+		// the destructor of the connection ends the process
+		try {
+			con.request("/v1/cancel", &query, 5, false);
+			CmplOutput(cout, "The problem on the server has been cancelled");
+			cout << flush;
+		}
+		catch (ServerException&) { }
+		throw ServerException("interrupted", 0, false);
+	}
+
+	/**
+	 * output of cmpl and the solver on the server
+	 * @param text			output, complete lines
+	 */
+	void TransferToServer::writeOutput(const string& text)
+	{
+		size_t p = 0;
+		while (p < text.size()) {
+			size_t e = text.find('\n', p);
+			e = (e == string::npos ? text.size() : e + 1);
+			string line = text.substr(p, e - p);
+			p = e;
+
+			if (line.compare(0, 5, "CMPL:") == 0) {
+				// this message also comes from here
+				if (line.compare(0, 23, "CMPL: Cmpl has finished") == 0)
+					continue;
+
+				// names of result files
+				size_t f = line.rfind(" > ");
+				if (f != string::npos) {
+					map<string,string>::iterator it = _resultFiles.find(StringStore::lrTrim(line.substr(f + 3)));
+					if (it != _resultFiles.end()) {
+						FileOutput file;
+						file.setData(_data);
+						line = line.substr(0, f + 3) + file.fileNameReplaced(it->second) + "\n";
+					}
+				}
+			}
+
+			// warnings about data files can come from the precompiler and again from the server
+			size_t m = line.find("): ");
+			if (line.compare(0, 9, "warning (") == 0 && m != string::npos && _ctrl->errHandler().isReported(StringStore::lrTrim(line.substr(m + 3))))
+				continue;
+
+			cout << line;
+		}
+		cout << flush;
+	}
+
+	/**
+	 * insert the results of the server in the local data and write result files
+	 * @param res			results
+	 */
+	void TransferToServer::insertResults(const JsonValue& res)
+	{
+		// messages, also part of the output already written
+		const string& messages = res["messages"].str();
+		XmlReader xml(messages);
+		bool hasError = false;
+		while (xml.next()) {
+			if (xml.name() == "message" && !xml.attr("type").empty()) {
+				bool warn = (xml.attr("type") == "warning");
+				if (!warn || !_ctrl->errHandler().isReported(xml.attr("description") + "; at " + xml.attr("location")))
+					_ctrl->errHandler().serverMessage(warn, xml.attr("module"), xml.attr("location"), xml.attr("description"));
+				hasError |= !warn;
+			}
+		}
+
+		// other errors, e.g. limits of the server or a fatal error of cmpl
+		const string& status = res["status"].str();
+		if (status == "error" && !hasError && res["reason"].str() == "cmpl") {
+			// fatal error of cmpl, the output of the server already contains the message
+			throw FatalException(100, moduleName(), "run");
+		}
+		if ((status == "error" || status == "cancelled") && !hasError)
+			throw ServerException(res["message"].str(), 0, false);
+
+		// written files, only those requested here
+		const JsonValue& files = res["files"];
+		for (size_t i = 0; i < files.keys().size(); i++) {
+			map<string,string>::iterator it = _resultFiles.find(files.keys()[i]);
+			if (it == _resultFiles.end())
+				continue;
+
+			FileOutput file;
+			file.setFile(_data, IO_MODE_FILE, &(it->second), NULL);
+			try {
+				ostream *os = file.open();
+				*os << files.items()[i].str();
+				bool ok = !os->flush().fail();
+				file.close();
+				if (!ok)
+					throw FileException("file error: cannot write file", file.fileNameReplaced().c_str());
+			}
+			catch (FileException& e) {
+				LocationInfo loc(PositionInfo(POSITION_TYPE_DESCR, _data->globStrings()->store(e.filename())));
+				_ctrl->errHandler().error(ERROR_LVL_NORMAL, e.what(), loc);
+			}
+		}
+
+		// solution, the solution reports use it
+		const string& solution = res["solution"].str();
+		if (!solution.empty() && !hasError) {
+			SET_NEW_DATA(Solution, sol);
+			try {
+				sol->readFromXml(solution);
+			}
+			catch (runtime_error& e) {
+				throw ServerException(e.what(), 0, false);
+			}
+			sol->setProblemName(StringStore::modelName(_data->cmplFileBase()) + ".cmpl");
+		}
 	}
 }
-

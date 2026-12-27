@@ -32,11 +32,11 @@
 #ifndef TRANSFERTOSERVER_HH
 #define TRANSFERTOSERVER_HH
 
+#include <map>
 #include <string>
-#include <iostream>
 
+#include "ServerConnection.hh"
 #include "../../Control/ModuleBase.hh"
-
 
 using namespace std;
 
@@ -45,8 +45,12 @@ using namespace std;
 namespace cmpl
 {
     /**
-	 * <code>TransferToServer</code> is used to check whether the execution has to be transfered to a cmpl server,
-	 * and then make this transfer.
+	 * <code>TransferToServer</code> solves the problem on a cmpl server if it is demanded by -onServer (default server of the user) or -url.
+	 *
+	 * The precompiled cmpl text (with it all included files), the info about extern data, the data files and the
+	 * options are sent to the server. The modules for parsing, execution, model output and solvers don't run here.
+	 * The solution and the messages of the server are inserted in the local data, so that all solution reports,
+	 * the message file and Excel files are written in the same way as with a local execution.
 	 */
 	class TransferToServer : public ModuleBase
 	{
@@ -54,14 +58,19 @@ namespace cmpl
 		/************** command line options **********/
 
 	private:
-		string _url;							///< url of the cmpl server / empty: no transfer to a server
-		LocationInfo _urlLoc;					///< location of url command line option (for error messages only)
+		string _url;							///< url of the cmpl server (option -url) / empty: not given or negated
+		int _urlSrc;							///< source of the option -url (CMDLINE_OPT_PARSE_...) / -1: not given
+		LocationInfo _urlLoc;					///< location of the option -url (for error messages only)
 
-		bool _clientOnly;						///< an url must be given, because this cmpl can only act as a client
-		LocationInfo _clientOnlyLoc;			///< location of client-only command line option (for error messages only)
+		bool _onServer;							///< use the default server (option -onServer)
+		int _onServerSrc;						///< source of the option -onServer (CMDLINE_OPT_PARSE_...) / -1: not given
+		LocationInfo _onServerLoc;				///< location of the option -onServer (for error messages only)
 
-		bool _exampleForServerBool;				///< nur beispielhaft für eine boolesche Kommandozeilenoption, die für die Server-Steuerung bestimmt ist
-		int _exampleForServerInt;				///< nur beispielhaft für eine Kommandozeilenoption mit einem int-Argument, die für die Server-Steuerung bestimmt ist
+		map<string,string> _fileAlias;			///< aliases for data file names
+		map<string,unsigned> _fileAliasPrio;	///< priorities for entries in _fileAlias
+		bool _solutionPool;						///< all solutions are wanted (option -display solutionPool)
+
+		map<string,string> _resultFiles;		///< files written by the server: file name on the server -> file name here
 
 
 		/************** overwritten methods of <code>ModuleBase</code> **********/
@@ -107,22 +116,37 @@ namespace cmpl
 
 	private:
 		/**
-		 * execute the transfer
+		 * get the problem for the server
+		 * @return				request
 		 */
-		void executeTransfer();
+		JsonValue getProblem();
 
 		/**
-		 * write XML for server request
-		 * @param s             stream to write to
+		 * read content of a data file, XlsData is converted to cmpl data
+		 * @param name			name of the data file
+		 * @return				content
 		 */
-		void writeServerRequest(ostream &s);
+		string readDataFile(const string& name);
 
 		/**
-		 * write data for transfer to the server cmpl
-		 * @param s             stream to write to
+		 * submit the problem and wait for the results
+		 * @param con			connection to the server
+		 * @param problem		problem for the server
+		 * @return				results
 		 */
-		void writeDataForServerCmpl(ostream &s);
+		JsonValue solve(ServerConnection& con, const JsonValue& problem);
 
+		/**
+		 * output of cmpl and the solver on the server
+		 * @param text			output, complete lines
+		 */
+		void writeOutput(const string& text);
+
+		/**
+		 * insert the results of the server in the local data and write result files
+		 * @param res			results
+		 */
+		void insertResults(const JsonValue& res);
 	};
 }
 

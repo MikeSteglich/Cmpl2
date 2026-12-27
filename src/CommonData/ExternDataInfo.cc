@@ -259,8 +259,9 @@ namespace cmpl
 	 * write to a stream for output
 	 * @param ostr		output stream
 	 * @param data		main data object
+	 * @param withPos	write positions within the data files / false: positions are not known
 	 */
-	void ExternDataInfo::writeTo(ostream& ostr, MainData *data)
+	void ExternDataInfo::writeTo(ostream& ostr, MainData *data, bool withPos)
 	{
         for (map<int, EIRecord*>::iterator it = _info.begin(); it != _info.end(); it++) {
             EIRecord *r = it->second;
@@ -279,7 +280,7 @@ namespace cmpl
             else
                 ostr << ';';
 
-            ostr << r->_srcpos << endl;
+            ostr << (withPos ? r->_srcpos : -1) << endl;
 		}
 	}
 

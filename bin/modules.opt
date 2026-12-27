@@ -21,6 +21,7 @@ default			run cmpl with default modules
 	linearConditional
 	linearLogCon
 	precompile
+	transferToServer
 	compile -no-warn-insert-eos -compat-linenamepref -compat-cbsymbols -compat-cbh-assign
     interpret
     writeMps

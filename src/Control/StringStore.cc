@@ -548,7 +548,7 @@ namespace cmpl
                     if (res[n+1] == 'n')
                         res.replace(n, 2, "\n");
                     else
-                        res.erase(n);
+                        res.erase(n, 1);
                 }
 
                 p = n + 1;

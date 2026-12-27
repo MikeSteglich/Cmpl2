@@ -530,6 +530,14 @@ public:
 
 
     /**
+     * @brief fills the solution from a CmplSolutions document, e.g. of a cmpl server
+     *        (written with all elements, see SolutionXml)
+     * @param xml       content of the document
+     */
+    void readFromXml(const string& xml);
+
+
+    /**
      * delete all data
      */
     virtual void cleanUp();

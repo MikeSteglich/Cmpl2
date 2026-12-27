@@ -237,8 +237,9 @@ namespace cmpl
 		 * write to a stream for output
 		 * @param ostr		output stream
 		 * @param data		main data object
+		 * @param withPos	write positions within the data files / false: positions are not known
 		 */
-		void writeTo(ostream& ostr, MainData *data);
+		void writeTo(ostream& ostr, MainData *data, bool withPos = true);
 
 		/**
 		 * read from a stream for input

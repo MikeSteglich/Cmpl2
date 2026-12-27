@@ -31,6 +31,7 @@
 
 #include "Solution.hh"
 #include "ValFormula.hh"
+#include "XmlReader.hh"
 
 #include "../Control/MainData.hh"
 #include "OptModel.hh"
@@ -492,6 +493,86 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
 
 
 
+
+
+/**
+ * @brief fills the solution from a CmplSolutions document, e.g. of a cmpl server
+ *        (written with all elements, see SolutionXml)
+ * @param xml       content of the document
+ */
+void Solution::readFromXml(const string& xml)
+{
+    _om = NULL;
+    _hasMarginal = true;
+    _nrOfVariables = _nrOfIntegerVariables = _nrOfConstraints = 0;
+    _nrOfSolutions = 0;
+
+    XmlReader r(xml);
+    while (r.next()) {
+        const string& tag = r.name();
+
+        if (tag == "instanceName")
+            _probName = r.text();
+        else if (tag == "objectiveName")
+            _objName = r.text();
+        else if (tag == "objectiveSense")
+            _objSense = r.text();
+        else if (tag == "solverName")
+            _solver = r.text();
+        else if (tag == "solverMsg")
+            _status = r.text();
+        else if (tag == "nrOfVariables")
+            _nrOfVariables = strtoul(r.text().c_str(), NULL, 10);
+        else if (tag == "nrOfConstraints")
+            _nrOfConstraints = strtoul(r.text().c_str(), NULL, 10);
+
+        else if (tag == "solution") {
+            SingleSolution s;
+            s.setStatus(r.attr("status"));
+            s.setValue(strtod(r.attr("value").c_str(), NULL));
+            _solutions.push_back(s);
+        }
+
+        else if ((tag == "variable" || tag == "constraint") && !_solutions.empty()) {
+            bool var = (tag == "variable");
+            string marginal = r.attr("marginal");
+            SolutionElement e;
+            e.setActivity(strtod(r.attr("activity").c_str(), NULL));
+            e.setMarginal(strtod(marginal.c_str(), NULL));
+            if (marginal == "NaN")
+                _hasMarginal = false;
+
+            if (var)
+                _solutions.back().setVariable(e);
+            else
+                _solutions.back().setConstraint(e);
+
+            // names, types and bounds are the same in all solutions
+            if (_solutions.size() == 1) {
+                ModelElement m;
+                m.setName(r.attr("name"));
+                m.setType(r.attr("type"));
+                m.setLowerBound(strtod(r.attr("lowerBound").c_str(), NULL));
+                m.setUpperBound(strtod(r.attr("upperBound").c_str(), NULL));
+                (var ? _modVariables : _modConstraints).push_back(m);
+                if (var && m.type() != "C")
+                    _nrOfIntegerVariables++;
+            }
+        }
+    }
+
+    _nrOfSolutions = _solutions.size();
+    for (SingleSolution& s : _solutions) {
+        if (s.variables()->size() != _nrOfVariables || s.constraints()->size() != _nrOfConstraints
+                || _modVariables.size() != _nrOfVariables || _modConstraints.size() != _nrOfConstraints)
+            throw runtime_error("the solution is incomplete");
+
+        for (unsigned long i = 0; i < _nrOfVariables; i++)
+            s.variable(i)->setModelElement(&_modVariables[i]);
+        for (unsigned long i = 0; i < _nrOfConstraints; i++)
+            s.constraint(i)->setModelElement(&_modConstraints[i]);
+    }
+}
 
 
 /**
