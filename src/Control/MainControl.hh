@@ -32,7 +32,7 @@
 #ifndef MAINCONTROL_HH
 #define MAINCONTROL_HH
 
-#define CMPL_VERSION		"2.1.0"
+#define CMPL_VERSION		"3.0.0"
 
 #include <iostream>
 #include <string>
