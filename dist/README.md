@@ -20,7 +20,7 @@ python3 dist/buildDist.py --core           # nur der CMPL-Kern: bin/cmpl, *.opt,
 python3 dist/buildDist.py --help           # alle Optionen
 ```
 
-Ergebnis: `dist/out/Cmpl-Studio-<version>-<os>-<arch>.zip` (Linux: `.tar.gz`, mit `--no-ide`: `Cmpl-<version>-…`), ausgepackt unter `dist/build/<os>-<arch>/Cmpl2/`.
+Ergebnis: `dist/out/Cmpl-Studio-<version>-<os>-<arch>.zip` (Linux: `.tar.gz`, mit `--no-ide`: `Cmpl-<version>-…`), ausgepackt unter `dist/build/<os>-<arch>/Cmpl2/`. Die Version ist die von Cmpl Studio (`pubspec.yaml`), mit `--no-ide` die von cmpl.
 
 Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` nutzen, z.B. pyLogisticsLab. Er enthaelt als Solver nur HiGHS und weder Startskripte noch cmplStarter, cmplServer, pyCmpl oder IDE, und Nuitka und Flutter werden dafuer nicht gebraucht. Mit `--stage DIR` wird er direkt in ein anderes Verzeichnis gelegt.
 

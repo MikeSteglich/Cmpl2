@@ -160,6 +160,14 @@ def cmpl_version():
     return m.group(1) if m else "unknown"
 
 
+def ide_version(args):
+    """Cmpl Studio hat eine eigene Versionsnummer, unabhaengig von cmpl."""
+    m = re.search(r"^version:\s*([0-9.]+)", (Path(args.ide_src) / "pubspec.yaml").read_text(), re.M)
+    if not m:
+        raise BuildError(f"keine Version in {args.ide_src}/pubspec.yaml")
+    return m.group(1)
+
+
 # ---------------------------------------------------------------- 1. cmpl
 
 def build_cmpl(t, work, args):
@@ -601,7 +609,7 @@ def build_ide(t, args):
     if args.clean:
         run([flutter, "clean"], cwd=ide, env=env)
     run([flutter, "pub", "get"], cwd=ide, env=env)
-    run([flutter, "build", t.os, "--release", f"--build-name={cmpl_version()}"], cwd=ide, env=env)
+    run([flutter, "build", t.os, "--release", f"--build-name={ide_version(args)}"], cwd=ide, env=env)
 
     if t.is_mac:
         # nicht die erstbeste .app: im Build-Verzeichnis kann noch eine mit einem frueheren Namen liegen
@@ -1094,8 +1102,8 @@ def main():
         return
 
     stage = Path(args.stage).resolve() if args.stage else work / "Cmpl2"
-    # mit IDE heisst das Paket nach ihr
-    name = f"{'Cmpl' if args.no_ide else IDE_NAME.replace(' ', '-')}-{version}-{t}"
+    # mit IDE heisst das Paket nach ihr und traegt ihre Version
+    name = f"Cmpl-{version}-{t}" if args.no_ide else f"{IDE_NAME.replace(' ', '-')}-{ide_version(args)}-{t}"
     scip = None if args.no_scip else fetch_scip(t, work, args)
     pycmpl = stage_pycmpl(work, args)
     starter = None if args.no_starter else build_starter(t, work, pycmpl, args)
