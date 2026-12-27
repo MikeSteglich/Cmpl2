@@ -27,6 +27,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -675,15 +676,22 @@ def codesign_app(app, args):
 
     # von innen nach aussen: erst die eingebetteten Binaries der Laufzeit ...
     runtime = app / "Contents/Resources/cmpl"
+    inner = opts if identity == "-" else opts + ["--entitlements", RESOURCES / "entitlements.plist"]
     for f in sorted(runtime.rglob("*")):
         if f.is_file() and not f.is_symlink() and is_macho(f):
-            codesign_file(opts, identity, f)
+            codesign_file(inner, identity, f)
+
+    # ... die Frameworks von Flutter und den Plugins: mit Hardened Runtime laedt die App nur Bibliotheken
+    # derselben Identitaet, die Notarisierung verlangt sie auch fuer jede einzelne ...
+    frameworks = app / "Contents/Frameworks"
+    for f in sorted(frameworks.glob("*.framework")) + sorted(frameworks.glob("*.dylib")):
+        codesign_file(opts, identity, f)
 
     # ... dann das Bundle selbst, mit den Entitlements der IDE
     ent = Path(args.ide_src) / "macos/Runner/Release.entitlements"
     if ent.exists():
         opts += ["--entitlements", ent]
-    run(["codesign", *opts, "--sign", identity, app])
+    codesign_file(opts, identity, app)
     run(["codesign", "--verify", "--deep", "--strict", app])
 
 
@@ -737,13 +745,31 @@ def notarize_app(app, work, profile):
     tmp.unlink()
 
 
-def make_dmg(stage, dmg, volname, identity):
-    """Disk-Image (LZMA, ab macOS 10.15) mit dem Verzeichnis der Distribution, signiert mit identity."""
-    if dmg.exists():
-        dmg.unlink()
-    run(["hdiutil", "create", "-volname", volname, "-srcfolder", stage, "-ov", "-format", "ULMO", dmg],
-        capture=True)
-    if identity:
+def make_dmg(source, dmg, volname, identity, work):
+    """Disk-Image (LZMA, ab macOS 10.15), signiert mit identity. source ist die App - dann liegt im Image nur sie
+    neben einem Verweis auf /Applications, zum Hineinziehen - oder das Verzeichnis der Distribution."""
+    src = source
+    if source.suffix == ".app":
+        src = work / "dmg"
+        if src.exists():
+            shutil.rmtree(src)
+        src.mkdir(parents=True)
+        run(["ditto", source, src / source.name])
+        (src / "Applications").symlink_to("/Applications")
+    # hdiutil meldet gelegentlich "Resource busy" (GitHub: Spotlight oder XProtect halten die Dateien kurz fest)
+    for attempt in range(1, 6):
+        dmg.unlink(missing_ok=True)
+        try:
+            run(["hdiutil", "create", "-volname", volname, "-srcfolder", src, "-ov", "-format", "ULMO", dmg],
+                capture=True)
+            break
+        except BuildError:
+            if attempt == 5:
+                raise
+            time.sleep(attempt * 10)
+    if src != source:
+        shutil.rmtree(src)
+    if identity and identity != "-":
         codesign_file(["--force", "--timestamp"], identity, dmg)
     return dmg
 
@@ -770,6 +796,13 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, starter, server, ide, args
                     .replace("@IDE_APP@", app.name).replace("@SCRIPT@", script)
                 (stage / script).write_text(launcher)
                 make_executable(stage / script)
+            # im .dmg liegt nur die App
+            licenses = app / "Contents/Resources/licenses"
+            licenses.mkdir(exist_ok=True)
+            for f in ("LICENSE", "AUTHORS"):
+                shutil.copy2(CMPLDIR / f, licenses / f"{f}-CMPL")
+            if (Path(args.ide_src) / "LICENSE").exists():
+                shutil.copy2(Path(args.ide_src) / "LICENSE", licenses / f"LICENSE-{IDE_NAME.replace(' ', '-')}")
             codesign_app(app, args)
             runtime_root = runtime
         else:
@@ -903,8 +936,9 @@ def pack(t, stage, name, args):
         run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", stage, archive])
         archives.append(archive)
         if args.dmg:
-            dmg = make_dmg(stage, outdir / f"{name}.dmg", stage.name if args.no_ide or args.core else IDE_NAME,
-                           signing_identity(args))
+            app = stage / f"{IDE_NAME}.app"
+            dmg = make_dmg(app if app.exists() else stage, outdir / f"{name}.dmg",
+                           IDE_NAME if app.exists() else stage.name, signing_identity(args), DISTDIR / "build" / str(t))
             if args.notarize:
                 notarize(dmg, args.notarize)
                 staple(dmg)

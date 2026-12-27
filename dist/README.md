@@ -79,10 +79,10 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 - **Signieren ohne App** (`--no-ide`, `--core`): Signiert wird nur mit `--sign`. Dann bekommt jede Mach-O-Datei eine Signatur (cmpl, highs, scip, cmplStarter, cmplServer und ihre `*.so` und `*.dylib`), mit Hardened Runtime, Zeitstempel und `resources/entitlements.plist`. Der Test läuft danach mit den signierten Dateien.
 - **`--notarize`:**
   1. Die App wird notarisiert und bekommt das Ticket angeheftet (`stapler staple`), so läuft sie auch nach dem Kopieren aus dem `.dmg` ohne Netz.
-  2. Danach entsteht `Cmpl-Studio-….dmg`. Es wird signiert, notarisiert und bekommt ebenfalls das Ticket.
+  2. Danach entsteht `Cmpl-Studio-….dmg` mit der App und einem Verweis auf `/Applications` zum Hineinziehen, die Lizenzen liegen in der App. Es wird signiert, notarisiert und bekommt ebenfalls das Ticket.
   3. Bei einer Ablehnung zeigt das Tool das Protokoll von `notarytool log`.
 - **Zip:** Ein Zip bekommt kein Ticket, Gatekeeper prüft dann online.
-- **`--dmg` ohne `--notarize`:** baut nur das Image.
+- **`--dmg` ohne `--notarize`:** baut nur das Image. Die Skripte für die Kommandozeile (`cmpl`) liegen nur im Zip.
 
 ## Quellen und Optionen
 
