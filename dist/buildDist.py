@@ -19,6 +19,8 @@
 # Voraussetzungen siehe dist/README.md.
 
 import argparse
+import hashlib
+import io
 import os
 import platform
 import re
@@ -363,6 +365,45 @@ def scip_read_archive(cache):
     return files
 
 
+def scip_read_conda(version):
+    """macOS mit Intel-Prozessor: Dateien aus den Paketen von conda-forge in resources/scip-macos-x86_64.txt, wie
+    scip_read_archive. Lizenzen liegen dort je Paket (info/licenses)."""
+    packages = [line.split() for line in (RESOURCES / "scip-macos-x86_64.txt").read_text().splitlines()
+                if line.strip() and not line.startswith("#")]
+    if not packages[0][0].split("/")[-1].startswith(f"scip-{version}-"):
+        raise BuildError(f"resources/scip-macos-x86_64.txt ist nicht fuer SCIP {version}")
+    if shutil.which("zstd") is None:
+        raise BuildError("zstd fehlt (Pakete von conda-forge) - z. B. brew install zstd")
+    files, origin, licenses = {}, {}, {}
+    for url, sha in packages:
+        cache = DISTDIR / "cache" / url.split("/")[-1]
+        if not cache.exists():
+            download(url, cache)
+        if hashlib.sha256(cache.read_bytes()).hexdigest() != sha:
+            cache.unlink()
+            raise BuildError(f"Pruefsumme falsch: {cache.name}")
+        package = cache.name.rsplit("-", 2)[0]
+        with zipfile.ZipFile(cache) as z:
+            for part in z.namelist():
+                if not part.endswith(".tar.zst"):
+                    continue
+                data = subprocess.run(["zstd", "-dc"], input=z.read(part), stdout=subprocess.PIPE, check=True).stdout
+                with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+                    for m in tf:
+                        p = m.name.split("/")
+                        if p[:2] == ["info", "licenses"] and m.isfile():
+                            licenses.setdefault(package, {})["/".join(p[2:])] = tf.extractfile(m).read()
+                        elif len(p) == 2 and (m.name == "bin/scip" or p[0] == "lib" and p[1].endswith(".dylib")):
+                            if m.isfile():
+                                files[m.name] = tf.extractfile(m).read()
+                            elif m.issym():
+                                files[m.name] = m.linkname
+                            origin[m.name] = package
+    if any(".." in f.split("/") for f in [*files, *(n for l in licenses.values() for n in l)]):
+        raise BuildError("Unerwartete Pfade in den Paketen von conda-forge")
+    return files, origin, licenses
+
+
 def fetch_scip(t, work, args):
     """Liefert das Verzeichnis mit bin/scip(.exe), den benoetigten Bibliotheken und den Lizenzen. Die Aufteilung
     des Pakets bleibt, weil scip seine Bibliotheken relativ zum Programm sucht (../lib, ../lib64, Windows: bin)."""
@@ -378,16 +419,21 @@ def fetch_scip(t, work, args):
         return dest
 
     version = args.scip_version
-    asset = scip_asset(t)
-    url = SCIP_URL.format(ver=version, asset=asset)
-    cache = DISTDIR / "cache" / f"scipoptsuite-{version}-{asset}"
-    if not cache.exists():
-        log(f"SCIP {version} laden: {url}")
-        download(url, cache)
+    conda = str(t) == "macos-x86_64"
+    if conda:
+        log(f"SCIP {version} von conda-forge")
+        cache = RESOURCES / "scip-macos-x86_64.txt"
+        files, origin, licenses = scip_read_conda(version)
     else:
-        log(f"SCIP {version} aus dem Cache: {cache.name}")
-
-    files = scip_read_archive(cache)
+        asset = scip_asset(t)
+        url = SCIP_URL.format(ver=version, asset=asset)
+        cache = DISTDIR / "cache" / f"scipoptsuite-{version}-{asset}"
+        if not cache.exists():
+            log(f"SCIP {version} laden: {url}")
+            download(url, cache)
+        else:
+            log(f"SCIP {version} aus dem Cache: {cache.name}")
+        files = scip_read_archive(cache)
     exe = f"bin/scip{t.exe}"
     if exe not in files:
         raise BuildError(f"{exe} nicht in {cache.name}")
@@ -399,6 +445,11 @@ def fetch_scip(t, work, args):
     for f, content in files.items():
         if f.startswith("share/licenses/") and f.split("/")[2] not in SCIP_NOT_SHIPPED:
             out["licenses/" + f.split("/", 2)[2]] = content
+    if conda:
+        for package in sorted({origin[f] for f in out}):
+            if not licenses.get(package):
+                print(f"    WARNUNG: kein Lizenztext im Paket {package} - genannt in NOTICE.txt")
+            out.update((f"licenses/{package}/{f}", content) for f, content in licenses.get(package, {}).items())
     for f, content in out.items():
         path = dest / f
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -412,7 +463,18 @@ def fetch_scip(t, work, args):
         copy_vc_runtime(dest / "bin", "SCIP")
     else:
         make_executable(dest / exe)
-    (dest / "NOTICE.txt").write_text((RESOURCES / "scip-NOTICE.txt").read_text().replace("@VERSION@", version))
+    notice = (RESOURCES / "scip-NOTICE.txt").read_text()
+    if conda:
+        a = "unchanged, from the binary package of the release:\n\n    https://github.com/scipopt/scip/releases/tag/v@VERSION@\n"
+        if a not in notice:
+            raise BuildError("scip-NOTICE.txt passt nicht zu conda-forge")
+        urls = [line.split()[0] for line in cache.read_text().splitlines() if line.startswith("https://")]
+        used = {origin[f] for f in out if f in origin}
+        notice = notice.replace(a, "from the packages of conda-forge (https://conda-forge.org), where the recipes name the\n"
+                                "sources of each package:\n\n" + "".join(
+                                    f"    {u}\n" for u in urls if u.split("/")[-1].rsplit("-", 2)[0] in used)) \
+            .replace("tgz at the address above", "tgz of the release at https://github.com/scipopt/scip/releases")
+    (dest / "NOTICE.txt").write_text(notice.replace("@VERSION@", version))
     print(f"    {exe} mit {len(needed)} Bibliotheken")
     return dest
 

@@ -1,0 +1,30 @@
+# SCIP 10.1.0 fuer Macs mit Intel-Prozessor: Pakete von conda-forge (osx-64, ab macOS 11), denn das SCIP-Release hat
+# keines dafuer. Jede Zeile: URL und SHA-256. Neu bestimmen fuer eine andere Version:
+#   CONDA_SUBDIR=osx-64 CONDA_OVERRIDE_OSX=14.0 conda create --dry-run --json -n x -c conda-forge --override-channels scip=VERSION
+https://conda.anaconda.org/conda-forge/osx-64/scip-10.1.0-hf9d40ac_1.conda 953ae9cc0782658a1d9f8688ea91def724b378022aff1ea2d81b5f5ec78eefef
+https://conda.anaconda.org/conda-forge/osx-64/ampl-asl-1.0.0-h240833e_2.conda 628a84a8f733db11b0904ffd28347a574804101975951f83e6410616b2615936
+https://conda.anaconda.org/conda-forge/osx-64/bzip2-1.0.8-h374f1ed_10.conda 4ed83961876dc8844a6f0df49c07b408efbaea275ffb0b37133e24c006990b3a
+https://conda.anaconda.org/conda-forge/osx-64/gmp-6.3.0-h65442b7_3.conda 64368a142b262c400cf15e649bfeca1d07cf41f39521e5284036c42533a2dad5
+https://conda.anaconda.org/conda-forge/osx-64/icu-79.1-py314h75928e5_0.conda 7fa4934226d42b1afb09734dc6269b1e03d15693568fbdc672e95e67e3bb24b9
+https://conda.anaconda.org/conda-forge/osx-64/ipopt-3.14.20-hb721784_0.conda 92bdb26d6437bd6e5d9d37817bd260fcc1965b09be629c00bd4e9e369775c649
+https://conda.anaconda.org/conda-forge/osx-64/libblas-3.11.0-12_he492b99_openblas.conda 14825c7b54cba4e827ecf66661a5908aadd48cbd4c556a9f81cc86c17d0ae87c
+https://conda.anaconda.org/conda-forge/osx-64/libboost-1.90.0-heaf3b15_6.conda 2039936991f5bcc57c522647da99ff7938e3bffdc671f01b06ad97977267d70f
+https://conda.anaconda.org/conda-forge/osx-64/libcxx-23.1.7-h88b51c2_0.conda 6c6399d61bc61263ef82a345d2672e3a03745d94d2d5dea3e3a1df2e3baae772
+https://conda.anaconda.org/conda-forge/osx-64/libgcc-16.2.0-h13771c8_10.conda 9e90ffdfd0c329cb4f3a4783cefba1c8ccb4e4b11008a359f152610e74188110
+https://conda.anaconda.org/conda-forge/osx-64/libgfortran-16.2.0-h7e5c614_10.conda 7957cbf31756068cd33a5da9758342ec1319f219579842270ea9be8b12080457
+https://conda.anaconda.org/conda-forge/osx-64/libgfortran5-16.2.0-h2539e6c_10.conda 8ae22325dbf49ad16eaae3d5d9e04df1375bcbda3042752a0320ea44e6d2405a
+https://conda.anaconda.org/conda-forge/osx-64/libhwloc-2.15.0-default_h714a4ab_1001.conda 56bd8d434f7dfedc55df7df9f6af6f8d1317d5b186a299bf2edf876302c73d6c
+https://conda.anaconda.org/conda-forge/osx-64/libiconv-1.18-h4ae439b_3.conda 2389e03a58ed0f5e8f2469eb4d4ba80d0af378b38854ae5eee65e5b641244082
+https://conda.anaconda.org/conda-forge/osx-64/liblapack-3.11.0-12_h859234e_openblas.conda 73e89e6ef5a682cb109d71e2506d9ee0adb3becf9862c5c6ad0ed8d886fce1b4
+https://conda.anaconda.org/conda-forge/osx-64/liblzma-5.8.5-ha1762fc_0.conda f3239ace7b17f953b8e736d20e3c0f6ca6cd560bbcd75f9f37c96c9c4b97ff4f
+https://conda.anaconda.org/conda-forge/osx-64/libopenblas-0.3.34-openmp_h5c7ac21_1.conda 0c12ff69cf8e62948ffdf92845cf61119a19f5d78dca44deb5d4e4c441383d55
+https://conda.anaconda.org/conda-forge/osx-64/libscotch-7.0.18-int64_h7d57c9d_0.conda 5dfceee85f1fce57275d04b0fee742b4fb0aa2869f8f2745e270d932985e5108
+https://conda.anaconda.org/conda-forge/osx-64/libxml2-2.15.4-h10ed765_2.conda 3acf83af93c57310487df479618bc0ba9ea6a9cd028f43081a4293aff00e1012
+https://conda.anaconda.org/conda-forge/osx-64/libxml2-16-2.15.4-h80a421c_2.conda 5aec985f2a46eee0293a8dcfb0432d2b52962cf713341268e838dc50a915eba6
+https://conda.anaconda.org/conda-forge/osx-64/libzlib-1.3.2-ha1762fc_4.conda 6251fd09aed83011533d5ad3aa5ea3734a4f6bf930284129bc95c7963cb45e05
+https://conda.anaconda.org/conda-forge/osx-64/llvm-openmp-23.1.7-h6158462_0.conda 127c799086f485fb6d742cd15d6c0645b490d5ceb49da0a007a6822578f38fc1
+https://conda.anaconda.org/conda-forge/osx-64/metis-5.1.0-h2b992f8_1008.conda 732db518032c377b71adacb2473de1c8a22a0fce1c64da752e76993e89fa24ae
+https://conda.anaconda.org/conda-forge/osx-64/mpfr-4.2.2-ha50206a_1.conda eeda17302e3f010866b64dcbcaa0b0ee6e2986c3b63534c34654911017949db7
+https://conda.anaconda.org/conda-forge/osx-64/mumps-seq-5.8.2-gfortran_h86fad46_1.conda 2eedd067e3ef8d999b560c5e52ec4ca7c59ac3e546e3b1a3ea9da4f001615a6b
+https://conda.anaconda.org/conda-forge/osx-64/tbb-2023.2.0-h56c72fe_0.conda 30d6df36e7dd6d7a147c1a0df572b8ca1f5f3e8fb52f55d6269f6b19a0ced951
+https://conda.anaconda.org/conda-forge/osx-64/zstd-1.6.0-h7710f1d_0.conda d56bf285212f994bd5a5dada92a97a417b4f8c5effdf0e4039c54ad6d57b6b06
