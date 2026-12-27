@@ -1,0 +1,12 @@
+costs BEEF = 3.19
+costs CHK = 2.59
+costs x > y = 2.29
+vitamin A BEEF = 60
+vitamin A CHK = 0
+vitamin A x > y = 0
+vitamin B1 BEEF = 0
+vitamin B1 CHK = 20
+vitamin B1 x > y = 0
+arc 1 2
+arc 2 3
+b = 5 5

@@ -1,0 +1,6 @@
+# A missing > in a cmpl data file is reported with its line
+
+%data 16a_FehlendeKlammer.cdat
+
+par:
+    echo("c = " + c);

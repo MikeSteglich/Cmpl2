@@ -1,0 +1,1 @@
+warning (module precompile: run): closing '>' is probably missing for external data symbol 'S' starting in line 2: line 3 looks like the next symbol, in '16a_FehlendeKlammer.cdat'; at 16a_FehlendeKlammer.cmpl:3.2-30, called from: command line:$1

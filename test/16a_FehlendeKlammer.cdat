@@ -1,0 +1,4 @@
+# The closing > of the set S is missing
+S set < x y
+b < 7 >
+c < 8 >

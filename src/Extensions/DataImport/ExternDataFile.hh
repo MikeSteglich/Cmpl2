@@ -156,10 +156,51 @@ namespace cmpl
 	protected:
         map<int, ExternDataFileImport*>	_files;     ///< objects for import and caching of the external data, key denotes the data file
 
+        set<pair<string, unsigned>> _unclosed;      ///< symbols (data file and line) already reported because of a missing '>'
+
         /**
          * destructor
          */
         virtual ~ExternDataFile();
+
+        /**
+         * get start of the values in a symbol head line (behind the '<')
+         * @param l             line from data file
+         * @param pos           position behind the symbol name
+         * @return              position behind the '<' / string::npos: not a complete symbol head
+         */
+        static size_t symbolValuesStart(const string& l, size_t pos);
+
+        /**
+         * check whether a line starts with a symbol head without leading '%'.
+         * Such a head must be complete up to the '<' within the line, and the symbol name must be an identifier.
+         * @param l             line from data file
+         * @param pos           position of first non-space char in the line
+         * @return              position behind the symbol name / string::npos: no such symbol head
+         */
+        static size_t plainSymbolHead(const string& l, size_t pos);
+
+        /**
+         * skip values up to the closing '>', in the same way as the values are read
+         * @param l             line from data file
+         * @param pos           start position
+         * @return              true if the closing '>' is in the line
+         */
+        static bool skipValues(const string& l, size_t pos);
+
+        /**
+         * warn if a line within the values of a symbol looks like the head of the next symbol
+         * @param mod           module calling the extension
+         * @param l             line from data file
+         * @param pos           position of first non-space char in the line
+         * @param fn            name of data file
+         * @param sym           name of the symbol whose values are not closed yet
+         * @param symLine       line number of the head of this symbol
+         * @param line          line number
+         * @param loc           location for the message
+         * @return              true if the line looks like a symbol head
+         */
+        bool checkUnclosed(ModuleBase *mod, const string& l, size_t pos, const string& fn, const string& sym, unsigned symLine, unsigned line, const LocationInfo& loc);
 
         /**
          * get stream with cmpl data from the opened data file, extensions for other formats convert the content
@@ -325,6 +366,10 @@ namespace cmpl
 
         map<int, CmplVal> _values;		///< already read values: key denotes the symbol name
 
+        bool _checkUnclosed;            ///< check for a missing '>' while reading values
+        string _symName;                ///< name of the symbol just read
+        unsigned _symLine;              ///< line number of the head of this symbol
+
     private:
         /**
          * constructor
@@ -431,10 +476,10 @@ namespace cmpl
          * @param line		current line in the input file
          * @param lstr		return of read line
          * @param errEof	throw exception if EOF
-         * @param skipTo    if given then skip up to line starting with this char
+         * @param skipToHead    skip up to the next symbol head
          * @return          position of first non-space char in the line / string::npos if EOF
          */
-        size_t getNextLine(istream *inStr, unsigned& line, string& lstr, bool errEof, char skipTo = '\0');
+        size_t getNextLine(istream *inStr, unsigned& line, string& lstr, bool errEof, bool skipToHead = false);
 
         /**
          * read one value (TP_INT, TP_REAL or TP_STR) from string

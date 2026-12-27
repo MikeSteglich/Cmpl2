@@ -137,6 +137,126 @@ namespace cmpl
     /************** import of data **********/
 
     /**
+     * get start of the values in a symbol head line (behind the '<')
+     * @param l             line from data file
+     * @param pos           position behind the symbol name
+     * @return              position behind the '<' / string::npos: not a complete symbol head
+     */
+    size_t ExternDataFile::symbolValuesStart(const string& l, size_t pos)
+    {
+        size_t p = l.find_first_not_of(WHITE_SPACES, pos);
+
+        if (p != string::npos && p > pos && l.compare(p, 3, "set") == 0) {
+            p = l.find_first_not_of(WHITE_SPACES, p + 3);
+            if (p != string::npos && l[p] == '[') {
+                p = l.find(']', p);
+                if (p != string::npos)
+                    p = l.find_first_not_of(WHITE_SPACES, p + 1);
+            }
+        }
+        else if (p != string::npos && l[p] == '[') {
+            p = l.find(']', p);
+            if (p != string::npos)
+                p = l.find_first_not_of(WHITE_SPACES, p + 1);
+
+            if (p != string::npos && l[p] == '=') {
+                // skip default value
+                p = l.find_first_not_of(WHITE_SPACES, p + 1);
+                if (p != string::npos && (l[p] == '"' || l[p] == '\'')) {
+                    p = l.find(l[p], p + 1);
+                    if (p != string::npos)
+                        p++;
+                }
+                else if (p != string::npos) {
+                    p = l.find_first_of(WHITE_SPACES_AND(">"), p);
+                }
+                if (p != string::npos)
+                    p = l.find_first_not_of(WHITE_SPACES, p);
+            }
+
+            if (p != string::npos && l.compare(p, 7, "indices") == 0)
+                p = l.find_first_not_of(WHITE_SPACES, p + 7);
+        }
+
+        return (p != string::npos && l[p] == '<' ? p + 1 : string::npos);
+    }
+
+    /**
+     * check whether a line starts with a symbol head without leading '%'.
+     * Such a head must be complete up to the '<' within the line, and the symbol name must be an identifier.
+     * @param l             line from data file
+     * @param pos           position of first non-space char in the line
+     * @return              position behind the symbol name / string::npos: no such symbol head
+     */
+    size_t ExternDataFile::plainSymbolHead(const string& l, size_t pos)
+    {
+        if (pos >= l.size() || !(isalpha((unsigned char)l[pos]) || l[pos] == '_' || l[pos] == '$'))
+            return string::npos;
+
+        size_t p = pos + 1;
+        while (p < l.size() && (isalnum((unsigned char)l[p]) || l[p] == '_' || l[p] == '.'))
+            p++;
+
+        return (symbolValuesStart(l, p) != string::npos ? p : string::npos);
+    }
+
+    /**
+     * skip values up to the closing '>', in the same way as the values are read
+     * @param l             line from data file
+     * @param pos           start position
+     * @return              true if the closing '>' is in the line
+     */
+    bool ExternDataFile::skipValues(const string& l, size_t pos)
+    {
+        while ((pos = l.find_first_not_of(WHITE_SPACES, pos)) != string::npos) {
+            if (l[pos] == '>')
+                return true;
+
+            if (l[pos] == '"' || l[pos] == '\'') {
+                pos = l.find(l[pos], pos + 1);
+                if (pos == string::npos)
+                    return false;
+                pos++;
+            }
+            else {
+                pos = l.find_first_of(WHITE_SPACES_AND(">"), pos);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * warn if a line within the values of a symbol looks like the head of the next symbol
+     * @param mod           module calling the extension
+     * @param l             line from data file
+     * @param pos           position of first non-space char in the line
+     * @param fn            name of data file
+     * @param sym           name of the symbol whose values are not closed yet
+     * @param symLine       line number of the head of this symbol
+     * @param line          line number
+     * @param loc           location for the message
+     * @return              true if the line looks like a symbol head
+     */
+    bool ExternDataFile::checkUnclosed(ModuleBase *mod, const string& l, size_t pos, const string& fn, const string& sym, unsigned symLine, unsigned line, const LocationInfo& loc)
+    {
+        if (l[pos] == '%') {
+            size_t p = l.find_first_of(WHITE_SPACES_AND("[<"), pos);
+            if (p == string::npos || p == pos + 1 || symbolValuesStart(l, p) == string::npos)
+                return false;
+        }
+        else if (plainSymbolHead(l, pos) == string::npos) {
+            return false;
+        }
+
+        // the file can be read several times
+        if (_unclosed.insert(make_pair(fn, symLine)).second)
+            mod->ctrl()->errHandler().error(ERROR_LVL_WARN, mod->ctrl()->printBuffer("closing '>' is probably missing for external data symbol '%s' starting in line %u: line %u looks like the next symbol, in '%s'", sym.c_str(), symLine, line, fn.c_str()), loc);
+
+        return true;
+    }
+
+    /**
      * read all symbols from a data file
      * @param fh            file handling object
      * @param inStr         stream for reading data file
@@ -147,22 +267,47 @@ namespace cmpl
     void ExternDataFile::readFileAllSymbols(ExternDataFileHandleOpt *fh, istream *inStr, string& fn, int nm, LocationInfo& loc)
     {
         string sep = StringStore::whiteSpaces() + "[<";
-        string l, s;
+        string l, s, open;
         streampos p;
-        size_t i1, i2;
+        size_t i1, i2, iv;
+        unsigned line = 0, openLine = 0;
+        bool inValues = false, checked = false;
 
         while (getline(*inStr, l)) {
-            if (!l.empty()) {
+            line++;
+            i1 = l.find_first_not_of(StringStore::whiteSpaces());
+            if (i1 == string::npos || l[i1] == '#')
+                continue;
+
+            if (inValues && !checked)
+                checked = checkUnclosed(fh->_mod, l, i1, fn, open, openLine, line, loc);
+
+            // a line starting with '%' is always a symbol head, without '%' only outside of values
+            bool head = true;
+            if (l[i1] == '%') {
+                i2 = l.find_first_of(sep, i1);
+                s = (i2 != string::npos ? l.substr(i1 + 1, i2 - i1 - 1) : l.substr(i1));
+                s = StringStore::lTrim(s);
+            }
+            else if (!inValues && (i2 = plainSymbolHead(l, i1)) != string::npos) {
+                s = l.substr(i1, i2 - i1);
+            }
+            else {
+                head = false;
+            }
+
+            if (head) {
                 p = inStr->tellg() - (streamoff)(inStr->gcount());
+                insertDataSymbol(fh, nm, s, fn, loc, (long)p);
 
-                i1 = l.find_first_not_of(StringStore::whiteSpaces());
-                if (i1 != string::npos && l[i1] == '%') {
-                    i2 = l.find_first_of(sep, i1);
-                    s = (i2 != string::npos ? l.substr(i1 + 1, i2 - i1 - 1) : l.substr(i1));
-                    s = StringStore::lTrim(s);
-
-                    insertDataSymbol(fh, nm, s, fn, loc, (long)p);
-                }
+                iv = (i2 != string::npos ? symbolValuesStart(l, i2) : string::npos);
+                inValues = (iv != string::npos && !skipValues(l, iv));
+                checked = false;
+                open = s;
+                openLine = line;
+            }
+            else if (inValues) {
+                inValues = !skipValues(l, i1);
             }
         }
     }
@@ -696,7 +841,8 @@ namespace cmpl
      * @param ei        info about external data to import
      */
     ExternDataFileImport::ExternDataFileImport(ModuleBase *mod, ExternDataFile *edf, ImportExternDataInfo *ei):
-        _mod(mod), _parent(edf), _filename(ei->externInfo->srcname()), _ctx(ei->execContext), _syntaxElem(ei->syntaxElem)
+        _mod(mod), _parent(edf), _filename(ei->externInfo->srcname()), _ctx(ei->execContext), _syntaxElem(ei->syntaxElem),
+        _checkUnclosed(false), _symLine(0)
     {
     }
 
@@ -759,6 +905,7 @@ namespace cmpl
         CmplValAuto v;
         unsigned line = 0;
         bool rec = false;
+        _checkUnclosed = readAll;   // no valid line numbers for reading only one symbol
 
         if (!readAll) {
             inStr->seekg(fpos);
@@ -795,13 +942,14 @@ namespace cmpl
         try {
             // read head line for symbol
             string lstr;
-            size_t p = getNextLine(inStr, line, lstr, false, (rec ? '%' : '\0'));
+            size_t p = getNextLine(inStr, line, lstr, false, rec);
             if (p == string::npos)
                 return -1;
             else if (p)
                 lstr = lstr.substr(p);
 
             rec = false;
+            _symLine = line;
             ValueMode mode = valueScalar;
             CmplValAuto modePar, valDef;
 
@@ -858,16 +1006,18 @@ namespace cmpl
      */
     void ExternDataFileImport::parseSymbolHead(int& sym, ValueMode& mode, CmplVal& modePar, CmplVal& valDef, string& lstr, unsigned line)
     {
-        if (lstr[0] != '%') {
-            throw FileException("symbol head line starting with '%' expected in cmpl data file", _mod->data()->globStrings()->at(_filename), line);
+        size_t pn = (lstr[0] == '%' ? 1 : 0);
+        if (!pn && ExternDataFile::plainSymbolHead(lstr, 0) == string::npos) {
+            throw FileException("symbol head line expected in cmpl data file (name, optional sets and '<' in one line)", _mod->data()->globStrings()->at(_filename), line);
         }
 
-        size_t p = lstr.find_first_of(WHITE_SPACES_AND("[<"), 1);
-        if (p == string::npos || p == 1) {
+        size_t p = lstr.find_first_of(WHITE_SPACES_AND("[<"), pn);
+        if (p == string::npos || p == pn) {
             throw FileException("missing symbol name in symbol head line in cmpl data file", _mod->data()->globStrings()->at(_filename), line);
         }
 
-        string symName(lstr.substr(1, p - 1));
+        string symName(lstr.substr(pn, p - pn));
+        _symName = symName;
         sym = _mod->data()->globStrings()->storeInd(symName);
 
         p = lstr.find_first_not_of(WHITE_SPACES, p);
@@ -1285,10 +1435,10 @@ namespace cmpl
      * @param line		current line in the input file
      * @param lstr		return of read line
      * @param errEof	throw exception if EOF
-     * @param skipTo    if given then skip up to line starting with this char
+     * @param skipToHead    skip up to the next symbol head
      * @return          position of first non-space char in the line / string::npos if EOF
      */
-    size_t ExternDataFileImport::getNextLine(istream *inStr, unsigned& line, string& lstr, bool errEof, char skipTo)
+    size_t ExternDataFileImport::getNextLine(istream *inStr, unsigned& line, string& lstr, bool errEof, bool skipToHead)
     {
         while (true) {
             line++;
@@ -1305,8 +1455,12 @@ namespace cmpl
             }
 
             size_t pos = lstr.find_first_not_of(WHITE_SPACES);
-            if (pos != string::npos && lstr[pos] != '#' && (!skipTo || lstr[pos] == skipTo))
+            if (pos != string::npos && lstr[pos] != '#' && (!skipToHead || lstr[pos] == '%' || ExternDataFile::plainSymbolHead(lstr, pos) != string::npos)) {
+                // only within values the end of the file is an error
+                if (errEof && _checkUnclosed)
+                    _parent->checkUnclosed(_mod, lstr, pos, _mod->data()->globStrings()->at(_filename), _symName, _symLine, line, ((Interpreter *)_mod)->syntaxElement(_syntaxElem)->loc());
                 return pos;
+            }
         }
     }
 

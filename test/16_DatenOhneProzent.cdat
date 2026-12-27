@@ -1,0 +1,17 @@
+# Symbols without leading %, mixed with the older notation
+FOOD set < BEEF CHK "x > y" >
+%NUTR set <
+   A  B1
+>
+
+costs[FOOD] < 3.19 2.59
+# costs[FOOD] < 9 9 9 >
+2.29 >
+vitamin[NUTR,FOOD] = 0 indices <
+   A BEEF 60
+   B1 CHK 20
+>
+arcs set[2] < 1 2
+   2 3 >
+set < 4 >
+%b < 5 >

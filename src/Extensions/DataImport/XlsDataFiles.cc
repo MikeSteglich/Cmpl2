@@ -109,10 +109,19 @@ namespace cmpl
     {
         istringstream s(text);
         string l;
+        bool first = true;
         while (getline(s, l)) {
             size_t p = l.find_first_not_of(" \t\r");
-            if (p != string::npos && l.compare(p, 7, "@source") == 0)
+            if (p == string::npos || l[p] == '#')
+                continue;
+            if (l.compare(p, 7, "@source") == 0)
                 return true;
+
+            // without @ only as first line, because in cmpl data such a line can be a value
+            string w = l.substr(p, l.find_last_not_of(" \t\r") - p + 1);
+            if (first && (w == "source" || w == "input" || w == "output"))
+                return true;
+            first = false;
         }
         return false;
     }

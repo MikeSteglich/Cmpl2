@@ -148,6 +148,31 @@ vector<string> takeSets(string& name, int line) {
     return sets;
 }
 
+// Entry without leading %: "name <", "name set <", "name set[2] <", "name[S,D] <" or "name[S,D].activity <".
+// Everything else without % is ignored as text.
+bool isPlainEntry(const string& l) {
+    auto space = [&](size_t i) {
+        while (i < l.size() && isspace((unsigned char)l[i])) i++;
+        return i;
+    };
+    auto name = [&](size_t i) {
+        if (i < l.size() && (isalpha((unsigned char)l[i]) || l[i] == '_'))
+            while (i < l.size() && (isalnum((unsigned char)l[i]) || l[i] == '_' || l[i] == '.')) i++;
+        return i;
+    };
+    size_t e = name(0);
+    if (e == 0) return false;
+    size_t i = space(e);
+    if (i > e && l.compare(i, 3, "set") == 0) i = space(i + 3);
+    if (i < l.size() && l[i] == '[') {
+        i = l.find(']', i);
+        if (i == string::npos) return false;
+        i = space(i + 1);
+        if (i < l.size() && l[i] == '.') i = space(name(space(i + 1)));
+    }
+    return i < l.size() && l[i] == '<';
+}
+
 Document parse(const string& xdat) {
     Document d;
     enum { None, Source, Input, Output } section = None;
@@ -156,15 +181,17 @@ Document parse(const string& xdat) {
     for (const string& raw : split(xdat, '\n')) {
         nr++;
         string l = trim(raw);
-        if (l.compare(0, 7, "@source") == 0) section = Source;
-        else if (l.compare(0, 6, "@input") == 0) section = Input;
-        else if (l.compare(0, 7, "@output") == 0) section = Output;
-        if (l.empty() || l[0] != '%') continue;
+        // the name of a section alone in its line needs no @, an entry always has a <
+        if (l.compare(0, 7, "@source") == 0 || l == "source") section = Source;
+        else if (l.compare(0, 6, "@input") == 0 || l == "input") section = Input;
+        else if (l.compare(0, 7, "@output") == 0 || l == "output") section = Output;
+        if (l.empty() || (l[0] != '%' && !isPlainEntry(l))) continue;
 
         size_t p = l.find('<'), q = l.rfind('>');
         if (p == string::npos || q == string::npos || q < p)
             throw Error{nr, "incomplete entry imbedded in < and >"};
-        string name = trim(l.substr(1, p - 1)), value = trim(l.substr(p + 1, q - p - 1));
+        size_t n = l[0] == '%' ? 1 : 0;
+        string name = trim(l.substr(n, p - n)), value = trim(l.substr(p + 1, q - p - 1));
 
         if (section == Source) {
             if (name == "file") d.file = value;

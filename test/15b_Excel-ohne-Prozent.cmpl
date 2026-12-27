@@ -1,0 +1,8 @@
+# CmplXlsData without % before the entries and @ before the sections
+
+%xlsdata
+
+par:
+	{ i in S: echo(i + " " + a[i]); }
+	{ j in D: echo(j + " " + b[j]); }
+	{ i in S, j in D: echo(i + " " + j + " " + c[i,j]); }

@@ -1,0 +1,10 @@
+# Reads a cmpl data file without % before the symbols
+
+%data 16_DatenOhneProzent.cdat : FOOD set, NUTR set, costs[FOOD], vitamin[NUTR,FOOD], arcs set[2], b
+%data 16_DatenOhneProzent.cdat all
+
+par:
+    { f in FOOD: echo("costs " + f + " = " + costs[f]); }
+    { n in NUTR, f in FOOD: echo("vitamin " + n + " " + f + " = " + vitamin[n,f]); }
+    { [i,j] in arcs: echo("arc " + i + " " + j); }
+    echo("b = " + b + " " + all.b);
