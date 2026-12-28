@@ -506,6 +506,7 @@ void Solution::readFromXml(const string& xml)
     _hasMarginal = true;
     _nrOfVariables = _nrOfIntegerVariables = _nrOfConstraints = 0;
     _nrOfSolutions = 0;
+    bool missingMarginal = false, foundMarginal = false;
 
     XmlReader r(xml);
     while (r.next()) {
@@ -539,8 +540,11 @@ void Solution::readFromXml(const string& xml)
             SolutionElement e;
             e.setActivity(strtod(r.attr("activity").c_str(), NULL));
             e.setMarginal(strtod(marginal.c_str(), NULL));
+            // single elements can be without marginal
             if (marginal == "NaN")
-                _hasMarginal = false;
+                missingMarginal = true;
+            else
+                foundMarginal = true;
 
             if (var)
                 _solutions.back().setVariable(e);
@@ -560,6 +564,8 @@ void Solution::readFromXml(const string& xml)
             }
         }
     }
+
+    _hasMarginal = (foundMarginal || !missingMarginal);
 
     _nrOfSolutions = _solutions.size();
     for (SingleSolution& s : _solutions) {

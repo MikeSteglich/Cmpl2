@@ -50,6 +50,14 @@ class SolverCplex : public Solver
 {
 
 
+private:
+    bool _populate;                     ///< collect solutions for the solution pool
+    bool _modelRead;                    ///< Cplex has read the instance file
+    bool _optimized;                    ///< Cplex has finished the optimization (with or without a solution)
+    string _solverError;                ///< first error message of Cplex
+    string _optionProblem;              ///< message about the current option
+    vector<string> _optionProblems;     ///< messages about all wrong options
+
 public:
     /**
      * initialize modul, to call immediately after the constructor.
@@ -94,7 +102,17 @@ protected:
      */
     virtual void usage(ostream& s);
 
+    /**
+     * @brief is called for every output line of the solver, keeps errors and problems with options
+     */
+    virtual void checkSolverOutput(const string& line);
+
 private:
+
+    /**
+     * @brief file name for the command file, in quotation marks if it contains spaces
+     */
+    string cmdFileName(const string& name);
 
     /**
       * @brief generates the the solver specific command line for the solver

@@ -1,4 +1,5 @@
 #include "SolutionAscii.hh"
+#include <cmath>
 #include "../../Control/MainControl.hh"
 #include "../../CommonData/Solution.hh"
 
@@ -393,7 +394,7 @@ void SolutionAscii::writeConValues(Solution *sol, unsigned long i, unsigned long
         ostr << setw(20) << right << sol->solution(i)->constraint(j)->lowerBound();
 
         ostr << setw(20) << right << sol->solution(i)->constraint(j)->upperBound();
-        if (sol->hasMarginal())
+        if (sol->hasMarginal() && !std::isnan(sol->solution(i)->constraint(j)->marginal()))
             ostr << setw(20)  << right<< sol->solution(i)->constraint(j)->marginal();
         else
             ostr << setw(20) << right << "-" ;

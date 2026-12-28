@@ -126,18 +126,91 @@ void SolverCplex::run()
         string probName = StringStore::modelName(string( modp()->data()->cmplFileBase() ))+".cmpl";
         sol->prepareSolutionData(probName, _solverName, _integerRelaxation, _addConForUnusedVar, _data,this);
 
+        // only solutions of integer models can be collected by CPLEX in a solution pool
+        _populate = (_solutionPool && sol->nrOfIntegerVariables()>0);
+        _solverError = "";
+        _optionProblem = "";
+        _optionProblems.clear();
+        _modelRead = _optimized = false;
         generateCmdLine(om);
 
         int ret = solve();
 
         PROTO_OUTL("SolverCplex: finished solving  and reading solution" << moduleName());
 
-        if (ret==0)
-            readSolFile(sol,om);
+        LocationInfo loc(PositionInfo(POSITION_TYPE_DESCR, "(solver)"));
+        for (size_t i=0; i<_optionProblems.size(); i++)
+            _ctrl->errHandler().error(ERROR_LVL_WARN, _ctrl->printBuffer("Option for CPLEX is ignored: %s", _optionProblems[i].c_str()), loc);
+
+        // the exit code of CPLEX is 0 also after an error
+        if (ret!=0 || !FileBase::exists(_instanceSolName)) {
+            if (!_solverError.empty())
+                _ctrl->errHandler().internalError(_ctrl->printBuffer("CPLEX has finished with an error: %s", _solverError.c_str()));
+            if (ret!=0 || !_optimized)
+                _ctrl->errHandler().internalError("CPLEX has finished without a result, please check the output of CPLEX and that the specified program is the interactive optimizer cplex");
+        }
+
+        readSolFile(sol,om);
 
         deleteTmpFiles();
         PROTO_OUTL("End SolverCplex module " << moduleName());
     }
+}
+
+
+static bool endsWith(const string& str, const string& end) {
+    return (str.size() >= end.size() && str.compare(str.size() - end.size(), end.size(), end) == 0);
+}
+
+
+/**
+ * @brief is called for every output line of the solver, keeps errors and problems with options
+ */
+void SolverCplex::checkSolverOutput(const string& line) {
+    const string prompt = "CPLEX>";
+    string l = StringStore::lrTrim(line);
+    while (StringStore::startsWith(l, prompt))
+        l = StringStore::lrTrim(l.substr(prompt.size()));
+
+    // CPLEX asks again after a wrong option, the empty line behind it in the command file ends this
+    if (!_modelRead) {
+        _modelRead = (StringStore::startsWith(l, "Problem '") && endsWith(l, "' read."));
+    }
+    else if (!_optimized) {
+        if (endsWith(l, "does not exist.") || StringStore::contains(l, "could not be interpreted.") || StringStore::startsWith(l, "Value can be no "))
+            _optionProblem = l;
+        else if (endsWith(l, " not changed.") || endsWith(l, "No parameters changed.")) {
+            // the last sentence names the option, e.g.: New value for ...: Method for linear optimization not changed.
+            size_t pos = l.rfind(": ");
+            string option = (pos == string::npos ? l : l.substr(pos + 2));
+            _optionProblems.push_back(_optionProblem.empty() ? option : _optionProblem + " " + option);
+            _optionProblem = "";
+        }
+    }
+
+    if (StringStore::startsWith(l, "Solution time ="))
+        _optimized = true;
+
+    // error 1217 (no solution exists) is only the consequence of an infeasible model or of another error
+    if (_solverError.empty()) {
+        if ((StringStore::startsWith(l, "CPLEX Error") && !StringStore::contains(l, " 1217:")) || l == "No file read.") {
+            _solverError = l;
+            if (StringStore::contains(l, " 5002:")) {
+                if (StringStore::contains(l, "objective is not convex"))
+                    _solverError += " Please use -opt cplex optimalitytarget=3 for a global optimal solution or another solver (e.g. -solver scip)";
+                else
+                    _solverError += " Please use another solver (e.g. -solver scip)";
+            }
+        }
+    }
+}
+
+
+/**
+ * @brief file name for the command file, in quotation marks if it contains spaces
+ */
+string SolverCplex::cmdFileName(const string& name) {
+    return (name.find(' ') != string::npos ? "\"" + name + "\"" : name);
 }
 
 
@@ -149,17 +222,21 @@ void SolverCplex::writeCommandFile( OptModel* om){
     try {
         ofstream  cmdFile( _instanceCmdName.c_str() ) ;
 
-        cmdFile <<  " read " << _instanceFileName << endl;
+        // no files clone*.log in the working directory (can be changed by an option of the user)
+        cmdFile << "set output clonelog -1" << endl << endl;
+
+        cmdFile << "read " << cmdFileName(_instanceFileName) << endl;
 
         for (size_t i=0; i<_solverOpts.size(); i++) {
             cmdFile << "set ";
             cmdFile << StringStore::replaceAll(_solverOpts[i].key,"/"," ");
             cmdFile <<  " " + _solverOpts[i].value << endl;
+            cmdFile << endl;        // ends the query of CPLEX if the option is wrong
         }
 
-        cmdFile <<  "optimize" << endl;
+        cmdFile << (_populate ? "populate" : "optimize") << endl;
 
-        cmdFile << "write " << _instanceSolName   ;
+        cmdFile << "write " << cmdFileName(_instanceSolName);
         cmdFile << ( _solutionPool ? " all" :"");
         cmdFile << endl;
 
@@ -220,7 +297,11 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
 
     int nrOfSolutions=0;
 
-    SingleSolution* solution;
+    // Cplex writes the best solution as incumbent and a second time in the solution pool
+    bool incumbentInPool=false;
+    vector<double> incumbent;
+
+    SingleSolution* solution = NULL;
 
     // Cplex writes quadratic constraints separately from the linear ones and without the slack
     LinearModel *lm = NULL;
@@ -270,9 +351,29 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                     if (lm) {
                         solution->completeConstraints(om, sol, lm, conElems);
                         conElems.clear();
+
+                        // no marginals for quadratic constraints
+                        for (unsigned long i=0; i<quadCon.size(); i++) {
+                            if (quadCon[i])
+                                solution->constraint(i)->setMarginal(std::numeric_limits<double>::quiet_NaN());
+                        }
                     }
-                    sol->setSolution(*solution);
+
+                    vector<double> values;
+                    for (SolutionElement& e : *solution->variables())
+                        values.push_back(e.activity());
+
+                    if (nrOfSolutions>0 && !incumbentInPool && values==incumbent) {
+                        incumbentInPool=true;
+                    }
+                    else {
+                        if (nrOfSolutions==0)
+                            incumbent=values;
+                        sol->setSolution(*solution);
+                        nrOfSolutions++;
+                    }
                     delete solution;
+                    solution = NULL;
 
                     headerSection=false;
                     conSection=false;
@@ -325,7 +426,6 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                         if (!StringStore::toDouble(objValStr,objVal))
                             _ctrl->errHandler().internalError("Internal error while reading objective function value from Cplex solution file" ,NULL);
 
-                        nrOfSolutions++;
                         solution->setValue(objVal);
                         continue;
                     }
@@ -334,8 +434,7 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                         string objStatus=readXmlVal(line);
                         solution->setStatus(objStatus);
 
-                        if (StringStore::contains(objStatus,"infeasible") ||  StringStore::contains(objStatus,"undefined")) {
-                            sol->setNrOfSolutions(0);
+                        if (StringStore::contains(objStatus,"infeasible") || StringStore::contains(objStatus,"unbounded") || StringStore::contains(objStatus,"undefined")) {
                             continueReading=false;
                             continue;
                         }
@@ -370,6 +469,10 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                         _ctrl->errHandler().internalError("Internal error while reading activity from Cplex solution file" ,NULL);
                     solElem.setActivity(activity);
 
+                    // no marginals, if Cplex has treated a nonconvex model as integer model
+                    if (margPos<0)
+                        sol->setHasMarginal(false);
+
                     if (sol->hasMarginal() ) {
                         string valStr=readXmlVal(varXmlVals[margPos]);
                         if (!StringStore::toDouble(valStr,marginal))
@@ -379,7 +482,7 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
 
                     solElem.setModelElement(sol->modelVariable(varIdx));
                     if (sol->modelVariable(varIdx)->type()!="C") {
-                        activity=round(activity);
+                        activity=round(activity) + 0.0;     // no -0
                         solElem.setActivity(activity);
                     }
 
@@ -437,6 +540,10 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
 
                     solElem.setActivity(activity);
 
+                    // no marginals, if Cplex has treated a nonconvex model as integer model
+                    if (margPos<0)
+                        sol->setHasMarginal(false);
+
                     if (sol->hasMarginal() ) {
                         string valStr=readXmlVal(conXmlVals[margPos]);
                         if (!StringStore::toDouble(valStr,marginal))
@@ -452,6 +559,7 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                     continue;
                 }
             }
+            delete solution;    // only if reading was stopped
             sol->setStatus("normal");
         }
         else {

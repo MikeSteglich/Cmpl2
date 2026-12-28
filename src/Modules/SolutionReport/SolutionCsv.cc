@@ -1,4 +1,5 @@
 #include "SolutionCsv.hh"
+#include <cmath>
 #include "../../Control/MainControl.hh"
 #include "../../CommonData/Solution.hh"
 
@@ -320,7 +321,7 @@ void SolutionCsv::writeConValues(Solution *sol, unsigned long i, unsigned long j
         ostr  << sol->solution(i)->constraint(j)->lowerBound() << ";";
 
         ostr  << sol->solution(i)->constraint(j)->upperBound() << ";";
-        if (sol->hasMarginal())
+        if (sol->hasMarginal() && !std::isnan(sol->solution(i)->constraint(j)->marginal()))
             ostr << sol->solution(i)->constraint(j)->marginal() ;
         else
             ostr  << "-" ;

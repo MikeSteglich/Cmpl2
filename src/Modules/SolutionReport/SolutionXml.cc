@@ -1,4 +1,5 @@
 #include "SolutionXml.hh"
+#include <cmath>
 #include "../../Control/MainControl.hh"
 #include "../../CommonData/Solution.hh"
 
@@ -344,7 +345,7 @@ void SolutionXml::writeConValues(Solution *sol, unsigned long i, unsigned long j
 
         ostr << "\" marginal=\"";
 
-        if (sol->hasMarginal())
+        if (sol->hasMarginal() && !std::isnan(sol->solution(i)->constraint(j)->marginal()))
             ostr << sol->solution(i)->constraint(j)->marginal() ;
         else
             ostr  << "NaN" ;
