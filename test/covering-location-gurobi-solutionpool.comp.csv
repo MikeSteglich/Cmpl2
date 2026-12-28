@@ -13,7 +13,7 @@ Variables;
 Name;Type;Activity;Lower bound;Upper bound;Marginal
 x[S1];B;0;0;1;-
 x[S2];B;1;0;1;-
-x[S3];B;-0;0;1;-
+x[S3];B;0;0;1;-
 x[S4];B;1;0;1;-
 x[S5];B;0;0;1;-
 x[S6];B;1;0;1;-

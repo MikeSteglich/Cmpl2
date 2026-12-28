@@ -55,7 +55,7 @@ namespace cmpl
 
 	// all files which can be in the directory; a left directory with any other file in it is not touched
 	static const char * const fileNames[] = {
-		"instance.mps", "instance.nl", "instance.col", "instance.row", "instance.sol", "instance.cmd",		// Solver
+		"instance.mps", "instance.nl", "instance.col", "instance.row", "instance.sol", "instance.json", "instance.cmd",		// Solver
 		"request", "answer", "header", "error",																// ServerConnection
 	};
 

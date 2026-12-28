@@ -3,4 +3,4 @@ SCIP    ..\Thirdparty\Scip\bin\scip.exe
 CBC     ..\Thirdparty\CBC\cbc.exe
 GLPK    ..\Thirdparty\GLPK\glpsol.exe
 CPLEX   C:\Program Files\IBM\ILOG\CPLEX_Studio2211\cplex\bin\x64_win64\cplex.exe
-GUROBI  gurobiCmpl.bat
+GUROBI  C:\gurobi1300\win64\bin\gurobi_cl.exe

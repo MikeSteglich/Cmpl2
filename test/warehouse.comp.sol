@@ -3,7 +3,7 @@ Problem              warehouse.cmpl
 Nr. of variables     28
 Nr. of constraints   10
 Objective name       line_1
-Nr. of solutions     3
+Nr. of solutions     5
 Solver name          GUROBI
 Display variables    nonzero variables (all)
 Display constraints  nonzero constraints (all)
@@ -42,6 +42,38 @@ line_11                 L                 -45                -inf               
 
 Solution nr.         2
 Objective status     integer feasible solution
+Objective value      289 (min!)
+
+Variables 
+Name                 Type            Activity         Lower bound         Upper bound            Marginal
+---------------------------------------------------------------------------------------------------------
+x[S1,K1]                B                   1                   0                   1                   -
+x[S1,K4]                B                   1                   0                   1                   -
+x[S3,K2]                B                   1                   0                   1                   -
+x[S3,K6]                B                   1                   0                   1                   -
+x[S4,K3]                B                   1                   0                   1                   -
+x[S4,K5]                B                   1                   0                   1                   -
+y[S1]                   B                   1                   0                   1                   -
+y[S3]                   B                   1                   0                   1                   -
+y[S4]                   B                   1                   0                   1                   -
+---------------------------------------------------------------------------------------------------------
+
+Constraints 
+Name                 Type            Activity         Lower bound         Upper bound            Marginal
+---------------------------------------------------------------------------------------------------------
+line_2                  E                   1                   1                   1                   -
+line_3                  E                   1                   1                   1                   -
+line_4                  E                   1                   1                   1                   -
+line_5                  E                   1                   1                   1                   -
+line_6                  E                   1                   1                   1                   -
+line_7                  E                   1                   1                   1                   -
+line_8                  L                  -5                -inf                   0                   -
+line_10                 L                 -30                -inf                   0                   -
+line_11                 L                 -15                -inf                   0                   -
+---------------------------------------------------------------------------------------------------------
+
+Solution nr.         3
+Objective status     integer feasible solution
 Objective value      298 (min!)
 
 Variables 
@@ -72,7 +104,40 @@ line_10                 L                 -35                -inf               
 line_11                 L                 -10                -inf                   0                   -
 ---------------------------------------------------------------------------------------------------------
 
-Solution nr.         3
+Solution nr.         4
+Objective status     integer feasible solution
+Objective value      321 (min!)
+
+Variables 
+Name                 Type            Activity         Lower bound         Upper bound            Marginal
+---------------------------------------------------------------------------------------------------------
+x[S1,K1]                B                   1                   0                   1                   -
+x[S2,K4]                B                   1                   0                   1                   -
+x[S3,K2]                B                   1                   0                   1                   -
+x[S3,K5]                B                   1                   0                   1                   -
+x[S3,K6]                B                   1                   0                   1                   -
+x[S4,K3]                B                   1                   0                   1                   -
+y[S1]                   B                   1                   0                   1                   -
+y[S2]                   B                   1                   0                   1                   -
+y[S3]                   B                   1                   0                   1                   -
+y[S4]                   B                   1                   0                   1                   -
+---------------------------------------------------------------------------------------------------------
+
+Constraints 
+Name                 Type            Activity         Lower bound         Upper bound            Marginal
+---------------------------------------------------------------------------------------------------------
+line_2                  E                   1                   1                   1                   -
+line_3                  E                   1                   1                   1                   -
+line_4                  E                   1                   1                   1                   -
+line_5                  E                   1                   1                   1                   -
+line_6                  E                   1                   1                   1                   -
+line_7                  E                   1                   1                   1                   -
+line_8                  L                 -15                -inf                   0                   -
+line_9                  L                 -70                -inf                   0                   -
+line_11                 L                 -45                -inf                   0                   -
+---------------------------------------------------------------------------------------------------------
+
+Solution nr.         5
 Objective status     integer feasible solution
 Objective value      347 (min!)
 

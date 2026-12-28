@@ -124,14 +124,19 @@ void SolverGurobi::run()
         string probName = StringStore::modelName(string( modp()->data()->cmplFileBase() ))+".cmpl";
         sol->prepareSolutionData(probName, _solverName, _integerRelaxation,_addConForUnusedVar, _data,this);
 
+        // Gurobi writes a solution with marginals only as json file
+        _instanceSolName = _tmpDir.file("instance.json");
+        _solverError = "";
         generateCmdLine();
 
         int ret = solve();
 
         PROTO_OUTL("SolverGurobi: finished solving  and reading solution" << moduleName());
 
-        if (ret==0)
-           readSolFile(sol,om);
+        if (ret!=0 || !FileBase::exists(_instanceSolName))
+            _ctrl->errHandler().internalError(_ctrl->printBuffer("Gurobi has finished without a result: %s", _solverError.empty() ? "please check the output of Gurobi and that the specified program is gurobi_cl" : _solverError.c_str()));
+
+        readSolFile(sol,om);
 
         deleteTmpFiles();
         PROTO_OUTL("End SolverGurobi module " << moduleName());
@@ -140,36 +145,135 @@ void SolverGurobi::run()
 
 
 /**
+ * @brief is called for every output line of the solver, keeps the first error message (e.g. about a missing license)
+ */
+void SolverGurobi::checkSolverOutput(const string& line) {
+    string l = StringStore::lrTrim(line);
+    if (_solverError.empty() && StringStore::startsWith(StringStore::upperCase(l), "ERROR"))
+        _solverError = l;
+}
+
+
+/**
   * @brief generates the the solver specific command line for the solver
   */
 void SolverGurobi::generateCmdLine() {
-
-    string solPool = ( _solutionPool ? "1" :"0");
-
-    _solverCmdLine="\""+_solverBinName+"\" "+solPool+" " + StringStore::replaceAll(_instanceFileName," ","%") + " " + StringStore::replaceAll(_instanceSolName," ","%");
+    // without a log file, Gurobi would write gurobi.log into the working directory
+    _solverCmdLine="\""+_solverBinName+"\" LogFile= JSONSolDetail=1 \"ResultFile=" + _instanceSolName + "\"";
 
     for (size_t i=0; i<_solverOpts.size(); i++)
         _solverCmdLine+= " " + _solverOpts[i].key + "=" + _solverOpts[i].value;
 
-     _solverCmdLine+= " 2>&1";
+    _solverCmdLine+= " \"" + _instanceFileName + "\" 2>&1";
 }
+
+
+namespace {
 
 /**
- * @brief reads a key and a val from an Xml string
- * @param valString     Xml string
- * @return
+ * reads the parts needed from a json text, all errors are thrown as FileException
  */
-string SolverGurobi::readXmlVal(string valString) {
-    string ret;
-    vector <string> valList;
-    StringStore::split(StringStore::lrTrim(valString),valList,"=");
-    if (valList.size()==0)
-        _ctrl->errHandler().internalError( _ctrl->printBuffer("internal error while reading Cplex solution file: %s", valString.c_str()) ,NULL);
-    ret = valList[1];
-    StringStore::cleanDoubleQuotes(ret);
-    return ret;
+class JsonReader {
+private:
+    const string& _s;
+    size_t _p;
+
+public:
+    JsonReader(const string& s) : _s(s), _p(0)      { }
+
+    /** next char without white spaces / '\0': end of text */
+    char peek() {
+        while (_p < _s.size() && strchr(" \t\r\n", _s[_p]))
+            _p++;
+        return (_p < _s.size() ? _s[_p] : '\0');
+    }
+
+    /** reads the given char if it is the next one */
+    bool take(char c) {
+        if (peek() != c)
+            return false;
+        _p++;
+        return true;
+    }
+
+    void expect(char c) {
+        if (!take(c))
+            throw FileException("wrong json format", "");
+    }
+
+    /** reads a string (escape sequences are not needed here and only skipped) */
+    string readString() {
+        expect('"');
+        size_t b = _p;
+        while (_p < _s.size() && _s[_p] != '"')
+            _p += (_s[_p] == '\\' ? 2 : 1);
+        if (_p >= _s.size())
+            throw FileException("wrong json format", "");
+        return _s.substr(b, _p++ - b);
+    }
+
+    double readNumber() {
+        peek();
+        const char *b = _s.c_str() + _p;
+        char *e;
+        double v = strtod(b, &e);
+        if (e == b)
+            throw FileException("wrong json format", "");
+        _p += e - b;
+        return v;
+    }
+
+    /** calls func(key) for all elements of an object, func has to read the value */
+    template <class F> void readObject(F func) {
+        expect('{');
+        if (take('}'))
+            return;
+        do {
+            string key = readString();
+            expect(':');
+            func(key);
+        } while (take(','));
+        expect('}');
+    }
+
+    /** calls func() for all elements of an array, func has to read the value */
+    template <class F> void readArray(F func) {
+        expect('[');
+        if (take(']'))
+            return;
+        do {
+            func();
+        } while (take(','));
+        expect(']');
+    }
+
+    void skipValue() {
+        char c = peek();
+        if (c == '{')
+            readObject([this](const string&) { skipValue(); });
+        else if (c == '[')
+            readArray([this]() { skipValue(); });
+        else if (c == '"')
+            readString();
+        else if (isalpha((unsigned char)c))
+            while (_p < _s.size() && isalpha((unsigned char)_s[_p]))    // true, false, null
+                _p++;
+        else
+            readNumber();
+    }
+};
+
+/** values of a variable or constraint in the solution file */
+struct GurobiElement {
+    vector<double> values;          ///< for each solution
+    double marginal;
+    bool hasMarginal;
+
+    GurobiElement() : marginal(0), hasMarginal(false)   { }
+};
 
 }
+
 
 /**
  * @brief reads the solver specific solution file
@@ -178,189 +282,134 @@ string SolverGurobi::readXmlVal(string valString) {
  */
 void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
 
-    string line;
+    int status = 0;
+    double objVal = 0;
+    vector<double> poolObjVals;
+    vector<GurobiElement> vars;
+    vector<GurobiElement> cons;     // only linear constraints
+    bool isMip = false;
 
-    unsigned long varIdx;
-    unsigned long conIdx;
-
-    unsigned long lineNr=0;
-    bool headerSection=false;
-    bool conSection=false;
-    bool varSection=false;
-
-    bool continueReading=true;
-
-    int nrOfSolutions=0;
-
-    SingleSolution* solution;
-
-    bool isQP = false;
-
-    if ( om->modelProp().modelType() == OptModel::ModelType::modelTypeMIQP || om->modelProp().modelType() == OptModel::ModelType::modelTypeQP )
-        isQP = true;
-
-    LinearModel *lm = om->getRowModel( isQP );
-
-    // Gurobi delivers only the linear constraints
-    vector<bool> quadCon = sol->quadraticConstraints(om, lm);
-    map<unsigned long, SolutionElement> conElems;
+    CmplOutput(cout, "Retrieving solution" );
 
     try {
-
-        ifstream  solFile( _instanceSolName, ifstream::binary) ;
-
+        ifstream solFile( _instanceSolName, ifstream::binary);
         if (!solFile.is_open())
-            _ctrl->errHandler().internalError(_ctrl->printBuffer("Cannot read solution file '%s'", _instanceSolName.c_str() )  ,NULL);
+            throw FileException("cannot read file", _instanceSolName.c_str());
 
-        while ( getline( solFile, line) && continueReading ) {
+        stringstream content;
+        content << solFile.rdbuf();
+        const string text = content.str();
+        JsonReader json(text);
 
-            line=StringStore::lrTrim(line);
+        json.readObject([&](const string& part) {
+            if (part == "SolutionInfo") {
+                json.readObject([&](const string& key) {
+                    if (key == "Status")
+                        status = (int) json.readNumber();
+                    else if (key == "ObjVal")
+                        objVal = json.readNumber();
+                    else if (key == "PoolNObjVal")
+                        json.readArray([&]() { poolObjVals.push_back(json.readNumber()); });
+                    else
+                        json.skipValue();
 
-            lineNr++;
-            if (lineNr==1) {
-                if (!StringStore::startsWith(line,"<?xml"))
-                    _ctrl->errHandler().internalError(_ctrl->printBuffer("Wrong file type for file '%s'", _instanceSolName.c_str() )  ,NULL);
-                continue;
+                    if (key == "MIPGap" || key == "SolCount")
+                        isMip = true;
+                });
             }
-
-            if (lineNr==2 && !StringStore::startsWith(line,"<CmplGurobiSolutions"))
-                _ctrl->errHandler().internalError(_ctrl->printBuffer("Wrong file type for file '%s'", _instanceSolName.c_str() )  ,NULL);
-
-
-            if (StringStore::startsWith(line,"<solution")) {
-                solution = new SingleSolution();
-
-                varIdx=0;
-                conIdx=0;
-
-                headerSection=false;
-                conSection=false;
-                varSection=false;
-
-                continue;
+            else if (part == "Vars" || part == "Constrs") {
+                bool isVar = (part == "Vars");
+                json.readArray([&]() {
+                    GurobiElement e;
+                    json.readObject([&](const string& key) {
+                        if (key == "X")
+                            e.values.insert(e.values.begin(), json.readNumber());
+                        else if (key == "PoolNX") {
+                            // the first one is the same as X
+                            bool first = true;
+                            json.readArray([&]() {
+                                double v = json.readNumber();
+                                if (!first)
+                                    e.values.push_back(v);
+                                first = false;
+                            });
+                        }
+                        else if (key == "RC" || key == "Pi") {
+                            e.marginal = json.readNumber();
+                            e.hasMarginal = true;
+                        }
+                        else
+                            json.skipValue();
+                    });
+                    (isVar ? vars : cons).push_back(e);
+                });
             }
-
-
-            if (StringStore::startsWith(line,"</solution") ) {
-
-                // activities of quadratic constraints and of the solutions of the pool are missing in the solution file
-                solution->completeConstraints(om, sol, lm, conElems);
-                conElems.clear();
-
-                sol->setSolution(*solution);
-                delete solution;
-
-                headerSection=false;
-                conSection=false;
-                varSection=false;
-            }
-
-            if (StringStore::startsWith(line,"<header")) {
-
-                headerSection=true;
-                conSection=false;
-                varSection=false;
-
-            }
-
-            if (StringStore::startsWith(line,"<constraints")) {
-
-                headerSection=false;
-                conSection=true;
-                varSection=false;
-                continue;
-            }
-
-            if (StringStore::startsWith(line,"</constraints")) {
-
-                headerSection=false;
-                conSection=false;
-                varSection=false;
-                continue;
-            }
-
-            if (StringStore::startsWith(line,"<variables")) {
-                headerSection=false;
-                conSection=false;
-                varSection=true;
-                continue;
-            }
-
-            if (StringStore::startsWith(line,"</variables")) {
-                headerSection=false;
-                conSection=false;
-                varSection=false;
-                continue;
-            }
-
-            if (headerSection) {
-
-                vector<string> varXmlVals;
-                StringStore::split(line,varXmlVals);
-
-                string valStr=readXmlVal(varXmlVals[1]);
-                double objVal;
-                if (!StringStore::toDouble(valStr,objVal))
-                    _ctrl->errHandler().internalError("Internal error while reading objective function value from Gurobi solution file" ,NULL);
-
-                nrOfSolutions++;
-                solution->setValue(objVal);
-
-                string objStatus=StringStore::replaceAll(readXmlVal(varXmlVals[2]),"_"," ");
-                solution->setStatus(objStatus);
-
-                continue;
-            }
-
-            if (varSection || conSection) {
-
-                SolutionElement solElem;
-                solElem.setMarginal(0);
-
-                double activity=0;
-                double marginal=0;
-
-                vector<string> varXmlVals;
-                StringStore::split(line,varXmlVals);
-
-                string valStr=readXmlVal(varXmlVals[2]);
-                if (!StringStore::toDouble(valStr,activity))
-                    _ctrl->errHandler().internalError("Internal error while reading activity from Gurobi solution file" ,NULL);
-                solElem.setActivity(activity);
-
-                if (sol->hasMarginal()) {
-                    string valStr=readXmlVal(varXmlVals[3]);
-                    if (!StringStore::toDouble(valStr,marginal))
-                        _ctrl->errHandler().internalError("Internal error while reading marginal from gurobi solution file" ,NULL);
-                    solElem.setMarginal(marginal);
-                }
-
-                if (varSection) {
-                    solElem.setModelElement(sol->modelVariable(varIdx));
-                    if (sol->modelVariable(varIdx)->type()!="C") {
-                        activity=round(activity);
-                        solElem.setActivity(activity);
-                    }
-                    solution->setVariable(solElem);
-                    varIdx++;
-                } else {
-                    while (conIdx<quadCon.size() && quadCon[conIdx])
-                        conIdx++;
-                    solElem.setModelElement(sol->modelConstraint(conIdx));
-                    conElems[conIdx]=solElem;
-                    conIdx++;
-
-                }
-                continue;
-            }
-        }
-
-    }catch (FileException& e) {
+            else
+                json.skipValue();
+        });
+    }
+    catch (FileException& e) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("%s: solution file '%s'", e.what(), _instanceSolName.c_str()) ,&e);
     }
 
     sol->setStatus("normal");
+
+    // 2: optimal, 13: suboptimal; without optimality only the solutions of integer models are feasible
+    unsigned long nrOfSolutions = 0;
+    if (!vars.empty() && (isMip || status == 2 || status == 13))
+        nrOfSolutions = (_solutionPool && poolObjVals.size() > 1 ? poolObjVals.size() : 1);
     sol->setNrOfSolutions(nrOfSolutions);
+    if (nrOfSolutions == 0)
+        return;
+
+    if (vars.size() < sol->nrOfVariables())
+        _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, variables are missing in solution file '%s'", _instanceSolName.c_str()));
+
+    bool isQP = ( om->modelProp().modelType() == OptModel::ModelType::modelTypeMIQP || om->modelProp().modelType() == OptModel::ModelType::modelTypeQP );
+    LinearModel *lm = om->getRowModel( isQP );
+    vector<bool> quadCon = sol->quadraticConstraints(om, lm);
+
+    // Gurobi delivers no marginals for models with quadratic constraints
+    if (sol->hasMarginal() && !vars[0].hasMarginal) {
+        sol->setHasMarginal(false);
+        CmplOutput(cout, "Warning: Gurobi does not show marginals in solution");
+    }
+
+    for (unsigned long s=0; s<nrOfSolutions; s++) {
+        SingleSolution solution;
+        solution.setValue(s < poolObjVals.size() ? poolObjVals[s] : objVal);
+        if (s == 0 && status == 2)
+            solution.setStatus(isMip ? "integer optimal solution" : "optimal solution");
+        else
+            solution.setStatus(isMip ? "integer feasible solution" : "feasible solution");
+
+        for (unsigned long i=0; i<sol->nrOfVariables(); i++) {
+            if (s >= vars[i].values.size())
+                _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, values are missing in solution file '%s'", _instanceSolName.c_str()));
+
+            SolutionElement e;
+            e.setModelElement(sol->modelVariable(i));
+            double v = vars[i].values[s];
+            e.setActivity(sol->modelVariable(i)->type() != "C" ? round(v) + 0.0 : v);     // no -0
+            e.setMarginal(vars[i].marginal);
+            solution.setVariable(e);
+        }
+
+        // Gurobi delivers only the slack, so all activities are calculated
+        map<unsigned long, SolutionElement> none;
+        solution.completeConstraints(om, sol, lm, none);
+
+        unsigned long conIdx = 0;
+        for (size_t i=0; i<cons.size(); i++, conIdx++) {
+            while (conIdx<quadCon.size() && quadCon[conIdx])
+                conIdx++;
+            if (conIdx >= sol->nrOfConstraints())
+                break;
+            solution.constraint(conIdx)->setMarginal(cons[i].marginal);
+        }
+
+        sol->setSolution(solution);
+    }
 }
 
 

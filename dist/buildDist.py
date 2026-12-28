@@ -53,7 +53,7 @@ PYCMPL_REPO = "https://github.com/MikeSteglich/pyCmpl.git"
 PYCMPL_DEFAULT = "devCmpl3"                           # Branch von pyCmpl 4 (fuer CMPL 3), spaeter ein Tag
 
 # Dateien aus Cmpl2/bin, die unveraendert in die Distribution gehen
-BIN_FILES = ["modules.opt", "solversel.opt", "cmplstd.cmpl", "gurobiCmpl.py"]
+BIN_FILES = ["modules.opt", "solversel.opt", "cmplstd.cmpl"]
 
 # Visual C++ Runtime, die eine Flutter-Windows-App braucht, aber nicht mitbringt
 VC_RUNTIME = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
@@ -581,10 +581,8 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, args):
 
     if t.is_win:
         shutil.copy2(RESOURCES / "cmpl.bat", root / "cmpl.bat")
-        shutil.copy2(RESOURCES / "gurobiCmpl.bat", bin_ / "gurobiCmpl.bat")
     else:
         for src, dst in ((RESOURCES / "cmpl", root / "cmpl"),
-                         (CMPLDIR / "bin/gurobiCmpl", bin_ / "gurobiCmpl"),
                          (RESOURCES / "manual", bin_ / "manual"),
                          *([(RESOURCES / "cmplShell", bin_ / "cmplShell")] if t.is_mac else [])):
             shutil.copy2(src, dst)

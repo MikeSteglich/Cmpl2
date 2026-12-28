@@ -40,7 +40,7 @@ Cmpl2/                         Windows / Linux
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
     cmpl.opt                   Solverpfade, relativ zu bin/ (eigene Solver des Nutzers: ~/.cmpl/solvers)
-    modules.opt solversel.opt cmplstd.cmpl gurobiCmpl* manual
+    modules.opt solversel.opt cmplstd.cmpl manual
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
                                (Windows: inkl. VC++-Runtime-DLLs)

@@ -104,11 +104,12 @@ private:
     void generateCmdLine();
 
     /**
-     * @brief reads a key and a val from an Xml string
-     * @param valString     Xml string
-     * @return
+     * @brief is called for every output line of the solver, keeps the first error message
+     * @param line      output line
      */
-    string readXmlVal(string valString);
+    virtual void checkSolverOutput(const string& line);
+
+    string _solverError;            ///< first error message of Gurobi / empty: none
 };
 
 
