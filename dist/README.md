@@ -39,7 +39,7 @@ Cmpl2/                         Windows / Linux
   cmpl | cmpl.bat              Startskript (setzt CMPLHOME)
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
-    cmpl.opt                   Solverpfade, relativ zu bin/ (eigene Solver des Nutzers: ~/.cmpl/solvers)
+    cmpl.opt                   Solverpfade, relativ zu bin/ (eigene Solver des Nutzers: ~/.cmpl3/solvers)
     modules.opt solversel.opt cmplstd.cmpl manual
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
@@ -51,7 +51,7 @@ Cmpl2/                         Windows / Linux
   README.md LICENSE AUTHORS
 ```
 
-cmpl liest und schreibt Excel-Dateien selbst und loest mit `-onServer` (Standardserver) oder `-url https://<server>` auf einem CMPL-Server, Python wird fuer beides nicht gebraucht. Fuer den Server ruft cmpl das Programm `curl` auf, das zu macOS und Windows gehoert und auf Linux-Systemen meist installiert ist. Den API-Key nimmt cmpl aus der Umgebungsvariablen `CMPL_API_KEY` oder aus der Datei `~/.cmpl/servers`, in der ihn `cmpl -url https://<server> -save-key` ablegt. Der erste so gespeicherte Server ist der Standardserver, `cmpl -url https://<server> -default-server` aendert ihn. Der CMPL-Server ist ein eigenes Projekt und nicht Teil der Distribution.
+cmpl liest und schreibt Excel-Dateien selbst und loest mit `-onServer` (Standardserver) oder `-url https://<server>` auf einem CMPL-Server, Python wird fuer beides nicht gebraucht. Fuer den Server ruft cmpl das Programm `curl` auf, das zu macOS und Windows gehoert und auf Linux-Systemen meist installiert ist. Den API-Key nimmt cmpl aus der Umgebungsvariablen `CMPL_API_KEY` oder aus der Datei `~/.cmpl3/servers`, in der ihn `cmpl -url https://<server> -save-key` ablegt. Der erste so gespeicherte Server ist der Standardserver, `cmpl -url https://<server> -default-server` aendert ihn. Der CMPL-Server ist ein eigenes Projekt und nicht Teil der Distribution.
 
 Die IDE sucht `cmpl` bzw. `cmpl.bat` im Verzeichnis ueber ihrem Programm, also in `Cmpl2/`.
 

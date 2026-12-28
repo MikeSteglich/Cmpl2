@@ -42,7 +42,7 @@ namespace cmpl
 	/**
 	 * <code>ServerKeys</code> gives access to the API keys for the cmpl servers. The key for a server is taken from:
 	 * 	1. the environment variable CMPL_API_KEY
-	 * 	2. the settings file ~/.cmpl/servers with one line "<url> <key>" per server, readable only by the user
+	 * 	2. the settings file ~/.cmpl3/servers with one line "<url> <key>" per server, readable only by the user
 	 * The line "default <url>" in the settings file names the server for the option -onServer.
 	 * There is no command line option for the key, because command lines are visible to other users and stored in the history of the shell.
 	 */

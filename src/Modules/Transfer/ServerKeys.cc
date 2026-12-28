@@ -90,7 +90,7 @@ namespace cmpl
 #else
 		const char *home = getenv("HOME");
 #endif
-		return (home && *home ? string(home) + "/.cmpl/servers" : string());
+		return (home && *home ? string(home) + "/.cmpl3/servers" : string());
 	}
 
 	/**

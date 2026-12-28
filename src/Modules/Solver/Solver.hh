@@ -221,7 +221,7 @@ private:
     static void readSolverPaths(MainControl *ctrl, MainData *data, string fileName, map<string,SolverBin>& bins);
 
     /**
-     * @brief reads solver names (upper case) and pathes from the solver option file of the user (~/.cmpl/solvers), if there is one
+     * @brief reads solver names (upper case) and pathes from the solver option file of the user (~/.cmpl3/solvers), if there is one
      * @param bins      the binaries specified by the user are inserted here, they replace already existing entries
      * @param problems  return of messages about wrong lines, these lines are ignored
      */

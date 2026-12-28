@@ -60,7 +60,7 @@ namespace cmpl
 #define SOLVER_OPT_FILE     "cmpl.opt"
 
 // solver option file of the user within the home directory, its entries precede the entries of the Cmpl solver option file
-#define SOLVER_USER_FILE    "/.cmpl/solvers"
+#define SOLVER_USER_FILE    "/.cmpl3/solvers"
 
 // environment variable with another name for the solver option file of the user (empty: no such file is used, e.g. on a server)
 #define SOLVER_USER_FILE_ENV    "CMPL_SOLVERS"
@@ -234,7 +234,7 @@ void Solver::usage(ostream& s)
     s << "  -solver-threads <n>                        number of threads used by the solver, only for HiGHS and SCIP" << endl;
     s << "                                             (n>1: HiGHS with parallel search, SCIP with concurrent solving)" << endl;
     s << "                                             (default: no parallel search and no concurrent solving)" << endl;
-    s << "                                             (programs of own solvers are specified in ~/.cmpl/solvers" << endl;
+    s << "                                             (programs of own solvers are specified in ~/.cmpl3/solvers" << endl;
     s << "                                              with one line <solverName> <path> per solver)" << endl;
 }
 
