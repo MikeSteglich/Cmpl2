@@ -177,7 +177,7 @@ void SolverCplex::writeCommandFile( OptModel* om){
   */
 void SolverCplex::generateCmdLine(OptModel* om ) {
     writeCommandFile(om);
-    _solverCmdLine="\""+_solverBinName+"\" -f " + _instanceCmdName + " 2>&1";
+    _solverCmdLine="\""+_solverBinName+"\" -f \"" + _instanceCmdName + "\" 2>&1";
 }
 
 /**

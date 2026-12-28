@@ -414,24 +414,7 @@ namespace cmpl
 		if (url.compare(0, 8, "https://") != 0 && url.compare(0, 7, "http://") != 0)
 			throw ServerException("the url has to start with https:// or http://", 0, false);
 
-#if defined(_WIN32) || defined(WIN32)
-		// the temp directory belongs to the user
-		char tmp[MAX_PATH + 1];
-		DWORD n = GetTempPathA(sizeof(tmp), tmp);
-		for (int i = 0; n && i < 100 && _tmpDir.empty(); i++) {
-			string dir = string(tmp) + "cmpl_" + to_string(GetCurrentProcessId()) + "_" + to_string(GetTickCount() + i);
-			if (CreateDirectoryA(dir.c_str(), NULL))
-				_tmpDir = dir;
-		}
-#else
-		const char *t = getenv("TMPDIR");
-		string dir = string(t && *t ? t : "/tmp") + "/cmpl_XXXXXX";
-		vector<char> buf(dir.begin(), dir.end());
-		buf.push_back('\0');
-		if (mkdtemp(buf.data()))
-			_tmpDir = buf.data();
-#endif
-		if (_tmpDir.empty())
+		if (!_tmpDir.create(false))
 			throw ServerException("cannot create a directory for temporary files", 0, false);
 
 		g_signal = 0;
@@ -449,16 +432,13 @@ namespace cmpl
 	 */
 	ServerConnection::~ServerConnection()
 	{
-		for (const char *f : { "/request", "/answer", "/header", "/error" })
-			remove((_tmpDir + f).c_str());
+		_tmpDir.remove();
 
 #if defined(_WIN32) || defined(WIN32)
-		RemoveDirectoryA(_tmpDir.c_str());
 		SetConsoleCtrlHandler(handleConsoleEvent, FALSE);
 		if (g_signal)
 			ExitProcess(1);
 #else
-		rmdir(_tmpDir.c_str());
 		signal(SIGINT, SIG_DFL);
 		signal(SIGTERM, SIG_DFL);
 		signal(SIGHUP, SIG_DFL);
@@ -500,13 +480,13 @@ namespace cmpl
 	 */
 	JsonValue ServerConnection::request(const char *path, const JsonValue *body, int maxTime, bool breakable)
 	{
-		for (const char *f : { "/answer", "/header", "/error" })
-			remove((_tmpDir + f).c_str());
+		for (const char *f : { "answer", "header", "error" })
+			remove(_tmpDir.file(f).c_str());
 
 		string config = "url = " + curlQuote(_url + path)
-			+ "output = " + curlQuote(_tmpDir + "/answer")
-			+ "dump-header = " + curlQuote(_tmpDir + "/header")
-			+ "stderr = " + curlQuote(_tmpDir + "/error")
+			+ "output = " + curlQuote(_tmpDir.file("answer"))
+			+ "dump-header = " + curlQuote(_tmpDir.file("header"))
+			+ "stderr = " + curlQuote(_tmpDir.file("error"))
 			+ "proto = \"=http,https\"\nsilent\nshow-error\ncompressed\nconnect-timeout = 15\nmax-time = " + to_string(maxTime) + "\n";
 		if (!_key.empty())
 			config += "header = " + curlQuote("X-API-Key: " + _key);
@@ -514,23 +494,23 @@ namespace cmpl
 		if (body) {
 			string b;
 			body->write(b);
-			ofstream f((_tmpDir + "/request").c_str(), ios_base::out | ios_base::binary);
+			ofstream f(_tmpDir.file("request").c_str(), ios_base::out | ios_base::binary);
 			f << b;
 			f.close();
 			if (!f)
-				throw ServerException("cannot write a temporary file in " + _tmpDir, 0, false);
+				throw ServerException("cannot write a temporary file in " + _tmpDir.path(), 0, false);
 
-			config += "header = \"Content-Type: application/json\"\nheader = \"Expect:\"\ndata-binary = " + curlQuote("@" + _tmpDir + "/request");
+			config += "header = \"Content-Type: application/json\"\nheader = \"Expect:\"\ndata-binary = " + curlQuote("@" + _tmpDir.file("request"));
 		}
 
 		int ec = runCurl(config, breakable);
-		remove((_tmpDir + "/request").c_str());
+		remove(_tmpDir.file("request").c_str());
 		if (breakable && interrupted())
 			throw ServerException("interrupted", 0, false);
 		if (ec == 127)
 			throw ServerException("the program curl is needed for the connection to a CMPL server, please install it", 0, false);
 		if (ec != 0) {
-			string msg = StringStore::lrTrim(readFile(_tmpDir + "/error"));
+			string msg = StringStore::lrTrim(readFile(_tmpDir.file("error")));
 			if (msg.compare(0, 6, "curl: ") == 0)
 				msg = msg.substr(6);
 			// 3, 60 etc.: wrong url or certificate, this does not change by itself
@@ -540,7 +520,7 @@ namespace cmpl
 
 		// the last status line counts, a proxy or "100 Continue" can cause others before it
 		int code = 0;
-		istringstream header(readFile(_tmpDir + "/header"));
+		istringstream header(readFile(_tmpDir.file("header")));
 		string line;
 		while (getline(header, line)) {
 			if (line.compare(0, 5, "HTTP/") == 0 && line.find(' ') != string::npos)
@@ -550,7 +530,7 @@ namespace cmpl
 		JsonValue res;
 		bool json = true;
 		try {
-			res = JsonValue::parse(readFile(_tmpDir + "/answer"));
+			res = JsonValue::parse(readFile(_tmpDir.file("answer")));
 		}
 		catch (runtime_error&) {
 			json = false;

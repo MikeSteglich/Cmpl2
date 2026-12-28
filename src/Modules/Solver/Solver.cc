@@ -46,7 +46,6 @@
     #include <fcntl.h>
 #else
     #include <unistd.h>
-    #include <csignal>
     #include <sys/wait.h>
 #endif
 
@@ -57,50 +56,6 @@ namespace cmpl
 
 // name of the Cmpl solver option file with the solvers and their binaries
 #define SOLVER_OPT_FILE     "cmpl.opt"
-
-#if !defined(_WIN32) && !defined(WIN32)
-namespace {
-
-    // pid (== process group id, see solve()) of the currently running solver child process, or 0 if none is running
-    volatile sig_atomic_t g_runningSolverPgid = 0;
-
-    // forwards the signal that just hit this (cmpl) process to the whole process group of the
-    // solver child (covering the shell and anything it may have spawned), then restores the
-    // default disposition and re-raises the signal so this process terminates the normal way
-    void forwardSignalToSolverAndReraise(int sig) {
-        if (g_runningSolverPgid > 0)
-            killpg((pid_t) g_runningSolverPgid, sig);
-
-        signal(sig, SIG_DFL);
-        raise(sig);
-    }
-
-    void installSolverSignalHandlers() {
-        signal(SIGINT, forwardSignalToSolverAndReraise);
-        signal(SIGTERM, forwardSignalToSolverAndReraise);
-        signal(SIGHUP, forwardSignalToSolverAndReraise);
-    }
-
-    void restoreSolverSignalHandlers() {
-        signal(SIGINT, SIG_DFL);
-        signal(SIGTERM, SIG_DFL);
-        signal(SIGHUP, SIG_DFL);
-    }
-
-    // RAII guard: while alive, SIGINT/SIGTERM/SIGHUP hitting this process are forwarded to "pgid"
-    struct SolverSignalGuard {
-        explicit SolverSignalGuard(pid_t pgid) {
-            g_runningSolverPgid = pgid;
-            installSolverSignalHandlers();
-        }
-        ~SolverSignalGuard() {
-            g_runningSolverPgid = 0;
-            restoreSolverSignalHandlers();
-        }
-    };
-
-}
-#endif
 
 /**
  * @brief initialize modul, to call immediately after the constructor.
@@ -114,19 +69,6 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
 
     _solverName="HIGHS";
     _solverBinName = "";
-
-#ifdef _WIN32
-    _instanceBaseName = FileBase::getTmpPath()+FileBase::getTmpFileName("_cmpl_",100000);
-
-#else
-    char tmpFilename[L_tmpnam];
-    std::tmpnam(tmpFilename);
-    _instanceBaseName = tmpFilename;
-#endif
-
-    _instanceFileName = _instanceBaseName+".mps";
-    _instanceSolName = _instanceBaseName+".sol";
-    _instanceCmdName = _instanceBaseName+".cmd";
 
     _solverCmdLine="";
 
@@ -371,7 +313,12 @@ bool Solver::isImplemented(string solverName){
  * @brief writes the generated Mps into the tmp folder (or nl file, if the model is general nonlinear)
  */
 void Solver::writeInstanceFile(string opts) {
-    deleteTmpFiles();
+    if (!_tmpDir.create(true))
+        _ctrl->errHandler().internalError("Cannot create a directory for temporary files");
+
+    _instanceFileName = _tmpDir.file("instance.mps");
+    _instanceSolName = _tmpDir.file("instance.sol");
+    _instanceCmdName = _tmpDir.file("instance.cmd");
 
     GET_DATA(OptModel,om);
     bool nl = om->nonLinear();
@@ -379,12 +326,12 @@ void Solver::writeInstanceFile(string opts) {
         _ctrl->errHandler().internalError( _ctrl->printBuffer("%s cannot solve a general nonlinear model, please use a solver for nonlinear models (e.g. -solver scip)", _solverName.c_str()) );
 
     if (nl)
-        _instanceFileName = _instanceBaseName+".nl";
+        _instanceFileName = _tmpDir.file("instance.nl");   // creates also files with names: .col and .row
 
     CmdLineOptList clOpts;
     PositionInfo pos(POSITION_TYPE_DESCR, "(internal)");
 
-    opts += _ctrl->printBuffer((nl ? " -nls %s" : " -fms %s"), _instanceFileName.c_str());
+    opts += _ctrl->printBuffer((nl ? " -nls \"%s\"" : " -fms \"%s\""), _instanceFileName.c_str());
 
     if (_isSilent)
         opts += "  -silent";
@@ -409,21 +356,7 @@ void Solver::writeInstanceFile(string opts) {
  * @brief deletes all generated files in the tmp folder
  */
 void Solver::deleteTmpFiles() {
-    if (FileBase::exists(_instanceFileName))
-        remove(_instanceFileName.c_str());
-
-    // files with names for nl file
-    for (const char *ext : { ".col", ".row" }) {
-        string nameFile = _instanceBaseName+ext;
-        if (FileBase::exists(nameFile))
-            remove(nameFile.c_str());
-    }
-
-    if (FileBase::exists(_instanceSolName))
-        remove(_instanceSolName.c_str());
-
-    if (FileBase::exists(_instanceCmdName))
-        remove(_instanceCmdName.c_str());
+    _tmpDir.remove();
 }
 
 /**
@@ -555,6 +488,7 @@ int Solver::solve() {
         // reason, Windows closes hJob and (because of KILL_ON_JOB_CLOSE) kills the solver
         if (hJob)
             AssignProcessToJobObject(hJob, pi.hProcess);
+        TmpDir::setProcessGroup(hJob);
 
         FILE* pipe = _fdopen(_open_osfhandle((intptr_t) hReadPipe, _O_RDONLY), "r");
 
@@ -579,6 +513,7 @@ int Solver::solve() {
 
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
+        TmpDir::setProcessGroup(NULL);
         if (hJob)
             CloseHandle(hJob);
 
@@ -592,9 +527,12 @@ int Solver::solve() {
             _ctrl->errHandler().internalError(_ctrl->printBuffer("Cannot execute solver '%s'", _solverName.c_str()));
         }
 
+        // a signal must not arrive before the solver is known to the handler
+        TmpDir::blockSignals(true);
         pid_t pid = fork();
 
         if (pid < 0) {
+            TmpDir::blockSignals(false);
             close(pipeFd[0]);
             close(pipeFd[1]);
             _ctrl->errHandler().internalError(_ctrl->printBuffer("Cannot execute solver '%s'", _solverName.c_str()));
@@ -602,19 +540,23 @@ int Solver::solve() {
 
         if (pid == 0) {
             setpgid(0, 0);
+            TmpDir::resetSignals();
+            TmpDir::blockSignals(false);
 
             close(pipeFd[0]);
             dup2(pipeFd[1], STDOUT_FILENO);
             close(pipeFd[1]);
 
-            execl("/bin/sh", "sh", "-c", _solverCmdLine.c_str(), (char*) NULL);
+            // the solver replaces the shell, so it is a direct child whose end can be awaited after a signal
+            execl("/bin/sh", "sh", "-c", ("exec " + _solverCmdLine).c_str(), (char*) NULL);
             _exit(127);
         }
 
         setpgid(pid, pid); // also called by parent to avoid a race with the child's own setpgid()
         close(pipeFd[1]);
 
-        SolverSignalGuard solverSignalGuard(pid);
+        TmpDir::setProcessGroup(pid);
+        TmpDir::blockSignals(false);
 
         FILE* pipe = fdopen(pipeFd[0], "r");
 
@@ -632,11 +574,13 @@ int Solver::solve() {
         fclose(pipe);
 
         int status = 0;
-        if (waitpid(pid, &status, 0) == -1) {
+        pid_t waitRes = waitpid(pid, &status, 0);
+        TmpDir::setProcessGroup(0);
+        if (waitRes == -1) {
             _ctrl->errHandler().internalError(_ctrl->printBuffer("Solver '%s' finished with failures", _solverName.c_str()));
         }
 
-        ret = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        ret = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1);     // like the shell
 
 #endif
 

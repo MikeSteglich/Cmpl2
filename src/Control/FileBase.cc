@@ -33,7 +33,6 @@
 
 
 #include <cstdlib>
-#include <ctime>
 
 
 namespace cmpl
@@ -181,54 +180,6 @@ namespace cmpl
                 res += *file;
             return res;
         }
-    }
-
-
-    string FileBase::getTmpPath() {
-
-        char *tmpP;
-        string tmpPath;
-
-        tmpP=getenv("TMPDIR");
-
-        if (tmpP==NULL) {
-            tmpP=getenv("TEMP");
-            if (tmpP==NULL) {
-                tmpP=getenv("TMP");
-                if (tmpP==NULL) {
-                    tmpP=getenv("TEMPDIR");
-                    if (tmpP==NULL) {
-                         tmpP=getenv("XDG_RUNTIME_DIR");
-                    }
-                }
-            }
-        }
-
-        if (tmpP==NULL)
-             tmpPath="";
-        else {
-            if (StringStore::contains(tmpP,"/") && !StringStore::stringEndsWith(tmpP,"/"))
-                tmpPath=string(tmpP)+"/";
-            else {
-                if (StringStore::contains(tmpP,"\\") && !StringStore::stringEndsWith(tmpP,"\\"))
-                    tmpPath=string(tmpP)+"\\";
-                else
-                    tmpPath=tmpP;
-            }
-        }
-
-        return tmpPath;
-
-    }
-
-    string FileBase::getTmpFileName(const string& startStr, const int maxNr)  {
-        string tmpStr=startStr;
-
-        srand(time(0));
-        int i=rand()%maxNr+1;
-        tmpStr+=to_string(i);
-
-        return tmpStr;
     }
 
 

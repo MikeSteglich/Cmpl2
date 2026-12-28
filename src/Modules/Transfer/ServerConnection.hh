@@ -37,6 +37,8 @@
 #include <string>
 #include <vector>
 
+#include "../../Control/TmpDir.hh"
+
 using namespace std;
 
 
@@ -140,7 +142,7 @@ namespace cmpl
 	private:
 		string _url;							///< url of the server without / at the end
 		string _key;							///< API key / empty: none
-		string _tmpDir;							///< private directory for requests and answers
+		TmpDir _tmpDir;							///< private directory for requests and answers
 
 	public:
 		/**

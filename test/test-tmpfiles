@@ -1,0 +1,75 @@
+#!/bin/bash
+# Test whether cmpl deletes its temporary files, also after an error, a signal and a killed run (Linux, macOS)
+# usage: ./test-tmpfiles [solver]          default: highs
+
+CMPL=../bin/cmpl
+SOLVER=${1:-highs}
+WORK=$(mktemp -d /tmp/cmpl-test.XXXXXX) || exit 1
+export TMPDIR="$WORK/tmp"
+mkdir "$TMPDIR"
+ERG=0
+
+check() {   # name, expected number of directories
+	n=$(ls "$TMPDIR" | wc -l)
+	if [ "$n" -eq "$2" ]; then echo "$1 : OK"; else echo "$1 : $n directories instead of $2 in $TMPDIR"; ERG=1; fi
+}
+
+waitForDir() {   # number of directories
+	for i in $(seq 100); do [ "$(ls "$TMPDIR" | wc -l)" -ge "$1" ] && break; sleep 0.1; done
+	sleep 1
+}
+
+printf 'var: x: real[0..5];\nobj: x->max;\ncon: x<=3;\n' > "$WORK/small.cmpl"
+
+# a market split problem, needs much more time than this test
+awk 'BEGIN {
+	srand(3); m=5; n=45;
+	for (i=1; i<=m; i++) { s=0; r=""; for (j=1; j<=n; j++) { v=1+int(99*rand()); s+=v; r=r (j>1?",":"") v } a=a (i>1?",":"") "(" r ")"; b=b (i>1?",":"") int(s/2) }
+	print "par: m:=1.." m "; n:=1.." n "; a[m,n]:=(" a "); b[m]:=(" b ");"
+	print "var: x[n]: binary; s[m]: real[0..]; t[m]: real[0..];"
+	print "obj: sum{i in m: s[i]+t[i]}->min;"
+	print "con: { i in m: sum{j in n: a[i,j]*x[j]} + s[i]-t[i] = b[i]; }" }' > "$WORK/hard.cmpl"
+
+$CMPL "$WORK/small.cmpl" -solver $SOLVER >/dev/null 2>&1
+check "normal run" 0
+
+$CMPL "$WORK/small.cmpl" -solver $SOLVER -opt $SOLVER no_such_option=1 >/dev/null 2>&1
+check "wrong solver option" 0
+
+for sig in TERM HUP; do
+	$CMPL "$WORK/hard.cmpl" -solver $SOLVER >/dev/null 2>&1 &
+	waitForDir 1
+	check "running" 1
+	kill -$sig $!
+	wait $! 2>/dev/null
+	check "signal $sig" 0
+done
+
+# Ctrl-C: bash ignores SIGINT for background processes only without job control
+set -m
+$CMPL "$WORK/hard.cmpl" -solver $SOLVER >/dev/null 2>&1 &
+waitForDir 1
+kill -INT -$!
+wait $! 2>/dev/null
+check "signal INT" 0
+
+$CMPL "$WORK/hard.cmpl" -solver $SOLVER >/dev/null 2>&1 &
+KILLED=$!
+waitForDir 1
+$CMPL "$WORK/hard.cmpl" -solver $SOLVER >/dev/null 2>&1 &
+RUNNING=$!
+waitForDir 2
+kill -KILL $KILLED
+wait $KILLED 2>/dev/null
+check "killed run" 2
+$CMPL "$WORK/small.cmpl" -solver $SOLVER >/dev/null 2>&1
+check "next run, other one still running" 1
+kill $RUNNING
+wait $RUNNING 2>/dev/null
+check "end of the other one" 0
+
+# the solver of the killed run is still working
+pkill -KILL -f "$TMPDIR/cmpl-run-"
+
+[ "$ERG" = 0 ] && rm -r "$WORK"
+exit $ERG

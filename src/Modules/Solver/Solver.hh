@@ -32,6 +32,7 @@
 
 
 #include "../../Control/ModuleBase.hh"
+#include "../../Control/TmpDir.hh"
 #include "../../CommonData/OptModel.hh"
 
 
@@ -127,7 +128,7 @@ protected:
 
     vector <string> _implementedSolvers;
 
-    string _instanceBaseName;
+    TmpDir _tmpDir;                     ///< directory for the following files
     string _instanceFileName;
     string _instanceSolName;
     string _instanceCmdName;
@@ -199,7 +200,7 @@ protected:
     int solve();
 
     /**
-     * @brief deletes all generated files in the tmp folder
+     * @brief deletes the tmp folder with all generated files
      */
     void deleteTmpFiles();
 

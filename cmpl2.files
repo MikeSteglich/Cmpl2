@@ -135,6 +135,8 @@ src/Control/ExtensionModule.cc
 src/Control/ExtensionModule.hh
 src/Control/FileBase.cc
 src/Control/FileBase.hh
+src/Control/TmpDir.cc
+src/Control/TmpDir.hh
 src/Control/LocationInfo.cc
 src/Control/LocationInfo.hh
 src/Control/MainControl.cc

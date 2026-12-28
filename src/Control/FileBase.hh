@@ -259,10 +259,6 @@ namespace cmpl
         static string replFileInPath(string *path, string *file, char ps);
 
 
-        static string getTmpPath();
-
-        static string getTmpFileName(const string& startStr, const int maxNr ) ;
-
         static bool exists(const string& fileName);
     };
 
