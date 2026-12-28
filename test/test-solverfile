@@ -1,0 +1,38 @@
+#!/bin/bash
+# Test of the solver option file of the user (~/.cmpl/solvers): CBC is specified there in several ways (Linux, macOS)
+# usage: ./test-solverfile <path of cbc>          the own ~/.cmpl is not touched
+
+CMPL=../bin/cmpl
+CBC=${1:-$(command -v cbc)}
+[ -x "$CBC" ] || { echo "usage: ./test-solverfile <path of cbc>"; exit 1; }
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/cmpl-test.XXXXXX") || exit 1
+export HOME="$WORK/home"
+unset CMPL_SOLVERS
+mkdir -p "$HOME/.cmpl" "$WORK/my solvers"
+ln -s "$CBC" "$WORK/my solvers/cbc"
+ln -s "$CBC" "$HOME/cbc"
+printf 'var: x: integer[0..5];\nobj: x->max;\ncon: 2*x<=7;\n' > "$WORK/m.cmpl"
+ERG=0
+
+check() {   # name, content of the file, expected text in the output, solver
+	printf "$2" > "$HOME/.cmpl/solvers"
+	if $CMPL "$WORK/m.cmpl" -solver ${4:-cbc} 2>&1 | grep -q -- "$3"; then echo "$1 : OK"; else echo "$1 : '$3' is missing in the output"; ERG=1; fi
+}
+
+SOLVED="Solver name  *CBC"
+check "path with spaces" "# comment\n\ncbc  $WORK/my solvers/cbc\n" "$SOLVED"
+check "quotation marks, BOM and CRLF" "\xef\xbb\xbfCBC\t\"$WORK/my solvers/cbc\"\r\n" "$SOLVED"
+check "home directory" "CBC ~/cbc\n" "$SOLVED"
+check "last line counts" "CBC /missing/cbc\nCBC $CBC\n" "$SOLVED"
+check "missing file" "CBC /missing/cbc\n" "file does not exist: '/missing/cbc' (specified in $HOME/.cmpl/solvers)"
+check "folder" "CBC $WORK/my solvers\n" "this is a folder"
+check "not executable" "CBC $WORK/m.cmpl\n" "file is not executable"
+check "relative path" "CBC bin/cbc\n" "line 1: path for solver CBC has to be absolute"
+check "missing path" "CBC\n" "line 1: path for solver CBC is missing"
+check "unknown solver" "FOO $CBC\n" "line 1: unknown solver 'FOO'" highs
+check "other solvers without entry" "CBC $CBC\n" "Solver name  *HIGHS" highs
+CMPL_SOLVERS= check "file switched off" "CBC /missing/cbc\n" "cannot be used\|Solver name"
+if CMPL_SOLVERS= $CMPL "$WORK/m.cmpl" -solver cbc 2>&1 | grep -q "/missing"; then echo "file switched off : the file is used"; ERG=1; fi
+
+rm -r "$WORK"
+exit $ERG

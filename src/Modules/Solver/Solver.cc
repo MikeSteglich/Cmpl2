@@ -40,6 +40,8 @@
 #include <cstdio>
 #include <vector>
 
+#include <sys/stat.h>
+
 #if defined(_WIN32) || defined(WIN32)
     #include <windows.h>
     #include <io.h>
@@ -56,6 +58,15 @@ namespace cmpl
 
 // name of the Cmpl solver option file with the solvers and their binaries
 #define SOLVER_OPT_FILE     "cmpl.opt"
+
+// solver option file of the user within the home directory, its entries precede the entries of the Cmpl solver option file
+#define SOLVER_USER_FILE    "/.cmpl/solvers"
+
+// environment variable with another name for the solver option file of the user (empty: no such file is used, e.g. on a server)
+#define SOLVER_USER_FILE_ENV    "CMPL_SOLVERS"
+
+// solvers which can be specified in the solver option file of the user
+static const char *userSolvers[] = { "HIGHS", "SCIP", "CBC", "GLPK", "CPLEX", "GUROBI", NULL };
 
 /**
  * @brief initialize modul, to call immediately after the constructor.
@@ -223,21 +234,26 @@ void Solver::usage(ostream& s)
     s << "  -solver-threads <n>                        number of threads used by the solver, only for HiGHS and SCIP" << endl;
     s << "                                             (n>1: HiGHS with parallel search, SCIP with concurrent solving)" << endl;
     s << "                                             (default: no parallel search and no concurrent solving)" << endl;
+    s << "                                             (programs of own solvers are specified in ~/.cmpl/solvers" << endl;
+    s << "                                              with one line <solverName> <path> per solver)" << endl;
 }
 
 
 /**
-* @brief reads the Cmpl solver option file
+* @brief reads the Cmpl solver option file and the solver option file of the user
 */
 void Solver::readOptFile() {
     string fileName(fullName(_ctrl, _optFileName));
 
     try {
-        readSolverPaths(_ctrl, _data, fileName, _implementedSolvers, _solverBinNames);
+        readSolverPaths(_ctrl, _data, fileName, _solverBins);
     }
     catch (FileException& e) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("%s: option file '%s'", e.what(), fileName.c_str()) ,&e);
     }
+
+    // problems are reported in setBinFullName(), so only by the module of the used solver
+    readUserSolverPaths(_solverBins, _userFileProblems);
 }
 
 /**
@@ -245,59 +261,185 @@ void Solver::readOptFile() {
  * @param ctrl      main object
  * @param data      data object
  * @param fileName  full name of the option file
- * @param names     return of the solver names
- * @param paths     return of the path for each solver name
+ * @param bins      return of the binary for each solver name
  */
-void Solver::readSolverPaths(MainControl *ctrl, MainData *data, string fileName, vector<string>& names, map<string,string>& paths) {
+void Solver::readSolverPaths(MainControl *ctrl, MainData *data, string fileName, map<string,SolverBin>& bins) {
     FileInput inFile;
     inFile.setFile(data, IO_MODE_FILE, &fileName, NULL, true);
     istream *inStr = inFile.open();
 
     string lineStr;
     while (getline(*inStr, lineStr)) {
-        if (!StringStore::startsWith(StringStore::lTrim(lineStr),"#") && (!StringStore::lrTrim(lineStr).empty())) {
+        lineStr = StringStore::lrTrim(lineStr);
+        if (lineStr.empty() || lineStr[0] == '#')
+            continue;
 
-            string solver, solverPath;
-            getSolverNamePath(ctrl, lineStr, solver ,solverPath);
-            solver=StringStore::upperCase(solver);
+        string solver;
+        SolverBin bin;
+        if (!getSolverNamePath(lineStr, solver, bin.path))
+            ctrl->errHandler().internalError(ctrl->printBuffer("Internal error in cmpl.opt for entry <'%s'>", lineStr.c_str())  );
 
-            names.push_back(solver);
-            paths[solver]=solverPath;
-        }
+        bin.path = fullName(ctrl, bin.path);
+        bin.user = false;
+        bins[solver] = bin;
     }
     inFile.close();
 }
 
 /**
- * @brief Returns true if the solver is listed in the Cmpl solver option file and its binary exists
+ * @brief reads solver names (upper case) and pathes from the solver option file of the user, if there is one
+ * @param bins      the binaries specified by the user are inserted here, they replace already existing entries
+ * @param problems  return of messages about wrong lines, these lines are ignored
+ */
+void Solver::readUserSolverPaths(map<string,SolverBin>& bins, vector<string>& problems) {
+    string fileName = userFileName();
+    if (fileName.empty())
+        return;
+
+    ifstream f(fileName.c_str());
+    string lineStr;
+    for (int lineNr = 1; getline(f, lineStr); lineNr++) {
+        // byte order mark written by some editors
+        if (lineNr == 1 && StringStore::startsWith(lineStr, "\xEF\xBB\xBF"))
+            lineStr.erase(0, 3);
+
+        lineStr = StringStore::lrTrim(lineStr);
+        if (lineStr.empty() || lineStr[0] == '#')
+            continue;
+
+        string solver, problem;
+        SolverBin bin;
+        bool hasPath = getSolverNamePath(lineStr, solver, bin.path);
+
+        const char **known = userSolvers;
+        while (*known && solver != *known)
+            known++;
+
+        if (!*known)
+            problem = "unknown solver '" + solver + "'";
+        else if (!hasPath)
+            problem = "path for solver " + solver + " is missing";
+        else {
+            if (bin.path[0] == '~' && bin.path.size() > 1 && (bin.path[1] == '/' || bin.path[1] == '\\'))
+                bin.path = homeDir() + bin.path.substr(1);
+            if (!isAbsolute(bin.path))
+                problem = "path for solver " + solver + " has to be absolute or to start with ~/";
+        }
+
+        if (!problem.empty()) {
+            problems.push_back(fileName + ", line " + to_string(lineNr) + ": " + problem + ", the line is ignored");
+            continue;
+        }
+
+        bin.user = true;
+        bins[solver] = bin;
+    }
+}
+
+/**
+ * @brief get full name of the solver option file of the user / empty: no such file is used
+ */
+string Solver::userFileName() {
+    const char *fn = getenv(SOLVER_USER_FILE_ENV);
+    if (fn)
+        return fn;
+
+    string home = homeDir();
+    return (home.empty() ? home : home + SOLVER_USER_FILE);
+}
+
+/**
+ * @brief get home directory of the user / empty: not known
+ */
+string Solver::homeDir() {
+#if defined(_WIN32) || defined(WIN32)
+    const char *home = getenv("USERPROFILE");
+#else
+    const char *home = getenv("HOME");
+#endif
+    return (home ? home : "");
+}
+
+/**
+ * @brief get whether a file name contains the full path
+ */
+bool Solver::isAbsolute(const string& name) {
+#if defined(_WIN32) || defined(WIN32)
+    return ((name.size() > 2 && name[1] == ':' && (name[2] == '\\' || name[2] == '/')) || StringStore::startsWith(name, "\\\\"));
+#else
+    return (!name.empty() && name[0] == '/');
+#endif
+}
+
+/**
+ * @brief checks whether a file can be the binary of a solver
+ * @param path      full name of the file
+ * @return          reason why it cannot be executed / empty: file is ok
+ */
+string Solver::binProblem(const string& path) {
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0)
+        return "file does not exist";
+    if ((st.st_mode & S_IFMT) == S_IFDIR)
+        return "this is a folder, but the program itself is needed";
+#if !defined(_WIN32) && !defined(WIN32)
+    if (access(path.c_str(), X_OK) != 0)
+        return "file is not executable";
+#endif
+    return "";
+}
+
+/**
+ * @brief Returns true if the solver is listed in the Cmpl solver option file and its binary exists, or if it is specified by the user
  * @param ctrl          main object
  * @param data          data object
  * @param solverName    solver to be checked (upper case)
  */
 bool Solver::isAvailable(MainControl *ctrl, MainData *data, const string& solverName) {
-    vector<string> names;
-    map<string,string> paths;
+    map<string,SolverBin> bins;
+    vector<string> problems;
 
     try {
-        readSolverPaths(ctrl, data, fullName(ctrl, SOLVER_OPT_FILE), names, paths);
+        readSolverPaths(ctrl, data, fullName(ctrl, SOLVER_OPT_FILE), bins);
     }
     catch (FileException&) {
         return false;
     }
+    readUserSolverPaths(bins, problems);
 
-    map<string,string>::iterator it = paths.find(solverName);
-    return (it != paths.end() && FileBase::exists(fullName(ctrl, it->second)));
+    map<string,SolverBin>::iterator it = bins.find(solverName);
+    if (it == bins.end())
+        return false;
+
+    // a wrong path specified by the user has to lead to an error message and not to another solver
+    return (it->second.user || binProblem(it->second.path).empty());
 }
 
 /**
- * @brief sets the full path to the solver binary
+ * @brief sets the full path to the solver binary and checks whether it can be executed
  */
 void Solver::setBinFullName(){
+    LocationInfo loc(PositionInfo(POSITION_TYPE_DESCR, "(solver)"));
+    for (size_t i = 0; i < _userFileProblems.size(); i++)
+        _ctrl->errHandler().error(ERROR_LVL_WARN, _userFileProblems[i].c_str(), loc);
+
     if (!isImplemented(_solverName))
         _ctrl->errHandler().internalError( _ctrl->printBuffer("Solver '%s' is not supported", _solverName.c_str()) );
 
-    _solverBinName=_solverBinNames[_solverName];
-    replaceFullBinName();
+    const SolverBin& bin = _solverBins[_solverName];
+    _solverBinName = bin.path;
+
+    string problem = binProblem(bin.path);
+    if (problem.empty())
+        return;
+
+    string msg = "Solver " + _solverName + " cannot be used, " + problem + ": '" + bin.path + "'";
+    string userFile = userFileName();
+    if (bin.user)
+        msg += " (specified in " + userFile + ")";
+    else if (!userFile.empty())
+        msg += ". If the solver is installed elsewhere, specify its program in " + userFile + " with the line: " + _solverName + " <path>";
+    _ctrl->errHandler().internalError(msg.c_str());
 }
 
 /**
@@ -306,7 +448,7 @@ void Solver::setBinFullName(){
  * @return
  */
 bool Solver::isImplemented(string solverName){
-    return (find(_implementedSolvers.begin(), _implementedSolvers.end(), solverName) != _implementedSolvers.end() );
+    return (_solverBins.find(solverName) != _solverBins.end());
 }
 
 /**
@@ -360,13 +502,6 @@ void Solver::deleteTmpFiles() {
 }
 
 /**
- * @brief Neccessary to setting up the binary
- */
-void Solver::replaceFullBinName() {
-    _solverBinName = fullName(_ctrl, _solverBinName);
-}
-
-/**
  * @brief get full name of a file given relative to the directory of the cmpl binary
  */
 string Solver::fullName(MainControl *ctrl, string name) {
@@ -412,11 +547,6 @@ int Solver::solve() {
     int buffSize = 1024;
     char buffer[buffSize];
     int ret;
-
-    //cout << _solverBinName << endl;
-    if (!FileBase::exists(_solverBinName)) {
-        _ctrl->errHandler().internalError( _ctrl->printBuffer("Binary for solver %s does not exist: '%s'", _solverName.c_str(), _solverBinName.c_str()) );
-    }
 
     if (_solverCmdLine.empty()) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, no cmd line for solver '%s' specified", _solverName.c_str())  );
@@ -588,20 +718,31 @@ int Solver::solve() {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("Solver '%s' finished with failures: %s", _solverName.c_str(), e.what()));
     }
 
+#if !defined(_WIN32) && !defined(WIN32)
+    // exit codes of the shell: program cannot be executed or is not found
+    if (ret == 126 || ret == 127)
+        _ctrl->errHandler().internalError(_ctrl->printBuffer("Program of solver %s cannot be started: '%s'", _solverName.c_str(), _solverBinName.c_str()));
+#endif
+
     return ret;
 }
 
-void Solver::getSolverNamePath(MainControl *ctrl, const string& str, string& name, string& path) {
-    size_t pos = str.find_first_of(WHITE_SPACES);
+/**
+ * @brief splits a line of a solver option file: name of the solver, white spaces and path, which can contain spaces
+ * @param line      line without white spaces at begin and end
+ * @param name      return of the name in upper case
+ * @param path      return of the path, without quotation marks around it
+ * @return          false if the path is missing
+ */
+bool Solver::getSolverNamePath(const string& line, string& name, string& path) {
+    size_t pos = line.find_first_of(WHITE_SPACES);
+    name = StringStore::upperCase(line.substr(0, pos));
+    path = (pos == string::npos ? "" : StringStore::lrTrim(line.substr(pos)));
 
-    if (pos==std::string::npos)
-        ctrl->errHandler().internalError(ctrl->printBuffer("Internal error in cmpl.opt for entry <'%s'>", str.c_str())  );
+    if (path.size() > 1 && path[0] == '"' && path[path.size() - 1] == '"')
+        path = path.substr(1, path.size() - 2);
 
-    name = str.substr(0,pos);
-    path = str.substr(pos+1);
-
-    name = StringStore::lrTrim(name);
-    path =StringStore::lrTrim(path);
+    return !path.empty();
 }
 
 

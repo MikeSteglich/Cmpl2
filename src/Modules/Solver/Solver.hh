@@ -86,7 +86,7 @@ public:
     bool isImplemented(string SolverName);
 
     /**
-     * @brief Returns true if the solver is listed in the Cmpl solver option file and its binary exists
+     * @brief Returns true if the solver is listed in the Cmpl solver option file and its binary exists, or if it is specified by the user
      * @param ctrl          main object
      * @param data          data object
      * @param solverName    solver to be checked (upper case)
@@ -119,14 +119,19 @@ protected:
 protected:
     //bool _isActive;
 
+    /** binary of a solver */
+    struct SolverBin {
+        string path;                    ///< full name
+        bool user;                      ///< specified in the solver option file of the user
+    };
+
     string _solverModule;
 
     string _solverName;
-    map<string,string>   _solverBinNames;
+    map<string,SolverBin> _solverBins;  ///< binaries of all known solvers (names in upper case)
+    vector<string> _userFileProblems;   ///< messages about wrong lines in the solver option file of the user
     string _solverBinName;
     //int _solverStatus;
-
-    vector <string> _implementedSolvers;
 
     TmpDir _tmpDir;                     ///< directory for the following files
     string _instanceFileName;
@@ -157,12 +162,12 @@ protected:
     bool _integerRelaxation;
 
     /**
-     * @brief reads the Cmpl solver option file
+     * @brief reads the Cmpl solver option file and the solver option file of the user
      */
     void readOptFile();
 
     /**
-     * @brief sets the full path to the solver binary
+     * @brief sets the full path to the solver binary and checks whether it can be executed
      */
     void setBinFullName();
 
@@ -204,14 +209,6 @@ protected:
      */
     void deleteTmpFiles();
 
-    /**
-     * @brief Neccessary to setting up the binary
-     */
-    void replaceFullBinName() ;
-
-
-
-
 private:
 
     /**
@@ -219,17 +216,49 @@ private:
      * @param ctrl      main object
      * @param data      data object
      * @param fileName  full name of the option file
-     * @param names     return of the solver names
-     * @param paths     return of the path for each solver name
+     * @param bins      return of the binary for each solver name
      */
-    static void readSolverPaths(MainControl *ctrl, MainData *data, string fileName, vector<string>& names, map<string,string>& paths);
+    static void readSolverPaths(MainControl *ctrl, MainData *data, string fileName, map<string,SolverBin>& bins);
+
+    /**
+     * @brief reads solver names (upper case) and pathes from the solver option file of the user (~/.cmpl/solvers), if there is one
+     * @param bins      the binaries specified by the user are inserted here, they replace already existing entries
+     * @param problems  return of messages about wrong lines, these lines are ignored
+     */
+    static void readUserSolverPaths(map<string,SolverBin>& bins, vector<string>& problems);
+
+    /**
+     * @brief get full name of the solver option file of the user / empty: no such file is used
+     */
+    static string userFileName();
+
+    /**
+     * @brief get home directory of the user / empty: not known
+     */
+    static string homeDir();
+
+    /**
+     * @brief get whether a file name contains the full path
+     */
+    static bool isAbsolute(const string& name);
+
+    /**
+     * @brief checks whether a file can be the binary of a solver
+     * @param path      full name of the file
+     * @return          reason why it cannot be executed / empty: file is ok
+     */
+    static string binProblem(const string& path);
 
     /**
      * @brief get full name of a file given relative to the directory of the cmpl binary
      */
     static string fullName(MainControl *ctrl, string name);
 
-    static void getSolverNamePath(MainControl *ctrl, const string& str, string& name, string& path);
+    /**
+     * @brief splits a line of a solver option file: name of the solver, white spaces and path, which can contain spaces
+     * @return          false if the path is missing
+     */
+    static bool getSolverNamePath(const string& line, string& name, string& path);
 
 
 

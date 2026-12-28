@@ -39,7 +39,7 @@ Cmpl2/                         Windows / Linux
   cmpl | cmpl.bat              Startskript (setzt CMPLHOME)
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
-    cmpl.opt                   Solverpfade, relativ zu bin/
+    cmpl.opt                   Solverpfade, relativ zu bin/ (eigene Solver des Nutzers: ~/.cmpl/solvers)
     modules.opt solversel.opt cmplstd.cmpl gurobiCmpl* manual
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
