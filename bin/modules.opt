@@ -128,8 +128,12 @@ serverWoPreComp 			run cmpl on CmplServer without precompiler  (default)
 # checks the syntax of cmpl input, but don't execute it
 check-only		check only syntax of the cmpl input file
 	compatSymbols
+	mathFunctions
+	inputFunctions
+	classFunctions
 	externDataFile
 	externXlsDataFile
+	linearSos
 	precompile
 	compile -no-warn-insert-eos -compat-linenamepref -compat-cbsymbols -compat-cbh-assign -check-only
 
