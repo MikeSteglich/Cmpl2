@@ -452,7 +452,7 @@ bool Solver::isImplemented(string solverName){
 }
 
 /**
- * @brief writes the generated Mps into the tmp folder (or nl file, if the model is general nonlinear)
+ * @brief writes the generated Mps into the tmp folder (or a file with nonlinear expressions, if the model is general nonlinear)
  */
 void Solver::writeInstanceFile(string opts) {
     if (!_tmpDir.create(true))
@@ -467,13 +467,14 @@ void Solver::writeInstanceFile(string opts) {
     if (nl && !supportsNonLinear())
         _ctrl->errHandler().internalError( _ctrl->printBuffer("%s cannot solve a general nonlinear model, please use a solver for nonlinear models (e.g. -solver scip)", _solverName.c_str()) );
 
-    if (nl)
+    bool nlFile = (nl && !nonLinearAsMps());
+    if (nlFile)
         _instanceFileName = _tmpDir.file("instance.nl");   // creates also files with names: .col and .row
 
     CmdLineOptList clOpts;
     PositionInfo pos(POSITION_TYPE_DESCR, "(internal)");
 
-    opts += _ctrl->printBuffer((nl ? " -nls \"%s\"" : " -fms \"%s\""), _instanceFileName.c_str());
+    opts += _ctrl->printBuffer((nlFile ? " -nls \"%s\"" : (nl ? " -mps-nls \"%s\"" : " -fms \"%s\"")), _instanceFileName.c_str());
 
     if (_isSilent)
         opts += "  -silent";
@@ -486,7 +487,7 @@ void Solver::writeInstanceFile(string opts) {
     opts += _ctrl->printBuffer(" -add-con-uv!!! %d", _addConForUnusedVar);
 
     clOpts.addOption(opts, pos);
-    _ctrl->runModuleFunc((nl ? "writeNl" : "writeMps"), &clOpts);
+    _ctrl->runModuleFunc((nlFile ? "writeNl" : (nl ? "writeMpsNl" : "writeMps")), &clOpts);
 
     if (!FileBase::exists(_instanceFileName)) {
         _ctrl->errHandler().internalError( _ctrl->printBuffer("Instance file %s does not exist", _instanceFileName.c_str())  );

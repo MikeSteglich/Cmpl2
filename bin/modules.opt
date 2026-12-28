@@ -26,6 +26,7 @@ default			run cmpl with default modules
     interpret
     writeMps
     writeNl
+    writeMpsNl
     writeMatrix
     solverHighs
     solverCbc
@@ -57,6 +58,7 @@ woPreComp			run cmpl with default modules
     interpret
     writeMps
     writeNl
+    writeMpsNl
     writeMatrix
     writeMatrix
     solverHighs

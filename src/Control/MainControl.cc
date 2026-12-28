@@ -783,7 +783,7 @@ namespace cmpl
     {
         // options with the name of a result file, and its standard name
         static const map<string, string> fileOpts({ { "m", IO_FILE_STANDARD_MPS }, { "fm", IO_FILE_STANDARD_MPS },
-                                                    { "nl", IO_FILE_STANDARD_NL }, { "matrix", IO_FILE_STANDARD_MATRIX } });
+                                                    { "nl", IO_FILE_STANDARD_NL }, { "mps-nl", IO_FILE_STANDARD_MPS }, { "matrix", IO_FILE_STANDARD_MATRIX } });
 
         set<string> nowrite = noWriteOptions();
         nowrite.erase("warn-unused");

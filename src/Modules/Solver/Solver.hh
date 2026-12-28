@@ -172,14 +172,19 @@ protected:
     void setBinFullName();
 
     /**
-     * @brief writes the generated Mps into the tmp folder (or nl file, if the model is general nonlinear)
+     * @brief writes the generated Mps into the tmp folder (or a file with nonlinear expressions, if the model is general nonlinear)
      */
     void writeInstanceFile(string opts);
 
     /**
-     * @brief solver can solve general nonlinear models (they are given as nl file)
+     * @brief solver can solve general nonlinear models
      */
     virtual bool supportsNonLinear() const      { return false; }
+
+    /**
+     * @brief general nonlinear models are given to the solver as MPS file with nonlinear expressions / false: as nl file
+     */
+    virtual bool nonLinearAsMps() const         { return false; }
 
     /**
      * @brief highest number of threads which can be specified for the solver by the option -solver-threads / 0: option is not supported for the solver

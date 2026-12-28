@@ -1,0 +1,35 @@
+// all functions for general nonlinear expressions with solver Gurobi (since version 14)
+
+var:
+	x: real[-5..5];
+	z: real[-5..5];
+	k: integer[-9..9];
+	y[1..22]: real[-1000..1000];
+obj:
+	f: x + 3 -> min;
+con:
+	x = 0.7;
+	z = -0.7;
+	k = 3;
+	y[1] = exp(z);
+	y[2] = ln(x);
+	y[3] = lg(x);
+	y[4] = ld(x);
+	y[5] = sin(z);
+	y[6] = cos(z);
+	y[7] = tan(z);
+	y[8] = asin(z);
+	y[9] = acos(z);
+	y[10] = atan(z);
+	y[11] = sinh(z);
+	y[12] = cosh(z);
+	y[13] = tanh(z);
+	y[14] = abs(z);
+	y[15] = abs(x - 3*z);
+	y[16] = sqrt(x);
+	y[17] = x^x;
+	y[18] = 2^z;
+	y[19] = x^2.5;
+	y[20] = x/(z - 1);
+	y[21] = -(x*z)*3 - exp(x)/2 + 4;
+	y[22] = z^3 + x^k;

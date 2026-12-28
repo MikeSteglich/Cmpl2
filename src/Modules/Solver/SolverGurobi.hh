@@ -109,7 +109,14 @@ private:
      */
     virtual void checkSolverOutput(const string& line);
 
+    /**
+     * @brief general nonlinear models are given as MPS file with nonlinear expressions, Gurobi can read it since version 14
+     */
+    virtual bool supportsNonLinear() const      { return true; }
+    virtual bool nonLinearAsMps() const         { return true; }
+
     string _solverError;            ///< first error message of Gurobi / empty: none
+    int _solverVersion;             ///< major version of Gurobi / 0: unknown
 };
 
 

@@ -16,10 +16,18 @@ Alle Modelle werden mit `cmpl <datei>.cmpl` gerechnet. CMPL erkennt sie als nich
 | `10_Gutenberg_Anpassung` | zeitliche und intensitätsmäßige Anpassung | Intensität mal Einsatzzeit | 8400 | Formel und Rastersuche |
 | `11_P_Median_Grosskreis` | kontinuierliches p-Median-Problem mit 15 Orten, p = 2 | Großkreisentfernung mit `sin`, `cos`, `sqrt`, dazu Binärvariablen | 79929,9 | alle 16383 Aufteilungen der Orte |
 
+## Rechnen mit Gurobi
+
+Mit `-solver gurobi` löst CMPL diese Modelle auch mit Gurobi, allgemeine nichtlineare Modelle ab Version 14 von Gurobi.
+
+- Gurobi hört auf, sobald höchstens 0,01 % zum bewiesenen Optimum fehlen. Mit `%opt gurobi MIPGap=0` rechnet es genauer.
+- Mit `%opt gurobi OptimalityTarget=1` sucht Gurobi nur ein lokales Optimum. CMPL meldet dann „locally optimal solution“, wenn Gurobi die Lösung nicht als global optimal erkennt. Das geht nicht mit ganzzahligen Variablen und nicht mit `abs`.
+- Bei `x^y` mit Variablen in Basis und Exponent muss `x` positiv sein.
+
 ## Hinweise zum Modellieren
 
 - **Schranken angeben:** Endliche Unter- und Obergrenzen für die Variablen helfen SCIP. Bei Division, `ln` und ähnlichen Funktionen müssen sie unzulässige Werte ausschließen, zum Beispiel `real[1..5000]` statt `real[0..]`.
 - **Werte sinnvoll skalieren:** SCIP rechnet mit einer Toleranz von etwa 0,000001. Sehr kleine Zielwerte werden dadurch ungenau, siehe `04_Portfolio`.
 - **Lange Rechenzeit:** Mit `%opt scip limits/gap=0.00001` hört SCIP auf, sobald das Optimum bis auf 0,001 % nachgewiesen ist, siehe `03_Losgroessen`. Das Gleichheitszeichen ist nötig, mit einem Leerzeichen wird die Angabe nicht übernommen. CMPL meldet dann „gap limit reached“ statt „optimal solution found“.
 - **Zusätzliche Ungleichungen:** In `11_P_Median_Grosskreis` ändern die Dreiecksungleichungen das Optimum nicht. Mit ihnen ist SCIP nach wenigen Sekunden fertig, ohne sie blieb nach 50 Sekunden eine große Lücke.
-- **Winkel- und Hyperbelfunktionen:** Nicht jede Funktion, die CMPL kennt, kann SCIP lösen. `asin`, `acos` und `atan` werden mit einer Fehlermeldung abgelehnt.
+- **Winkel- und Hyperbelfunktionen:** Nicht jede Funktion, die CMPL kennt, kann SCIP lösen. `asin`, `acos` und `atan` werden mit einer Fehlermeldung abgelehnt. Mit Gurobi sind sie möglich.

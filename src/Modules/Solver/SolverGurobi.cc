@@ -52,6 +52,7 @@ MODULE_CLASS( solverGurobi, SolverGurobi )
 void SolverGurobi::init(MainControl *ctrl, MainData *data, const char *name)
 {
     _solverModule="GUROBI";
+    _solverVersion = 0;
     Solver::init(ctrl, data, name);
  }
 
@@ -127,11 +128,15 @@ void SolverGurobi::run()
         // Gurobi writes a solution with marginals only as json file
         _instanceSolName = _tmpDir.file("instance.json");
         _solverError = "";
+        _solverVersion = 0;
         generateCmdLine();
 
         int ret = solve();
 
         PROTO_OUTL("SolverGurobi: finished solving  and reading solution" << moduleName());
+
+        if ((ret!=0 || !FileBase::exists(_instanceSolName)) && om->nonLinear() && _solverVersion>0 && _solverVersion<14)
+            _ctrl->errHandler().internalError(_ctrl->printBuffer("Gurobi can solve a general nonlinear model only since version 14, but the installed version is %d. Please use a newer version or -solver scip", _solverVersion));
 
         if (ret!=0 || !FileBase::exists(_instanceSolName))
             _ctrl->errHandler().internalError(_ctrl->printBuffer("Gurobi has finished without a result: %s", _solverError.empty() ? "please check the output of Gurobi and that the specified program is gurobi_cl" : _solverError.c_str()));
@@ -145,12 +150,17 @@ void SolverGurobi::run()
 
 
 /**
- * @brief is called for every output line of the solver, keeps the first error message (e.g. about a missing license)
+ * @brief is called for every output line of the solver, keeps the version and the first error message (e.g. about a missing license)
  */
 void SolverGurobi::checkSolverOutput(const string& line) {
     string l = StringStore::lrTrim(line);
     if (_solverError.empty() && StringStore::startsWith(StringStore::upperCase(l), "ERROR"))
         _solverError = l;
+
+    // format: Gurobi Optimizer version 14.0.0 build ...
+    const string versionText = "Gurobi Optimizer version ";
+    if (_solverVersion==0 && StringStore::startsWith(l, versionText))
+        _solverVersion = atoi(l.c_str() + versionText.size());
 }
 
 
@@ -354,9 +364,11 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
 
     sol->setStatus("normal");
 
-    // 2: optimal, 13: suboptimal; without optimality only the solutions of integer models are feasible
+    // 2: optimal, 13: suboptimal, 18: locally optimal; without optimality only the solutions of integer and nonlinear models are feasible
+    // (if there is no feasible solution for such a model, then Gurobi doesn't write the variables)
+    bool isNL = om->nonLinear();
     unsigned long nrOfSolutions = 0;
-    if (!vars.empty() && (isMip || status == 2 || status == 13))
+    if (!vars.empty() && (isMip || isNL || status == 2 || status == 13 || status == 18))
         nrOfSolutions = (_solutionPool && poolObjVals.size() > 1 ? poolObjVals.size() : 1);
     sol->setNrOfSolutions(nrOfSolutions);
     if (nrOfSolutions == 0)
@@ -366,22 +378,27 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, variables are missing in solution file '%s'", _instanceSolName.c_str()));
 
     bool isQP = ( om->modelProp().modelType() == OptModel::ModelType::modelTypeMIQP || om->modelProp().modelType() == OptModel::ModelType::modelTypeQP );
-    LinearModel *lm = om->getRowModel( isQP );
+    LinearModel *lm = (isNL ? (LinearModel *)om->getNLModel() : om->getRowModel( isQP ));
     vector<bool> quadCon = sol->quadraticConstraints(om, lm);
 
-    // Gurobi delivers no marginals for models with quadratic constraints
-    if (sol->hasMarginal() && !vars[0].hasMarginal) {
+    // Gurobi delivers no marginals for models with quadratic constraints or nonlinear expressions
+    if (sol->hasMarginal() && (isNL || !vars[0].hasMarginal)) {
         sol->setHasMarginal(false);
         CmplOutput(cout, "Warning: Gurobi does not show marginals in solution");
     }
+
+    // Gurobi can treat also a nonlinear model without integer variables as integer model (e.g. because of the function abs)
+    bool showInt = (isMip && (!isNL || sol->nrOfIntegerVariables() > 0));
 
     for (unsigned long s=0; s<nrOfSolutions; s++) {
         SingleSolution solution;
         solution.setValue(s < poolObjVals.size() ? poolObjVals[s] : objVal);
         if (s == 0 && status == 2)
-            solution.setStatus(isMip ? "integer optimal solution" : "optimal solution");
+            solution.setStatus(showInt ? "integer optimal solution" : "optimal solution");
+        else if (s == 0 && status == 18)
+            solution.setStatus("locally optimal solution");
         else
-            solution.setStatus(isMip ? "integer feasible solution" : "feasible solution");
+            solution.setStatus(showInt ? "integer feasible solution" : "feasible solution");
 
         for (unsigned long i=0; i<sol->nrOfVariables(); i++) {
             if (s >= vars[i].values.size())
@@ -399,8 +416,9 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
         map<unsigned long, SolutionElement> none;
         solution.completeConstraints(om, sol, lm, none);
 
+        // the constraints of a nonlinear model are written in another order, but there are also no marginals
         unsigned long conIdx = 0;
-        for (size_t i=0; i<cons.size(); i++, conIdx++) {
+        for (size_t i=0; !isNL && i<cons.size(); i++, conIdx++) {
             while (conIdx<quadCon.size() && quadCon[conIdx])
                 conIdx++;
             if (conIdx >= sol->nrOfConstraints())

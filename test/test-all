@@ -26,6 +26,7 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
 	./test-cmpl 09_Beispiel_Steglich.cmpl -fm 09_Beispiel_Steglich.mps  -silent
 	./test-cmpl 10_Beispiel_Rost.cmpl -m 10_Beispiel_Rost.mps -silent
 	./test-cmpl 11a_Nichtlinear.cmpl -nl -silent
+	./test-cmpl 11b_Nichtlinear-Mps.cmpl -mps-nl -silent
 
 	./test-cmpl 22_diet.cmpl -silent 
     ./test-cmpl 23_production-mix.cmpl -silent 
@@ -79,6 +80,7 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
         ./test-cmpl transport-multi-commodity.cmpl -silent -solutionAscii  -display con=f* -solver gurobi
         ./test-cmpl covering-location-gurobi-solutionpool.cmpl -solver gurobi -display solutionPool -silent -solutionCsv
         ./test-cmpl warehouse.cmpl  -solver gurobi -display solutionPool -silent -solution -display nonZeros -solutionAscii
+        ./test-cmpl 11c_Nichtlinear-Gurobi.cmpl -solver gurobi -silent -solutionAscii -display ignoreCons
     fi
 	if [ "$isCplex" = 1 ]; then 
         ./test-cmpl transport-foster-single-source.cmpl  -solver cplex -display solutionPool -silent -solutionAscii -display nonZeros
