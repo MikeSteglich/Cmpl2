@@ -91,6 +91,7 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
         ./test-cmpl 11c_Nichtlinear-Gurobi.cmpl -solver gurobi -silent -solutionAscii -display ignoreCons
     fi
 	if [ "$isCplex" = 1 ]; then 
+        ./test-cmpl 21d_Zielauswahl-Cplex.cmpl -solver cplex -obj f2 -silent -solutionAscii
         ./test-cmpl transport-foster-single-source.cmpl  -solver cplex -display solutionPool -silent -solutionAscii -display nonZeros
     	./test-cmpl covering-location-cplex-solutionpool.cmpl  -solver cplex -display solutionPool -silent -solution-xml
         #./test-cmpl tsp-poland.cmpl -solver cplex -silent -solutionCsv -opt cplex mip/tolerances/mipgap=0.1 -display nonZeros
