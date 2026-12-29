@@ -202,21 +202,13 @@ void SolverHiGHS::readSolFile(Solution* sol) {
     unsigned long lineNr;
     string line;
 
-    bool varSection;
-    bool conSection;
-    bool headerSection;
-
-    unsigned headerLines;
-
     lineNr=0;
-    headerSection=true;
-    conSection=false;
-    varSection=false;
 
     unsigned long varIdx=0;
     unsigned long conIdx=0;
 
-    headerLines=9;
+    // the objective is one of the rows in the solution file: at the same position as in the instance file, without objective at the end
+    const string objRowNr = to_string(sol->objRowPos()+1);
 
     CmplOutput(cout, "Retrieving solution" );
 
@@ -239,7 +231,7 @@ void SolverHiGHS::readSolFile(Solution* sol) {
             StringStore::split(line,solList);
 
 
-            if (headerSection) {
+            if (lineNr<=8) {
 
                 if  ((lineNr==1) and ( solList.size()==0 )) {
                     sol->setNrOfSolutions(0);
@@ -276,16 +268,19 @@ void SolverHiGHS::readSolFile(Solution* sol) {
                     }
 
                 }
-
-                if (lineNr>headerLines) {
-                    headerSection=false;
-                    // without constraints the variables follow directly after the header
-                    conSection=(sol->nrOfConstraints()>0);
-                    varSection=!conSection;
-                }
             }
 
-            if ( conSection || varSection ) {
+            // format of rows and columns: i|j <number> [<status>] <activity> [<marginal>]
+            bool conLine = (lineNr>8 && solList.size()>=3 && solList[0]=="i");
+            bool varLine = (lineNr>8 && solList.size()>=3 && solList[0]=="j");
+
+            if (conLine && solList[1]==objRowNr)
+                continue;
+
+            if ( (conLine && conIdx>=sol->nrOfConstraints()) || (varLine && varIdx>=sol->nrOfVariables()) )
+                _ctrl->errHandler().internalError("Internal error while reading solution file: too many rows or columns" ,NULL);
+
+            if ( conLine || varLine ) {
 
                 SolutionElement solElem;
                 solElem.setMarginal(0);
@@ -317,7 +312,7 @@ void SolverHiGHS::readSolFile(Solution* sol) {
                 solElem.setActivity(activity);
                 solElem.setMarginal(marginal);
 
-                if (conSection) {
+                if (conLine) {
                     solElem.setModelElement(sol->modelConstraint(conIdx));
                     solution.setConstraint(solElem);
                     conIdx++;
@@ -332,19 +327,6 @@ void SolverHiGHS::readSolFile(Solution* sol) {
                     solution.setVariable(solElem);
                     varIdx++;
                 }
-
-                // no "-1" - with 0 constraints it would wrap around (unsigned)
-                if (lineNr>=headerLines+sol->nrOfConstraints()) {
-                    headerSection=false;
-                    varSection=true;
-                    conSection=false;
-                }
-                if (lineNr>=(headerLines+sol->nrOfConstraints()+sol->nrOfVariables())) {
-                    headerSection=false;
-                    varSection=false;
-                    conSection=false;
-                }
-
             }
         }
         sol->setSolution(solution);

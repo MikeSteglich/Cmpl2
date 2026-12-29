@@ -308,6 +308,9 @@ private:
     unsigned long _nrOfIntegerVariables;
     unsigned long _nrOfConstraints;
 
+    /** position of the used objective within the rows of the instance file (from 0) / number of constraints: no objective */
+    unsigned long _objRowPos;
+
     string _solver;
     string _solverLocation;
 
@@ -400,6 +403,12 @@ public:
      * @return      count of the constraints
      */
     inline unsigned long nrOfConstraints() {return _nrOfConstraints;}
+
+    /**
+     * @brief Returns the position of the used objective within the rows of the instance file (from 0),
+     *        that is the number of constraints before it (without objective: number of all constraints)
+     */
+    inline unsigned long objRowPos() {return _objRowPos;}
 
     /**
      * @brief returns the name of the solver
