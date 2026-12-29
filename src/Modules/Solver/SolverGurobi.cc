@@ -371,8 +371,13 @@ void SolverGurobi::readSolFile(Solution* sol,  OptModel* om) {
     if (!vars.empty() && (isMip || isNL || status == 2 || status == 13 || status == 18))
         nrOfSolutions = (_solutionPool && poolObjVals.size() > 1 ? poolObjVals.size() : 1);
     sol->setNrOfSolutions(nrOfSolutions);
-    if (nrOfSolutions == 0)
+    if (nrOfSolutions == 0) {
+        static const map<int, const char *> reasons({ { 3, "infeasible" }, { 4, "infeasible or unbounded" }, { 5, "unbounded" }, { 7, "iteration limit reached" },
+                { 8, "node limit reached" }, { 9, "time limit reached" }, { 11, "interrupted" }, { 12, "numerical difficulties" } });
+        map<int, const char *>::const_iterator it = reasons.find(status);
+        sol->setStatus(it != reasons.end() ? string(it->second) : "status " + to_string(status));
         return;
+    }
 
     if (vars.size() < sol->nrOfVariables())
         _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, variables are missing in solution file '%s'", _instanceSolName.c_str()));

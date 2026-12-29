@@ -157,6 +157,14 @@ namespace cmpl
         bool insOutName(StringStore *sstore, unordered_map<string, unsigned long>& names, const char *prefStd, const char *prefSubs, unsigned& cntSubs, char quote, char rplSp, unsigned mLen);
 
         /**
+         * get the original name and indexes of this element as JSON texts (without the changes made for formatted outputs)
+         * @param sstore            stored string values
+         * @param name              return of name / empty: no name in the value tree
+         * @param index             return of array with the indexes, integers as numbers
+         */
+        void nameAsJson(StringStore *sstore, string& name, string& index) const;
+
+        /**
          * recursive output of name parts of this value tree element to stream
          * @param ostr				stream for output
          * @param sstore			stored string values

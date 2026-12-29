@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Test of the CmplSolution and CmplMessages files (JSON), also against the former XML files (-solution-xml, -cmsg-xml).
+usage: ./test-json [cmpl]"""
+
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+here = os.path.dirname(os.path.abspath(__file__))
+cmpl = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, '..', 'bin', 'cmpl'))
+failed = 0
+
+
+def check(name, ok, *info):
+    global failed
+    if ok:
+        print(name, ': OK')
+    else:
+        failed += 1
+        print(name, ':', *info)
+
+
+def noConstants(c):
+    raise ValueError(c + ' is not JSON')
+
+
+def run(model, *args):
+    """ -> (exit code, solution, messages, solution as XML, messages as XML); None for a file that wasn't written """
+    for f in 's.json', 'm.json', 's.xml', 'm.xml':
+        if os.path.exists(f):
+            os.remove(f)
+    r = subprocess.run([cmpl, model, '-solution', 's.json', '-solution-xml', 's.xml', '-cmsg', 'm.json', '-cmsg-xml', 'm.xml',
+                        *args], capture_output=True, text=True, errors='replace', timeout=100)
+    js = [json.load(open(f, encoding='utf-8'), parse_constant=noConstants) if os.path.exists(f) else None for f in ('s.json', 'm.json')]
+    return r.returncode, *js, *(ET.parse(f).getroot() if os.path.exists(f) else None for f in ('s.xml', 'm.xml'))
+
+
+def same(number, text):
+    """ value of the JSON file is the value of the XML file (6 significant digits) """
+    if number is None:
+        return text in ('NaN', '-') or 'nf' in text.lower()
+    return abs(number - float(text)) <= 1e-5 * max(1, abs(number))
+
+
+def differences(sol, xml):
+    res = []
+    results = xml.findall('solution')
+    if len(results) != len(sol['solutions']):
+        return ['%d solutions instead of %d' % (len(sol['solutions']), len(results))]
+    for s, x in zip(sol['solutions'], results):
+        if s['solverStatus'] != x.get('status') or not same(s['objectiveValue'], x.get('value')):
+            res.append('head of the solution')
+        for kind, group in ('variables', x.find('variables')), ('constraints', x.find('linearConstraints')):
+            elements = list(group) if group is not None else []
+            if [e['name'] for e in s[kind]] != [e.get('name') for e in elements]:
+                res.append('names of the ' + kind)
+                continue
+            for e, y in zip(s[kind], elements):
+                full = e['symbol'] + ('[' + ','.join(map(str, e['index'])) + ']' if e['index'] else '')
+                if full != e['name']:
+                    res.append('%s: symbol and index are %s' % (e['name'], full))
+                if e['type'] != y.get('type'):
+                    res.append('%s: type' % e['name'])
+                for j in 'activity', 'lowerBound', 'upperBound', 'marginal':
+                    if not same(e[j], y.get(j)):
+                        res.append('%s: %s %s instead of %s' % (e['name'], j, e[j], y.get(j)))
+    return res
+
+
+def write(name, text):
+    with open(name, 'w', encoding='utf-8') as f:
+        f.write(text)
+
+
+work = tempfile.mkdtemp(prefix='cmpl-test-')
+try:
+    # the models of this folder: JSON and XML contain the same
+    for f in glob.glob(os.path.join(here, '*')):
+        if os.path.isfile(f):
+            shutil.copy(f, work)
+    os.chdir(work)
+    names = sys.argv[2:] or [n for n in sorted(glob.glob('*.cmpl')) if 'cplex' not in n and 'gurobi' not in n and 'glpk' not in n]
+    solutions = 0
+    for n in names:
+        code, sol, msg, solXml, msgXml = run(n)
+        diff = []
+        if msg is None:
+            diff.append('no messages')
+        elif msgXml is not None and len(msg['messages']) != len(msgXml.findall('.//message')):
+            diff.append('number of messages')
+        if (sol is None) != (solXml is None):
+            diff.append('only one of the solution files')
+        elif sol:
+            solutions += len(sol['solutions'])
+            diff += differences(sol, solXml)
+        check(n, not diff, *diff[:5])
+    check('solutions in the files', solutions > 5 or sys.argv[2:], solutions)
+
+    # result of the solver
+    text = 'variables: x: integer[0..5]; y[1..2]: real[0..];\nobjectives: o: %s ->max;\nconstraints: c: x + sum{i in 1..2: y[i]} <= 7.5;%s\n'
+    for name, obj, con, status, option in (
+            ('optimal', 'x', '', 'optimal', []), ('infeasible', 'x', ' d: x >= 6;', 'infeasible', []),
+            ('infeasible-scip', 'x', ' d: x >= 6;', 'infeasible', ['-solver', 'scip']),
+            ('optimal-scip', 'x', '', 'optimal', ['-solver', 'scip'])):
+        write('t.cmpl', text % (obj, con))
+        _, sol, msg, _, _ = run('t.cmpl', *option)
+        check(name, sol['status'] == status and bool(sol['solutions']) == (status == 'optimal') and sol['solver']['message']
+              and msg['status'] == 'ok', sol)
+    write('t.cmpl', 'variables: x: real[0..];\nobjectives: x->max;\nconstraints: x >= 1;\n')
+    _, sol, _, _, _ = run('t.cmpl')
+    check('unbounded', sol['status'] in ('unbounded', 'infeasibleOrUnbounded') and not sol['solutions'], sol)
+
+    # exact values, null and digits
+    write('t.cmpl', 'variables: x: real[0..]; z["a b","é"]: binary;\nobjectives: 3*x + sum{i in ["a b"]: z[i,"é"]} ->max;\nconstraints: 3*x <= 1;\n')
+    _, sol, _, _, _ = run('t.cmpl')
+    v = {e['name']: e for e in sol['solutions'][0]['variables']}
+    check('exact values', v['x']['activity'] == 1 / 3 and v['x']['upperBound'] is None and v['x']['lowerBound'] == 0, v)
+    check('index', any(e['symbol'] == 'z' and e['index'] == ['a b', 'é'] for e in v.values()), v)
+    _, sol, _, _, _ = run('t.cmpl', '-solution-digits', '3')
+    check('digits', any(e['activity'] == 0.333 for e in sol['solutions'][0]['variables']), sol)
+
+    # messages
+    write('t.cmpl', 'variables: x: real[0..];\nobjectives: x + q->max;\nconstraints: x <= 1;\n')
+    _, sol, msg, _, _ = run('t.cmpl')
+    m = msg['messages'][0]
+    check('error', msg['status'] == 'error' and m['type'] == 'error' and sol is None
+          and (m['location']['file'], m['location']['line']) == ('t.cmpl', 2), msg)
+    write('t.cmpl', '%data missing.cdat\nvariables: x: real[0..];\nobjectives: x->max;\nconstraints: x <= 1;\n')
+    code, sol, msg, _, _ = run('t.cmpl')
+    check('fatal error', code and msg['status'] == 'error' and msg['messages'][0]['type'] == 'fatal' and sol is None, msg)
+
+    # default names and options
+    write('t.cmpl', 'variables: x: real[0..1];\nobjectives: x->max;\nconstraints: x <= 1;\n')
+    out = subprocess.run([cmpl, 't.cmpl', '-silent', '-solution', '-cmsg'], capture_output=True, text=True).stdout
+    check('default names', os.path.exists('t.solution.json') and os.path.exists('t.messages.json') and not out.strip(), out)
+    out = subprocess.run([cmpl, 't.cmpl', '-silent', '-solution-xml', '-cmsg-xml'], capture_output=True, text=True).stdout
+    check('default names XML', os.path.exists('t.csol') and os.path.exists('t.cmsg') and not out.strip(), out)
+finally:
+    os.chdir(here)
+    shutil.rmtree(work)
+sys.exit(1 if failed else 0)

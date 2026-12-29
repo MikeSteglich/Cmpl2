@@ -60,16 +60,15 @@ namespace cmpl
             return;
         }
 
-        // all elements with all decimal places
+        // all elements with exact values
         _ignoreZeros = _ignoreVars = _ignoreCons = _ignoreGeneratedElements = false;
-        ostringstream xml;
-        xml.precision(15);
-        writeSolReport(sol, xml);
+        ostringstream doc;
+        writeDocument(sol, doc);
 
         for (auto& f : files) {
             CmplOutput(cout, "Writing solution to Excel file > " + f.second);
             try {
-                XlsDataFiles::instance().write(f.first, xml.str());
+                XlsDataFiles::instance().write(f.first, doc.str());
             }
             catch (exception& e) {
                 LocationInfo loc(PositionInfo(POSITION_TYPE_DESCR, f.second.c_str()));

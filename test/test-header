@@ -29,7 +29,7 @@ allowed() { # header line, written file, further arguments
 	[ -z "$2" ] || rm -f "$2"
 }
 
-for o in o-pre o-extern e cmsg p m fm nl mps-nl matrix solution solutionAscii solutionCsv; do
+for o in o-pre o-extern e cmsg cmsg-xml p m fm nl mps-nl matrix solution solution-xml solutionAscii solutionCsv; do
 	denied "%arg -$o ../other/x" m.cmpl
 done
 denied "%arg -o-pre $WORK/other/x" m.cmpl

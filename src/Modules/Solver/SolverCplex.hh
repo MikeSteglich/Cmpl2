@@ -55,6 +55,7 @@ private:
     bool _modelRead;                    ///< Cplex has read the instance file
     bool _optimized;                    ///< Cplex has finished the optimization (with or without a solution)
     string _solverError;                ///< first error message of Cplex
+    string _noSolution;                 ///< message of Cplex why there is no solution
     string _optionProblem;              ///< message about the current option
     vector<string> _optionProblems;     ///< messages about all wrong options
 

@@ -19,6 +19,9 @@ cmpl : $(MODOBJS)
 
 all : cmpl
 
+# a header that no longer exists may still be named in old *.d files
+%.hh: ;
+
 clean:
 	-rm *.o
 

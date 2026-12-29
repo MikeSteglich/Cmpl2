@@ -46,7 +46,7 @@ $(OUTPUT) : $(OBJS) subobjs $(XLSLIB)
 
 all : $(OUTPUT)
 
-XlsData/build/libxlsdata.a : XlsData/CMakeLists.txt $(wildcard XlsData/*.cpp XlsData/*.h)
+XlsData/build/libxlsdata.a : XlsData/CMakeLists.txt CommonData/JsonValue.cc CommonData/JsonValue.hh $(wildcard XlsData/*.cpp XlsData/*.h)
 	@cmake --version >/dev/null || { echo "CMake is missing. Install it or build without Excel files: make XLSDATA=0"; exit 1; }
 	cmake $(CMAKEGEN) -S XlsData -B XlsData/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$(firstword $(CXX))" $(CMAKEFLAGS)
 	cmake --build XlsData/build --target xlsdata --parallel

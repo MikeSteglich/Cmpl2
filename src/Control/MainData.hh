@@ -359,11 +359,12 @@ namespace cmpl
 			const char *module;						///< name of module in which the error occured
 			const char *step;						///< name of the exec step within the module where the error occured
 			LocationInfo *loc;						///< location of the error
+			const char *locJson;					///< for a message of a cmpl server: location and calledFrom as JSON text / NULL
 
 			/**
 			 * constructor
 			 */
-			inline ErrorEntry(int l, bool c, const char *m, const char *e, const char *mo, const char *s, LocationInfo *lo): lvl(l), cont(c), msg(m), exc(e), module(mo), step(s), loc(lo)	{ }
+			inline ErrorEntry(int l, bool c, const char *m, const char *e, const char *mo, const char *s, LocationInfo *lo): lvl(l), cont(c), msg(m), exc(e), module(mo), step(s), loc(lo), locJson(NULL)	{ }
 		};
 
 	protected:
@@ -387,8 +388,9 @@ namespace cmpl
 		 * @param modul		name of module in which the error occured
 		 * @param step		name of the exec step within the module where the error occured
 		 * @param loc		location of the error
+		 * @param locJson	for a message of a cmpl server: location and calledFrom as JSON text
 		 */
-		void addError(int lvl, bool cont, const char *msg, exception *exc, const char *modul, const char *step, const LocationInfo& loc);
+		void addError(int lvl, bool cont, const char *msg, exception *exc, const char *modul, const char *step, const LocationInfo& loc, const char *locJson = NULL);
 
 		/**
 		 * get list of all errors and warnings

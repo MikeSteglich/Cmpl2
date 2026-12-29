@@ -302,7 +302,7 @@ void SolverScip::readSolFile(Solution* sol,  OptModel* om) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("%s: solution file '%s'", e.what(), _instanceSolName.c_str()) ,&e);
     }
 
-    sol->setStatus("normal");
+    sol->setStatus(nrOfSolutions > 0 ? "normal" : StringStore::lrTrim(solution.status()));
     sol->setNrOfSolutions(nrOfSolutions);
 }
 

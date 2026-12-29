@@ -73,6 +73,20 @@ protected:
     vector <string> _displayVarList;
     vector <string> _displayConList;
 
+    /**
+     * get the text of the options for the shown variables or constraints, as it is part of the solution documents
+     * @param vars          for variables, otherwise for constraints
+     */
+    string displayText(bool vars);
+
+    /**
+     * get the indexes of the variables or constraints to show
+     * @param sol           solutions
+     * @param nr            number of the solution
+     * @param vars          for variables, otherwise for constraints
+     */
+    vector<unsigned long> displayed(Solution *sol, int nr, bool vars);
+
     
 };
 

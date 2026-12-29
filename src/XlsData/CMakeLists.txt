@@ -26,17 +26,17 @@ FetchContent_Declare(openxlsx
 FetchContent_MakeAvailable(openxlsx)
 
 if(EMSCRIPTEN)
-  add_executable(xlsdata xlsdata.cpp xlsfile.cpp)
+  add_executable(xlsdata xlsdata.cpp xlsfile.cpp ../CommonData/JsonValue.cc)
   target_link_options(xlsdata PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createXlsData
     -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=web,node
     -sEXPORTED_FUNCTIONS=_xd_plan,_xd_read,_xd_cmpldata,_xd_solution,_xd_write,_xd_free,_malloc,_free
     -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,HEAPU8,HEAP32)
 elseif(XLSDATA_SHARED)
-  add_library(xlsdata SHARED xlsdata.cpp xlsfile.cpp)
+  add_library(xlsdata SHARED xlsdata.cpp xlsfile.cpp ../CommonData/JsonValue.cc)
   set_target_properties(xlsdata PROPERTIES CXX_VISIBILITY_PRESET hidden)
 else()
   # one archive with everything, so that the makefile of cmpl links a single file
-  add_library(xlsdata STATIC xlsdata.cpp xlsfile.cpp
+  add_library(xlsdata STATIC xlsdata.cpp xlsfile.cpp ../CommonData/JsonValue.cc
     $<TARGET_OBJECTS:OpenXLSX> $<TARGET_OBJECTS:pugixml-static> $<TARGET_OBJECTS:miniz>)
   if(TARGET nowide) # Windows: file names in UTF-8
     target_sources(xlsdata PRIVATE $<TARGET_OBJECTS:nowide>)

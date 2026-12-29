@@ -28,6 +28,7 @@
  ***********************************************************************/
 
 
+#include "JsonValue.hh"
 #include "ValueTree.hh"
 
 
@@ -247,6 +248,26 @@ namespace cmpl
         return subst;
     }
 
+
+    /**
+     * get the original name and indexes of this element as JSON texts (without the changes made for formatted outputs)
+     * @param sstore            stored string values
+     * @param name              return of name / empty: no name in the value tree
+     * @param index             return of array with the indexes, integers as numbers
+     */
+    void ValueTreeElem::nameAsJson(StringStore *sstore, string& name, string& index) const
+    {
+        name.clear();
+        string list;
+        for (const ValueTreeElem *ve = this; ve && ve->_level >= 1; ve = ve->_parent) {
+            string part = (ve->_indexInt ? to_string(ve->_parIndex) : JsonValue::quote(sstore->at(ve->_parIndex)));
+            if (ve->_level == 1)
+                name = (ve->_indexInt ? '"' + part + '"' : part);
+            else
+                list = part + (list.empty() ? "" : ", ") + list;
+        }
+        index = "[" + list + "]";
+    }
 
     /**
      * recursive output of name parts of this value tree element to stream

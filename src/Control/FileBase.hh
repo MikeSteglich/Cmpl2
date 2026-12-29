@@ -66,12 +66,14 @@ namespace cmpl
 #define IO_FILE_STANDARD_OSIL		"{}.osil"			///< model output osil file
 #define IO_FILE_STANDARD_MATRIX		"{}.mat"			///< model output  matrix file
 #define IO_FILE_STANDARD_ERROR		"{}.err"			///< error file
-#define IO_FILE_CMPLMSG     		"{}.cmsg"			///< cmplMsg file
+#define IO_FILE_CMPLMSG     		"{}.messages.json"	///< cmplMsg file
+#define IO_FILE_CMPLMSG_XML    		"{}.cmsg"			///< cmplMsg file in the former XML format
 #define IO_FILE_STANDARD_PROTO		"{}.proto"			///< protocol file
 #define IO_FILE_STANDARD_SYNTAX		"{}.syntax"			///< syntax info file
 #define IO_FILE_SOLUTION_ASCII		"{}.sol"			///< std solution file
 #define IO_FILE_SOLUTION_SOLCSV		"{}.csv"		///< csv solution file
-#define IO_FILE_SOLUTION_SOLXML     "{}.csol"			///< CmplSolution file
+#define IO_FILE_SOLUTION_SOLJSON    "{}.solution.json"	///< CmplSolution file
+#define IO_FILE_SOLUTION_SOLXML     "{}.csol"			///< CmplSolution file in the former XML format
 //TODO: other file types
 
 

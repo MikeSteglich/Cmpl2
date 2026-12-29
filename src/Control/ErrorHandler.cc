@@ -28,10 +28,14 @@
  ***********************************************************************/
 
 
+#include <cstring>
+#include <sstream>
+
 #include "ErrorHandler.hh"
 #include "FileBase.hh"
 #include "MainControl.hh"
 #include "MainData.hh"
+#include "../CommonData/JsonValue.hh"
 
 
 namespace cmpl
@@ -44,7 +48,7 @@ namespace cmpl
 	ErrorHandler::ErrorHandler()
 	{
 		_errOut = NULL;
-        _cmplMsgOut = NULL;
+        _cmplMsgOut = _cmplMsgXmlOut = NULL;
 
 		_curModule = NULL;
 		_execStep = NULL;
@@ -101,7 +105,7 @@ namespace cmpl
 
             _ctrl->data()->addError(level, cont, msg, orgExc, _curModule, _execStep, loc);
 
-            if (_errOut || (!_errOut && !_cmplMsgOut) || ((_errOut || _cmplMsgOut) && ERROR_LVL_FATAL)) {
+            if (_errOut || (!_errOut && !_cmplMsgOut && !_cmplMsgXmlOut) || ((_errOut || _cmplMsgOut || _cmplMsgXmlOut) && ERROR_LVL_FATAL)) {
                 LockGlobalGuard lckO(true, LockGlobalGuard::coutLock);
                 ostream *oOut = openOutput();
     
@@ -166,7 +170,10 @@ namespace cmpl
         if (_ctrl->data()->errorList()) {
             for (const MainData::ErrorEntry& e : *_ctrl->data()->errorList()) {
                 ostringstream s;
-                s << e.msg << "; at " << *e.loc;
+                s << e.msg;
+                if (e.exc)
+                    s << ": " << e.exc;
+                s << "; at " << *e.loc;
                 if (s.str() == text)
                     return true;
             }
@@ -177,113 +184,223 @@ namespace cmpl
     /**
      * insert a message of a cmpl server. It is only written to an error file, because the output of the server
      * already contains it.
-     * @param warn          warning, no error
-     * @param module        module name on the server / empty: continues the previous message
-     * @param loc           location as text
-     * @param msg           message
+     * @param msg           message as part of the CmplMessages document
      */
-    void ErrorHandler::serverMessage(bool warn, const string& module, const string& loc, const string& msg)
+    void ErrorHandler::serverMessage(const JsonValue& msg)
     {
-        int level = (warn ? ERROR_LVL_WARN : ERROR_LVL_NORMAL);
+        const string& type = msg["type"].str();
+        int level = (type == "warning" ? ERROR_LVL_WARN : type == "fatal" ? ERROR_LVL_FATAL : ERROR_LVL_NORMAL);
+
+        addServerMessage(level, false, msg["module"].str(), msg);
+        for (const JsonValue& m : msg["related"].items())
+            addServerMessage(level, true, "", m);
+    }
+
+    /**
+     * insert a message or a further location of a message of a cmpl server
+     */
+    void ErrorHandler::addServerMessage(int level, bool cont, const string& module, const JsonValue& msg)
+    {
+        const string& text = msg["text"].str();
+        const string& loc = msg["locationText"].str();
+        string locJson = "\"location\": ";
+        msg["location"].write(locJson);
+        if (!msg["calledFrom"].isNull()) {
+            locJson += ", \"calledFrom\": ";
+            msg["calledFrom"].write(locJson);
+        }
+
         StringStore *ss = _ctrl->data()->globStrings();
         LocationInfo li(PositionInfo(POSITION_TYPE_DESCR, ss->store(loc)));
-        _ctrl->data()->addError(level, module.empty(), msg.c_str(), NULL, ss->store(module), NULL, li);
+        _ctrl->data()->addError(level, cont, text.c_str(), NULL, ss->store(module), "", li, locJson.c_str());
 
         if (_errOut && _errOut->mode() == IO_MODE_FILE) {
             ostream *oOut = openOutput();
-            if (module.empty())
+            if (cont)
                 *oOut << "                ";
             else
                 *oOut << _errorLevelName[level] << " (module " << module << "): ";
-            *oOut << msg << "; at " << loc << endl;
+            *oOut << text << "; at " << loc << endl;
             closeOutput();
         }
     }
 
+
+    /**
+     * get place in a file as JSON
+     * @param line          line / 0: not known; column in the same way
+     */
+    static string placeJson(const string& file, unsigned line, unsigned col, unsigned endLine, unsigned endCol)
+    {
+        auto num = [](unsigned n) { return n ? to_string(n) : string("null"); };
+        return "{\"file\": " + JsonValue::quote(file) + ", \"line\": " + num(line) + ", \"column\": " + num(col)
+                + ", \"endLine\": " + num(endLine) + ", \"endColumn\": " + num(endCol) + "}";
+    }
+
+    /**
+     * get location and calledFrom of a message as JSON text
+     */
+    static string locationJson(const MainData::ErrorEntry& e)
+    {
+        if (e.locJson)
+            return e.locJson;
+
+        vector<string> places;
+
+        // errors within a data file: this place is only part of the message, the location is that of the header line in the model
+        string msg = e.msg;
+        size_t p = msg.rfind(", in '"), q = msg.rfind("' line ");
+        if (p != string::npos && q != string::npos && p + 6 <= q && msg.size() > q + 7 && msg.find_first_not_of("0123456789", q + 7) == string::npos) {
+            unsigned line = strtoul(msg.c_str() + q + 7, NULL, 10);
+            places.push_back(placeJson(msg.substr(p + 6, q - p - 6), line, 0, line, 0));
+        }
+
+        for (const LocationInfo *loc = e.loc; loc; loc = loc->inLoc()) {
+            while (loc->fixLoc())
+                loc = loc->fixLoc();
+
+            // no place within a file, e.g. command line
+            const PositionInfo& b = loc->begin();
+            if (!b.hasLine() || b.isString())
+                continue;
+
+            PositionInfo l = loc->end() - 1;
+            if (!l.hasLine() || strcmp(l.name(), b.name()) != 0)
+                l = b;
+            places.push_back(placeJson(b.name(), b.line(), b.col(), l.line(), l.col()));
+        }
+
+        string res = "\"location\": " + (places.empty() ? string("null") : places[0]);
+        for (size_t i = 1; i < places.size(); i++)
+            res += (i == 1 ? ", \"calledFrom\": [" : ", ") + places[i];
+        return res + (places.size() > 1 ? "]" : "");
+    }
+
     /**
      * write error messages to cmplMsg file
+     * @param fatal         after a fatal error: only as JSON, the former XML format has never been written then
      */
-    void ErrorHandler::writeCmplMsg() {
-
-        if (_cmplMsgOut) {
+    void ErrorHandler::writeCmplMsg(bool fatal)
+    {
+        for (int xml = 0; xml < (fatal ? 1 : 2); xml++) {
+            FileOutput *out = (xml ? _cmplMsgXmlOut : _cmplMsgOut);
+            if (!out)
+                continue;
 
             try {
-
-                _ctrl->CmplOutput(cout,"Writing CmplMessages to file > "+ _cmplMsgOut->fileNameReplaced()  );
-                ostream *oOut = _cmplMsgOut->open();
-
-
-                *oOut << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" << endl;
-                *oOut << "<CmplMessages version=\"1.2\">" << endl;
-
-                *oOut << "\t<general>"<< endl;
-
-                *oOut << "\t\t<instanceName>" << _ctrl->modp()->data()->cmplFileBase()  << ".cmpl</instanceName>" << endl;
-
-                if (_ctrl->data()->errorCnt() > 0) {
-                    *oOut <<"\t\t<generalStatus>error</generalStatus>"<< endl;
-                    *oOut << "\t\t<message>cmpl finished with errors</message>" << endl;
-                }
-                else if (_ctrl->data()->warnCnt() > 0){
-                    *oOut << "\t\t<generalStatus>warning</generalStatus>" << endl;
-                    *oOut << "\t\t<message>cmpl finished with warnings</message>" << endl;
-                }
-                else {
-                    *oOut << "\t\t<generalStatus>normal</generalStatus>" << endl;
-                    *oOut << "\t\t<message>cmpl finished normal</message>" << endl;
-                }
-
-                *oOut << "\t\t<cmplVersion>" << CMPL_VERSION << "</cmplVersion>" << endl;
-                *oOut << "\t</general>" << endl;
-
-                if ( (_ctrl->data()->errorCnt() + _ctrl->data()->warnCnt())  > 0)
-                {
-
-                    *oOut << "\t<messages numberOfMessages=\""<< (_ctrl->data()->errorCnt() + _ctrl->data()->warnCnt()) << "\">" << endl;
-
-
-                    for (MainData::ErrorEntry e: *_ctrl->data()->errorList())
-                    {
-                        *oOut << "\t\t<message";
-
-                        *oOut << " type =\"" << _errorLevelName[e.lvl] <<"\"";
-
-                        *oOut << " module =\"";
-                        if (!e.cont)
-                            *oOut << e.module <<"\"";
-                        else
-                            *oOut << "\"";
-
-                        ostringstream locStr;
-                        locStr << *e.loc;
-                        string loc = locStr.str();
-                        *oOut << " location=\"" << StringStore::encodeXml(loc) << "\"";
-
-                        string msgString = e.msg;
-                        msgString = StringStore::encodeXml(msgString);
-
-                        *oOut << " description=\"" << msgString << "\"";
-
-                        *oOut << "/>" << endl;
-                    }
-
-                    *oOut << "\t</messages>" << endl;
-                }
-
-                *oOut << "</CmplMessages>" << endl;
-                _cmplMsgOut->close();
-
-
+                _ctrl->CmplOutput(cout, (xml ? "Writing CmplMessages to XML file > " : "Writing CmplMessages to file > ") + out->fileNameReplaced());
+                if (xml)
+                    writeCmplMsgXml(*out->open());
+                else
+                    writeCmplMsgJson(*out->open());
+                out->close();
             }
-
             catch (exception& e) {
                 cerr << "Fatal cmpl error: Exception in error handling: " << e.what() << endl;
             }
         }
     }
 
+    /**
+     * write error messages as JSON. The first and the last line contain only a brace, as in the CmplSolution document
+     */
+    void ErrorHandler::writeCmplMsgJson(ostream& ostr)
+    {
+        MainData *data = _ctrl->data();
+        ostr << "{\n  \"format\": \"CmplMessages\",\n  \"formatVersion\": " << CMPL_JSON_FORMAT_VERSION
+             << ",\n  \"cmplVersion\": " << JsonValue::quote(CMPL_VERSION) << ",\n  \"cmplBuild\": " << JsonValue::quote(MainControl::build())
+             << ",\n  \"model\": " << JsonValue::quote(string(data->cmplFileBase()) + ".cmpl")
+             << ",\n  \"status\": \"" << (data->errorCnt() > 0 ? "error" : data->warnCnt() > 0 ? "warning" : "ok") << "\""
+             << ",\n  \"messages\": [";
+
+        bool first = true, related = false;
+        if (data->errorList()) {
+            for (const MainData::ErrorEntry& e : *data->errorList()) {
+                string text = string(e.msg) + (e.exc ? string(": ") + e.exc : string());
+                ostringstream loc;
+                loc << *e.loc;
+                string place = "\"text\": " + JsonValue::quote(text) + ", " + locationJson(e) + ", \"locationText\": " + JsonValue::quote(loc.str());
+
+                if (e.cont && !first) {
+                    // further location of the previous message
+                    ostr << (related ? ",\n" : ",\n     \"related\": [\n") << "       {" << place << "}";
+                    related = true;
+                    continue;
+                }
+                if (!first)
+                    ostr << (related ? "]}," : "},");
+                ostr << "\n    {\"type\": \"" << (e.lvl == ERROR_LVL_WARN ? "warning" : e.lvl == ERROR_LVL_FATAL ? "fatal" : "error")
+                     << "\", \"module\": " << JsonValue::quote(e.module) << ",\n     " << place;
+                first = related = false;
+            }
+        }
+        ostr << (first ? "]" : related ? "]}\n  ]" : "}\n  ]") << "\n}\n";
+    }
+
+    /**
+     * write error messages in the former XML format
+     */
+    void ErrorHandler::writeCmplMsgXml(ostream& ostr)
+    {
+        ostr << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" << endl;
+        ostr << "<CmplMessages version=\"1.2\">" << endl;
+
+        ostr << "\t<general>"<< endl;
+
+        ostr << "\t\t<instanceName>" << _ctrl->modp()->data()->cmplFileBase()  << ".cmpl</instanceName>" << endl;
+
+        if (_ctrl->data()->errorCnt() > 0) {
+            ostr <<"\t\t<generalStatus>error</generalStatus>"<< endl;
+            ostr << "\t\t<message>cmpl finished with errors</message>" << endl;
+        }
+        else if (_ctrl->data()->warnCnt() > 0){
+            ostr << "\t\t<generalStatus>warning</generalStatus>" << endl;
+            ostr << "\t\t<message>cmpl finished with warnings</message>" << endl;
+        }
+        else {
+            ostr << "\t\t<generalStatus>normal</generalStatus>" << endl;
+            ostr << "\t\t<message>cmpl finished normal</message>" << endl;
+        }
+
+        ostr << "\t\t<cmplVersion>" << CMPL_VERSION << "</cmplVersion>" << endl;
+        ostr << "\t</general>" << endl;
+
+        if ( (_ctrl->data()->errorCnt() + _ctrl->data()->warnCnt())  > 0)
+        {
+
+            ostr << "\t<messages numberOfMessages=\""<< (_ctrl->data()->errorCnt() + _ctrl->data()->warnCnt()) << "\">" << endl;
 
 
+            for (MainData::ErrorEntry e: *_ctrl->data()->errorList())
+            {
+                ostr << "\t\t<message";
+
+                ostr << " type =\"" << _errorLevelName[e.lvl] <<"\"";
+
+                ostr << " module =\"";
+                if (!e.cont)
+                    ostr << e.module <<"\"";
+                else
+                    ostr << "\"";
+
+                ostringstream locStr;
+                locStr << *e.loc;
+                string loc = locStr.str();
+                ostr << " location=\"" << StringStore::encodeXml(loc) << "\"";
+
+                string msgString = e.msg;
+                msgString = StringStore::encodeXml(msgString);
+
+                ostr << " description=\"" << msgString << "\"";
+
+                ostr << "/>" << endl;
+            }
+
+            ostr << "\t</messages>" << endl;
+        }
+
+        ostr << "</CmplMessages>" << endl;
+    }
 
 
     /* **************** internal functions ************* */

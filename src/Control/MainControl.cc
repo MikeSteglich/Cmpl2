@@ -179,6 +179,7 @@ namespace cmpl
 			exitCode = 0;
 		}
 		catch (FatalException& e) {
+			_errHandler.writeCmplMsg(true);
 			exitCode = e.exitCode();
 		}
 		catch (ModuleException) {
@@ -333,6 +334,7 @@ namespace cmpl
 // defines for reference numbers of options
 #define OPTION_ERROR_HANDLE         10
 #define OPTION_ERROR_CMPLMSG        11
+#define OPTION_ERROR_CMPLMSG_XML    12
 
 #define OPTION_OPTS_OUTFILE         15
 #define OPTION_OPTS_WARN_UNUSED     16
@@ -351,6 +353,7 @@ namespace cmpl
 		ModuleBase::regModOptions(modOptReg);
 		REG_CMDL_OPTION( OPTION_ERROR_HANDLE, "e", 0, 1, CMDL_OPTION_NEG_ERROR, true );
         REG_CMDL_OPTION( OPTION_ERROR_CMPLMSG, "cmsg", 0, 1, CMDL_OPTION_NEG_ERROR, true );
+        REG_CMDL_OPTION( OPTION_ERROR_CMPLMSG_XML, "cmsg-xml", 0, 1, CMDL_OPTION_NEG_ERROR, true );
 
         REG_CMDL_OPTION( OPTION_OPTS_OUTFILE, "o-opt", 0, 1, CMDL_OPTION_NEG_NO_ARG, true );
         REG_CMDL_OPTION( OPTION_OPTS_WARN_UNUSED, "warn-unused", 0, 0, CMDL_OPTION_NEG_DELIV, true );
@@ -397,16 +400,20 @@ namespace cmpl
 
         // error handling via cmplMsg file
         case OPTION_ERROR_CMPLMSG:
+        case OPTION_ERROR_CMPLMSG_XML: {
+            bool xml = (ref == OPTION_ERROR_CMPLMSG_XML);
+            FileOutput& file = (xml ? _cmplMsgXmlFile : _cmplMsgFile);
+            file.setFile(_data, IO_MODE_FILE, (opt->size() >0 ? &((*opt)[0]) : NULL), (xml ? IO_FILE_CMPLMSG_XML : IO_FILE_CMPLMSG), true);
 
-            _cmplMsgFile.setFile(_data, IO_MODE_FILE, (opt->size() >0 ? &((*opt)[0]) : NULL), IO_FILE_CMPLMSG, true);
+            if (FileBase::exists(file.fileNameReplaced()))
+                remove(file.fileNameReplaced().c_str());
 
-            if (FileBase::exists(_cmplMsgFile.fileNameReplaced()))
-                remove(_cmplMsgFile.fileNameReplaced().c_str());
-
-            //_errHandler.setCmplMsg(true);
-            _errHandler.setCmplMsgOut(&_cmplMsgFile);
-
+            if (xml)
+                _errHandler.setCmplMsgXmlOut(&file);
+            else
+                _errHandler.setCmplMsgOut(&file);
             return true;
+        }
 
         // write all command line options
         case OPTION_OPTS_OUTFILE:
@@ -862,7 +869,8 @@ namespace cmpl
             s << "  -help                         print this usage info and the usage info for all modules" << endl;
             s << "  -v                            print version info" << endl;
 			s << "  -e [<file>]                   output error messages to file or stderr" << endl;
-            s << "  -cmsg [<file>]                error handling via cmplMsg file" << endl;
+            s << "  -cmsg [<file>]                write errors and warnings as CmplMessages file (JSON)" << endl;
+            s << "  -cmsg-xml [<file>]            write errors and warnings in the former XML format of the CmplMessages file" << endl;
 			s << "  -config <file>                use <file> for module configuration instead of " << modConfigFileDefault() << endl;
 			s << "  -basename <name>              use <name> to derive other file names. if not given then derive it from first cmpl input file" << endl;
 			s << "  -instance <name>              set <name for this cmpl instance, only used for tracking of module execution in a client/server environment" << endl;

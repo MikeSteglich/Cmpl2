@@ -46,18 +46,18 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
 
 	./test-cmpl prodmix-fc-threshold.cmpl -solver glpk -silent -solutionCsv
     ./test-cmpl prodmix-mehrperiodig-losgroesse.cmpl -silent 
-    ./test-cmpl prodmix-mehrperiodig-losgroesse-glpk.cmpl -solver glpk -silent -display var=q[* -display var=y[* -display var=x* -solution prodmix-mehrperiodig-losgroesse-glpk.csol
+    ./test-cmpl prodmix-mehrperiodig-losgroesse-glpk.cmpl -solver glpk -silent -display var=q[* -display var=y[* -display var=x* -solution-xml prodmix-mehrperiodig-losgroesse-glpk.csol
     
 	./test-cmpl transhipment.cmpl -silent -solutionCsv  
-    ./test-cmpl shortest-path.cmpl -silent -solution
+    ./test-cmpl shortest-path.cmpl -silent -solution-xml
 
 	./test-cmpl emptyRuns.cmpl -silent -solutionAscii 
     ./test-cmpl cross-docking.cmpl -silent -solutionAscii -display ignoreCons -display nonZeros -display var=x*
 
 	./test-cmpl covering-location.cmpl -silent -solutionAscii
-    ./test-cmpl max-covering-location.cmpl -silent -solution -solver glpk -display nonZeros
+    ./test-cmpl max-covering-location.cmpl -silent -solution-xml -solver glpk -display nonZeros
 
-	./test-cmpl pilots.cmpl -silent -solution -display ignoreCons -display nonZeros 
+	./test-cmpl pilots.cmpl -silent -solution-xml -display ignoreCons -display nonZeros 
  
    
     ./test-cmpl 12_FesteVariable.cmpl -solver highs -silent -solutionAscii
@@ -79,12 +79,12 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
     if [ "$isGurobi" = 1 ]; then 
         ./test-cmpl transport-multi-commodity.cmpl -silent -solutionAscii  -display con=f* -solver gurobi
         ./test-cmpl covering-location-gurobi-solutionpool.cmpl -solver gurobi -display solutionPool -silent -solutionCsv
-        ./test-cmpl warehouse.cmpl  -solver gurobi -display solutionPool -silent -solution -display nonZeros -solutionAscii
+        ./test-cmpl warehouse.cmpl  -solver gurobi -display solutionPool -silent -solution-xml -display nonZeros -solutionAscii
         ./test-cmpl 11c_Nichtlinear-Gurobi.cmpl -solver gurobi -silent -solutionAscii -display ignoreCons
     fi
 	if [ "$isCplex" = 1 ]; then 
         ./test-cmpl transport-foster-single-source.cmpl  -solver cplex -display solutionPool -silent -solutionAscii -display nonZeros
-    	./test-cmpl covering-location-cplex-solutionpool.cmpl  -solver cplex -display solutionPool -silent -solution
+    	./test-cmpl covering-location-cplex-solutionpool.cmpl  -solver cplex -display solutionPool -silent -solution-xml
         #./test-cmpl tsp-poland.cmpl -solver cplex -silent -solutionCsv -opt cplex mip/tolerances/mipgap=0.1 -display nonZeros
     fi
 

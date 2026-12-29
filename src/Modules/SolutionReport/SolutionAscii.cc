@@ -42,7 +42,8 @@ void SolutionAscii::init(MainControl *ctrl, MainData *data, const char *name)
 #define OPTION_SOLASCII_STDIO      		101
 #define OPTION_SOLASCII_ASCII      		102
 #define OPTION_SOLASCII_CSV      		103
-#define OPTION_SOLASCII_XML      		104
+#define OPTION_SOLASCII_JSON      		104
+#define OPTION_SOLASCII_XML      		105
 
 
 
@@ -62,7 +63,9 @@ void SolutionAscii::regModOptions(vector<CmdLineOptList::RegOption> &modOptReg)
 
     REG_CMDL_OPTION( OPTION_SOLASCII_CSV, "solutionCsv", 0, 1, CMDL_OPTION_NEG_NO_ARG, false );
 
-    REG_CMDL_OPTION( OPTION_SOLASCII_XML, "solution", 0, 1, CMDL_OPTION_NEG_NO_ARG, false );
+    REG_CMDL_OPTION( OPTION_SOLASCII_JSON, "solution", 0, 1, CMDL_OPTION_NEG_NO_ARG, false );
+
+    REG_CMDL_OPTION( OPTION_SOLASCII_XML, "solution-xml", 0, 1, CMDL_OPTION_NEG_NO_ARG, false );
 
 }
 
@@ -111,6 +114,7 @@ bool SolutionAscii::parseOption(int ref, int prio, CmdLineOptList::SingleOption 
 
         return true;
     case OPTION_SOLASCII_CSV:
+    case OPTION_SOLASCII_JSON:
     case OPTION_SOLASCII_XML:
         _isFileOut=true;
 

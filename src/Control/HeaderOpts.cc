@@ -50,8 +50,8 @@
 namespace cmpl
 {
 	/// options whose arguments are names of files to write
-	static const set<string> writeOpts({ "e", "cmsg", "p", "o", "o-pre", "o-extern", "o-code", "o-opt", "syntax-xml", "writefile", "datafile-to-client",
-			"m", "fm", "fms", "nl", "nls", "mps-nl", "mps-nls", "matrix", "solution", "solutionAscii", "solutionCsv" });
+	static const set<string> writeOpts({ "e", "cmsg", "cmsg-xml", "p", "o", "o-pre", "o-extern", "o-code", "o-opt", "syntax-xml", "writefile", "datafile-to-client",
+			"m", "fm", "fms", "nl", "nls", "mps-nl", "mps-nls", "matrix", "solution", "solution-xml", "solutionAscii", "solutionCsv" });
 
 	/**
 	 * full path of an existing file or folder, links are resolved

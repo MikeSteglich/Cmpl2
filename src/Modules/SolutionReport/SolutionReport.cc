@@ -133,9 +133,60 @@ void SolutionReport::usage(ostream& s)
     s << "  -display solutionPool                      show multiple solutions using Cpelx or Gurobi" << endl;
 }
 
+
+/**
+ * get the text of the options for the shown variables or constraints, as it is part of the solution documents
+ * @param vars          for variables, otherwise for constraints
+ */
+string SolutionReport::displayText(bool vars)
+{
+    string name = (vars ? "Variables " : "Constraints ");
+    if (vars ? _ignoreVars : _ignoreCons)
+        return "ignoreAll" + name;
+
+    string res = (_ignoreZeros ? "nonZero" + name : string()) + "(";
+    const vector<string>& list = (vars ? _displayVarList : _displayConList);
+    for (size_t i = 0; i < list.size(); i++)
+        res += (i ? "," : "") + list[i];
+
+    return res + (list.empty() ? "all" : "") + (_ignoreGeneratedElements ? "" : ",generatedElements") + ")";
 }
 
 
+/**
+ * get the indexes of the variables or constraints to show
+ * @param sol           solutions
+ * @param nr            number of the solution
+ * @param vars          for variables, otherwise for constraints
+ */
+vector<unsigned long> SolutionReport::displayed(Solution *sol, int nr, bool vars)
+{
+    vector<unsigned long> res;
+    if (vars ? _ignoreVars : _ignoreCons)
+        return res;
 
+    vector<string> list = (vars ? _displayVarList : _displayConList);
+    if (list.empty())
+        list.push_back("*");
 
+    SingleSolution *s = sol->solution(nr);
+    unsigned long cnt = (vars ? sol->nrOfVariables() : sol->nrOfConstraints());
+    for (const string& pattern : list) {
+        size_t star = pattern.find('*');
+        string start = pattern.substr(0, star);
 
+        for (unsigned long i = 0; i < cnt; i++) {
+            SolutionElement *e = (vars ? s->variable(i) : s->constraint(i));
+            if (_ignoreZeros && e->activity() == 0.0)
+                continue;
+
+            string name = e->name();
+            if ((star == string::npos ? name == start : name.compare(0, start.size(), start) == 0)
+                    && !(_ignoreGeneratedElements && name.compare(0, 2, "__") == 0))
+                res.push_back(i);
+        }
+    }
+    return res;
+}
+
+}

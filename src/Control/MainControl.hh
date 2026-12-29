@@ -34,6 +34,10 @@
 
 #define CMPL_VERSION		"3.0.0"
 
+// version of the JSON documents CmplSolution and CmplMessages. To raise only if existing fields change, not for new
+// fields, because all programs that read the documents ignore fields they do not know.
+#define CMPL_JSON_FORMAT_VERSION	2
+
 // oldest version of cmpl on a server that this cmpl can work with. To raise only if this cmpl sends something that an
 // older server does not understand or handles in a wrong way, not for each new version.
 #define CMPL_MIN_SERVER_VERSION		"3.0.0"
@@ -118,6 +122,7 @@ namespace cmpl
         ErrorHandler _errHandler;					///< error handler
 
         FileOutput _cmplMsgFile;					///< cmplMsg error file
+        FileOutput _cmplMsgXmlFile;					///< cmplMsg error file in the former XML format
 
         FileOutput *_optOutFile;                    ///< file for output of command line options
         bool _optWarnUnused;                        ///< output warning if a command line option ist not used

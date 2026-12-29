@@ -37,6 +37,7 @@
 #include <string>
 #include <vector>
 
+#include "../../CommonData/JsonValue.hh"
 #include "../../Control/TmpDir.hh"
 
 using namespace std;
@@ -44,74 +45,6 @@ using namespace std;
 
 namespace cmpl
 {
-	/**
-	 * <code>JsonValue</code> is a JSON value, as far as needed for the messages of the cmpl server
-	 */
-	class JsonValue
-	{
-	public:
-		enum Type { null, boolean, number, text, array, object };
-
-	private:
-		Type _type;
-		double _number;							///< value for number and boolean
-		string _text;							///< value for text
-		vector<JsonValue> _items;				///< values of array or object
-		vector<string> _keys;					///< keys of object, in the order of _items
-
-	public:
-		JsonValue(): _type(null), _number(0)						{ }
-		JsonValue(double n): _type(number), _number(n)				{ }
-		JsonValue(const string& s): _type(text), _number(0), _text(s)	{ }
-		JsonValue(const char *s): _type(text), _number(0), _text(s)	{ }
-		JsonValue(Type t): _type(t), _number(0)						{ }
-
-		Type type() const											{ return _type; }
-		double num() const											{ return _number; }
-		const string& str() const									{ return _text; }
-		const vector<JsonValue>& items() const						{ return _items; }
-		const vector<string>& keys() const							{ return _keys; }
-
-		/**
-		 * append a value to an array
-		 */
-		void add(const JsonValue& v)								{ _items.push_back(v); }
-
-		/**
-		 * append a value to an object
-		 */
-		void add(const string& key, const JsonValue& v)				{ _keys.push_back(key); _items.push_back(v); }
-
-		/**
-		 * get value of an object, null if there is no such key
-		 */
-		const JsonValue& operator[] (const char *key) const;
-
-		/**
-		 * write as JSON
-		 * @param res		string to append to
-		 */
-		void write(string& res) const;
-
-		/**
-		 * parse a JSON document
-		 * @param doc		document
-		 * @return			value; throws runtime_error if the document is no JSON
-		 */
-		static JsonValue parse(const string& doc);
-
-		/**
-		 * test whether a string is valid UTF-8 and therefore written unchanged
-		 */
-		static bool isUtf8(const string& str);
-
-	private:
-		void parseValue(const string& doc, size_t& pos, int depth);
-		static void writeString(string& res, const string& str);
-		static string parseString(const string& doc, size_t& pos);
-	};
-
-
 	/**
 	 * error of a request to the cmpl server
 	 */

@@ -33,7 +33,7 @@ XD_API char* xd_read(const char* xdat, const unsigned char* file, int size);
 // -> CmplData text after "OK\n"
 XD_API char* xd_cmpldata(const char* xdat, const char* cells);
 
-// csol: content of the CmplSolution file (first solution is used)
+// csol: content of the CmplSolution file, JSON (first solution is used)
 // -> "<sheet>\t<row>\t<col>\t<n|s>\t<value>"
 XD_API char* xd_solution(const char* xdat, const char* cells, const char* csol);
 

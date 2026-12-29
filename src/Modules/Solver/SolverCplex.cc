@@ -129,6 +129,7 @@ void SolverCplex::run()
         // only solutions of integer models can be collected by CPLEX in a solution pool
         _populate = (_solutionPool && sol->nrOfIntegerVariables()>0);
         _solverError = "";
+        _noSolution = "";
         _optionProblem = "";
         _optionProblems.clear();
         _modelRead = _optimized = false;
@@ -190,6 +191,11 @@ void SolverCplex::checkSolverOutput(const string& line) {
 
     if (StringStore::startsWith(l, "Solution time ="))
         _optimized = true;
+
+    // reason if there is no solution, e.g. "MIP - Integer infeasible." or "Dual simplex - Unbounded."
+    size_t minus = l.find(" - ");
+    if (minus != string::npos && (StringStore::contains(l, "nfeasible") || StringStore::contains(l, "nbounded")))
+        _noSolution = l.substr(minus + 3);
 
     // error 1217 (no solution exists) is only the consequence of an infeasible model or of another error
     if (_solverError.empty()) {
@@ -563,7 +569,7 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
             sol->setStatus("normal");
         }
         else {
-            sol->setStatus("noSolution");
+            sol->setStatus(_noSolution.empty() ? "noSolution" : _noSolution);
         }
 
         }catch (FileException& e) {

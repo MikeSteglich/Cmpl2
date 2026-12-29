@@ -145,6 +145,19 @@ void SolverHiGHS::run()
 }
 
 /**
+ * @brief is called for every output line of the solver, keeps the status of the model
+ *        ("Model status        : Infeasible" or in the report for integer models "  Status            Infeasible")
+ */
+void SolverHiGHS::checkSolverOutput(const string& line)
+{
+    string l = StringStore::lrTrim(line);
+    if (l.compare(0, 13, "Model status ") == 0 && l.find(':') != string::npos)
+        _modelStatus = StringStore::lrTrim(l.substr(l.find(':') + 1));
+    else if (l.compare(0, 8, "Status  ") == 0)
+        _modelStatus = StringStore::lrTrim(l.substr(8));
+}
+
+/**
  * @brief writes the Highs option file
  */
 void SolverHiGHS::writeOptFile(){
@@ -243,7 +256,7 @@ void SolverHiGHS::readSolFile(Solution* sol) {
 
                 if  ((lineNr==1) and ( solList.size()==0 )) {
                     sol->setNrOfSolutions(0);
-                    sol->setStatus("infeasible");
+                    sol->setStatus(_modelStatus.empty() ? "infeasible" : _modelStatus);
                 }
 
                 if (lineNr==5) {
@@ -257,6 +270,8 @@ void SolverHiGHS::readSolFile(Solution* sol) {
                          (StringStore::contains(solStat,"UNBOUNDED")) or
                          (StringStore::contains(solStat,"UNDEFINED")) ) {
                         sol->setNrOfSolutions(0);
+                        // for integer models the reason is only part of the output of HiGHS
+                        sol->setStatus(_modelStatus.empty() ? solStat : _modelStatus);
                     } else {
                         sol->setNrOfSolutions(1);
                     }

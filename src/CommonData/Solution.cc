@@ -31,7 +31,6 @@
 
 #include "Solution.hh"
 #include "ValFormula.hh"
-#include "XmlReader.hh"
 
 #include "../Control/MainData.hh"
 #include "OptModel.hh"
@@ -277,6 +276,8 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
     string *colNames = om->colNames(sstore, 0, '_', 100);
     string *rowNames = om->rowNames(sstore, 0, '_', 100);
 
+    string symbol, index;
+
     mode = lm->mode();
 
     const LinearModel::Coefficient *rhs;
@@ -330,6 +331,8 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
                 }
 
                 modElem.setName(rowNames[i]);
+                om->rows()[i]->nameAsJson(sstore, symbol, index);
+                modElem.setSymbolJson(symbol, index);
 
                 string type;
                 type.push_back(m);
@@ -355,6 +358,7 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
                 string rowName;
                 rowName = "__acuv[" + to_string(i) + "]";
                 modElem.setName(rowName);
+                modElem.setSymbolJson("\"__acuv\"", "[" + to_string(i) + "]");
 
                 string type;
                 type.push_back(addConUVMode);
@@ -400,6 +404,8 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
                 else {
                     ModelElement modElem;
                     modElem.setName(colNames[i]);
+                    ov->nameAsJson(sstore, symbol, index);
+                    modElem.setSymbolJson(symbol, index);
                     modElem.setType("C");
 
                     double lowerBound=0;
@@ -424,6 +430,8 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
 
                 ModelElement modElem;
                 modElem.setName(colNames[i]);
+                ov->nameAsJson(sstore, symbol, index);
+                modElem.setSymbolJson(symbol, index);
                 modElem.setType("C");
 
                 double lowerBound=0;
@@ -454,6 +462,8 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
                 if (ov->usedByCon() == 1) {
                     ModelElement modElem;
                     modElem.setName(colNames[i]);
+                    ov->nameAsJson(sstore, symbol, index);
+                    modElem.setSymbolJson(symbol, index);
 
                     if (!integerRelaxation) {
                         if (ov->binVar())
@@ -489,6 +499,15 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
     if ( om->modelProp().hasSos() )
         _hasMarginal=false;
 
+    switch (om->modelProp().modelType()) {
+        case OptModel::ModelType::modelTypeLP: _modelType = "LP"; break;
+        case OptModel::ModelType::modelTypeMIP: _modelType = (integerRelaxation ? "LP" : "MIP"); break;
+        case OptModel::ModelType::modelTypeQP: _modelType = "QP"; break;
+        case OptModel::ModelType::modelTypeMIQP: _modelType = (integerRelaxation ? "QP" : "MIQP"); break;
+        case OptModel::ModelType::modelTypeNL: _modelType = "NL"; break;
+        default: _modelType = "";
+    }
+
 }
 
 
@@ -496,78 +515,98 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
 
 
 /**
- * @brief fills the solution from a CmplSolutions document, e.g. of a cmpl server
- *        (written with all elements, see SolutionXml)
- * @param xml       content of the document
+ * maps the status text of a solver
+ * @param text          text of the solver
+ * @param hasSolution   whether there is a solution with this status
+ * @return              optimal, locallyOptimal, feasible, infeasible, unbounded, infeasibleOrUnbounded or unknown
  */
-void Solution::readFromXml(const string& xml)
+string Solution::statusCode(const string& text, bool hasSolution)
 {
+    string t = StringStore::upperCase(text);
+    auto has = [&t](const char *s) { return t.find(s) != string::npos; };
+
+    if (hasSolution) {
+        if (!has("OPTIMAL") || has("SUBOPTIMAL") || has("NON-OPTIMAL") || has("NOT OPTIMAL") || has("NONOPTIMAL"))
+            return "feasible";
+        return (has("LOCAL") ? "locallyOptimal" : "optimal");
+    }
+
+    bool infeasible = (has("INFEASIBLE") || has("NO FEASIBLE"));
+    bool unbounded = has("UNBOUNDED");
+    return (infeasible && unbounded ? "infeasibleOrUnbounded" : infeasible ? "infeasible" : unbounded ? "unbounded" : "unknown");
+}
+
+
+/**
+ * @brief fills the solution from a CmplSolutions document, e.g. of a cmpl server
+ *        (written with all elements, see SolutionJson)
+ * @param doc       the document; throws runtime_error if it is incomplete
+ */
+void Solution::readFromJson(const JsonValue& doc)
+{
+    const double inf = std::numeric_limits<double>::infinity();
+
     _om = NULL;
-    _hasMarginal = true;
-    _nrOfVariables = _nrOfIntegerVariables = _nrOfConstraints = 0;
-    _nrOfSolutions = 0;
+    _probName = doc["model"]["name"].str();
+    _modelType = doc["model"]["type"].str();
+    _nrOfVariables = (unsigned long) doc["model"]["variables"].num();
+    _nrOfConstraints = (unsigned long) doc["model"]["constraints"].num();
+    _nrOfIntegerVariables = 0;
+    _objName = doc["objective"]["name"].str();
+    _objSense = doc["objective"]["sense"].str();
+    _solver = doc["solver"]["name"].str();
+
+    const vector<JsonValue>& solutions = doc["solutions"].items();
+    _nrOfSolutions = solutions.size();
+    _status = (_nrOfSolutions > 0 ? string("normal") : doc["solver"]["message"].str());
+
     bool missingMarginal = false, foundMarginal = false;
 
-    XmlReader r(xml);
-    while (r.next()) {
-        const string& tag = r.name();
+    for (const JsonValue& s : solutions) {
+        _solutions.push_back(SingleSolution());
+        SingleSolution& sol = _solutions.back();
+        sol.setStatus(s["solverStatus"].str());
+        sol.setValue(s["objectiveValue"].num());
 
-        if (tag == "instanceName")
-            _probName = r.text();
-        else if (tag == "objectiveName")
-            _objName = r.text();
-        else if (tag == "objectiveSense")
-            _objSense = r.text();
-        else if (tag == "solverName")
-            _solver = r.text();
-        else if (tag == "solverMsg")
-            _status = r.text();
-        else if (tag == "nrOfVariables")
-            _nrOfVariables = strtoul(r.text().c_str(), NULL, 10);
-        else if (tag == "nrOfConstraints")
-            _nrOfConstraints = strtoul(r.text().c_str(), NULL, 10);
+        for (int v = 1; v >= 0; v--) {
+            vector<ModelElement>& elems = (v ? _modVariables : _modConstraints);
 
-        else if (tag == "solution") {
-            SingleSolution s;
-            s.setStatus(r.attr("status"));
-            s.setValue(strtod(r.attr("value").c_str(), NULL));
-            _solutions.push_back(s);
-        }
+            for (const JsonValue& x : s[v ? "variables" : "constraints"].items()) {
+                const JsonValue& marginal = x["marginal"];
+                // single elements can be without marginal
+                (marginal.isNull() ? missingMarginal : foundMarginal) = true;
 
-        else if ((tag == "variable" || tag == "constraint") && !_solutions.empty()) {
-            bool var = (tag == "variable");
-            string marginal = r.attr("marginal");
-            SolutionElement e;
-            e.setActivity(strtod(r.attr("activity").c_str(), NULL));
-            e.setMarginal(strtod(marginal.c_str(), NULL));
-            // single elements can be without marginal
-            if (marginal == "NaN")
-                missingMarginal = true;
-            else
-                foundMarginal = true;
+                SolutionElement e;
+                e.setActivity(x["activity"].num());
+                e.setMarginal(marginal.isNull() ? std::numeric_limits<double>::quiet_NaN() : marginal.num());
+                if (v)
+                    sol.setVariable(e);
+                else
+                    sol.setConstraint(e);
 
-            if (var)
-                _solutions.back().setVariable(e);
-            else
-                _solutions.back().setConstraint(e);
+                // names, types and bounds are the same in all solutions
+                if (_solutions.size() == 1) {
+                    const JsonValue& lb = x["lowerBound"];
+                    const JsonValue& ub = x["upperBound"];
+                    string index;
+                    x["index"].write(index);
 
-            // names, types and bounds are the same in all solutions
-            if (_solutions.size() == 1) {
-                ModelElement m;
-                m.setName(r.attr("name"));
-                m.setType(r.attr("type"));
-                m.setLowerBound(strtod(r.attr("lowerBound").c_str(), NULL));
-                m.setUpperBound(strtod(r.attr("upperBound").c_str(), NULL));
-                (var ? _modVariables : _modConstraints).push_back(m);
-                if (var && m.type() != "C")
-                    _nrOfIntegerVariables++;
+                    ModelElement m;
+                    m.setName(x["name"].str());
+                    m.setSymbolJson(JsonValue::quote(x["symbol"].str()), index);
+                    m.setType(x["type"].str());
+                    m.setLowerBound(lb.isNull() ? -inf : lb.num());
+                    m.setUpperBound(ub.isNull() ? inf : ub.num());
+                    elems.push_back(m);
+                    if (v && m.type() != "C")
+                        _nrOfIntegerVariables++;
+                }
             }
         }
     }
 
     _hasMarginal = (foundMarginal || !missingMarginal);
 
-    _nrOfSolutions = _solutions.size();
     for (SingleSolution& s : _solutions) {
         if (s.variables()->size() != _nrOfVariables || s.constraints()->size() != _nrOfConstraints
                 || _modVariables.size() != _nrOfVariables || _modConstraints.size() != _nrOfConstraints)

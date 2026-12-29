@@ -314,12 +314,13 @@ namespace cmpl
 	 * @param step		name of the exec step within the module where the error occured
 	 * @param loc		location of the error
 	 */
-	void MainData::addError(int lvl, bool cont, const char *msg, exception *exc, const char *modul, const char *step, const LocationInfo& loc)
+	void MainData::addError(int lvl, bool cont, const char *msg, exception *exc, const char *modul, const char *step, const LocationInfo& loc, const char *locJson)
 	{
 		if (!_errorList)
 			_errorList = new list<ErrorEntry>;
 
 		_errorList->push_back(ErrorEntry(lvl, cont, _globStrings->store(msg), (exc ? _globStrings->store(exc->what()) : (const char *)NULL), _globStrings->store(modul), _globStrings->store(step), searchInsertInGlobLocs(&loc)));
+		_errorList->back().locJson = (locJson ? _globStrings->store(locJson) : NULL);
 
 		if (lvl > _errorLevelMax)
 			_errorLevelMax = lvl;

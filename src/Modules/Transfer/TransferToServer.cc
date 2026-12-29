@@ -44,7 +44,6 @@
 #include "../../CommonData/CmplSourceInput.hh"
 #include "../../CommonData/ExternDataInfo.hh"
 #include "../../CommonData/Solution.hh"
-#include "../../CommonData/XmlReader.hh"
 #include "../../Extensions/DataImport/XlsDataFiles.hh"
 
 
@@ -243,6 +242,14 @@ namespace cmpl
 			throw ServerException("this server has CMPL " + server + ", but at least CMPL " + CMPL_MIN_SERVER_VERSION
 				+ " is needed. The operator of the server has to update it.", 0, false);
 
+		// solution and messages as JSON
+		bool json = false;
+		for (const JsonValue& f : info["resultFormats"].items())
+			json |= (f.str() == "json");
+		if (!json)
+			throw ServerException("this server (CMPL " + server + ") does not yet return solutions as JSON, as this version of CMPL needs it."
+				" The operator of the server has to update it.", 0, false);
+
 		// the server checks this too, a server without this value accepts all versions
 		const string& minClient = info["minClientVersions"]["cmpl"].str();
 		if (compareVersions(CMPL_VERSION, minClient) < 0)
@@ -273,8 +280,8 @@ namespace cmpl
 	{
 		// options which are only relevant for the precompiler or the results here
 		static const set<string> clientOpts({ "url", "onServer", "i", "cmpl", "arg", "include", "filealias", "startdefloc", "data", "cdat", "xlsdata", "xdat",
-				"o-pre", "o-extern", "p", "e", "cmsg", "silent-start", "trace-scanner",
-				"display", "solution", "solution-digits", "solutionAscii", "solutionCsv", "solutionStdOut", "solStdOut" });
+				"o-pre", "o-extern", "p", "e", "cmsg", "cmsg-xml", "silent-start", "trace-scanner",
+				"display", "solution", "solution-xml", "solution-digits", "solutionAscii", "solutionCsv", "solutionStdOut", "solStdOut" });
 
 		// name of the model as it is used in messages; the server allows only simple names
 		string base = StringStore::modelName(_data->cmplFileBase());
@@ -332,8 +339,8 @@ namespace cmpl
 			options.add(optfile);
 		}
 
-		// the complete solution with all digits, what of it is shown is decided here
-		for (const char *o : { "-silent-start", "-solution-digits", "17", "-display", "generatedElements" })
+		// the complete solution, what of it is shown is decided here
+		for (const char *o : { "-silent-start", "-display", "generatedElements" })
 			options.add(o);
 		if (_solutionPool)
 			options.add("solutionPool");
@@ -342,6 +349,7 @@ namespace cmpl
 		problem.add("model", model);
 		problem.add("files", files);
 		problem.add("options", options);
+		problem.add("resultFormat", "json");
 		return problem;
 	}
 
@@ -489,23 +497,20 @@ namespace cmpl
 	void TransferToServer::insertResults(const JsonValue& res, LocationInfo& loc)
 	{
 		// messages, also part of the output already written
-		const string& messages = res["messages"].str();
-		XmlReader xml(messages);
-		bool hasError = false;
-		while (xml.next()) {
-			if (xml.name() == "message" && !xml.attr("type").empty()) {
-				bool warn = (xml.attr("type") == "warning");
-				if (!warn || !_ctrl->errHandler().isReported(xml.attr("description") + "; at " + xml.attr("location")))
-					_ctrl->errHandler().serverMessage(warn, xml.attr("module"), xml.attr("location"), xml.attr("description"));
-				hasError |= !warn;
-			}
+		bool hasError = false, hasFatal = false;
+		for (const JsonValue& m : res["messages"]["messages"].items()) {
+			bool warn = (m["type"].str() == "warning");
+			if (!warn || !_ctrl->errHandler().isReported(m["text"].str() + "; at " + m["locationText"].str()))
+				_ctrl->errHandler().serverMessage(m);
+			hasError |= !warn;
+			hasFatal |= (m["type"].str() == "fatal");
 		}
 
 		// other errors, e.g. limits of the server or a fatal error of cmpl
 		const string& status = res["status"].str();
 		if (hasError || (status == "error" && res["reason"].str() == "cmpl"))
 			reportVersionDiff(loc);
-		if (status == "error" && !hasError && res["reason"].str() == "cmpl") {
+		if (hasFatal || (status == "error" && !hasError && res["reason"].str() == "cmpl")) {
 			// fatal error of cmpl, the output of the server already contains the message
 			throw FatalException(100, moduleName(), "run");
 		}
@@ -536,11 +541,11 @@ namespace cmpl
 		}
 
 		// solution, the solution reports use it
-		const string& solution = res["solution"].str();
-		if (!solution.empty() && !hasError) {
+		const JsonValue& solution = res["solution"];
+		if (!solution.isNull() && !hasError) {
 			SET_NEW_DATA(Solution, sol);
 			try {
-				sol->readFromXml(solution);
+				sol->readFromJson(solution);
 			}
 			catch (runtime_error& e) {
 				throw ServerException(e.what(), 0, false);

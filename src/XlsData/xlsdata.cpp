@@ -1,5 +1,7 @@
 #include "xlsdata.h"
 
+#include "../CommonData/JsonValue.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,6 +13,7 @@
 
 namespace {
 
+using cmpl::JsonValue;
 using std::string;
 using std::vector;
 
@@ -352,40 +355,6 @@ string cmplData(const Document& d, const Values& v) {
     return o;
 }
 
-string xmlText(const string& s) {
-    static const char* const names[][2] = {{"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&apos;", "'"}, {"&amp;", "&"}};
-    string r;
-    for (size_t i = 0; i < s.size();) {
-        bool hit = false;
-        if (s[i] == '&')
-            for (auto& n : names)
-                if (s.compare(i, strlen(n[0]), n[0]) == 0) {
-                    r += n[1];
-                    i += strlen(n[0]);
-                    hit = true;
-                    break;
-                }
-        if (!hit) r += s[i++];
-    }
-    return r;
-}
-
-string tagContent(const string& x, const string& tag) {
-    size_t p = x.find("<" + tag + ">");
-    if (p == string::npos) return "";
-    p += tag.size() + 2;
-    size_t q = x.find("</" + tag + ">", p);
-    return q == string::npos ? "" : trim(xmlText(x.substr(p, q - p)));
-}
-
-string attribute(const string& tag, const string& name) {
-    size_t p = tag.find(" " + name + "=\"");
-    if (p == string::npos) return "";
-    p += name.size() + 3;
-    size_t q = tag.find('"', p);
-    return q == string::npos ? "" : xmlText(tag.substr(p, q - p));
-}
-
 bool isNumber(const string& s) {
     if (s.empty() || s.find_first_not_of("0123456789+-.eE") != string::npos) return false;
     char* end;
@@ -393,25 +362,27 @@ bool isNumber(const string& s) {
     return *end == 0;
 }
 
-string solution(const Document& d, const Values& v, const string& csol) {
-    size_t p = csol.find("<solution ");
-    if (p == string::npos) throw Error{0, "the solution file contains no solution"};
-    size_t end = csol.find("</solution>", p);
-    string sol = csol.substr(p, end == string::npos ? end : end - p);
-    string head = sol.substr(0, sol.find('>'));
+// number of the solution as text; a missing bound is null
+string numberText(const JsonValue& v, const char* missing) { return v.isNull() ? missing : JsonValue::numText(v.num()); }
 
-    std::map<string, string> elements;      // name with indices -> tag
-    std::map<string, size_t> count;         // name without indices
-    for (const char* t : {"<variable ", "<constraint "}) {
-        size_t a = 0;
-        while ((a = sol.find(t, a)) != string::npos) {
-            size_t b = sol.find("/>", a);
-            if (b == string::npos) break;
-            string tag = sol.substr(a, b - a), name = attribute(tag, "name");
-            if (elements.emplace(name, tag).second) count[name.substr(0, name.find('['))]++;
-            a = b;
+string attribute(const JsonValue& e, const string& name) {
+    if (name == "name" || name == "type") return e[name.c_str()].str();
+    return numberText(e[name.c_str()], name == "lowerBound" ? "-inf" : name == "upperBound" ? "inf" : "NaN");
+}
+
+string solution(const Document& d, const Values& v, const string& csol) {
+    const JsonValue doc = JsonValue::parse(csol);
+    if (doc["format"].str() != "CmplSolution") throw Error{0, "the solution file is no CmplSolution document"};
+    if (doc["solutions"].items().empty()) throw Error{0, "the solution file contains no solution"};
+    const JsonValue& sol = doc["solutions"].items()[0];
+
+    std::map<string, const JsonValue*> elements;    // name with indices
+    std::map<string, size_t> count;                 // name without indices
+    for (const char* t : {"variables", "constraints"})
+        for (const JsonValue& e : sol[t].items()) {
+            const string& name = e["name"].str();
+            if (elements.emplace(name, &e).second) count[name.substr(0, name.find('['))]++;
         }
-    }
 
     SetValues sets = readSets(d, v);
     string o;
@@ -423,14 +394,14 @@ string solution(const Document& d, const Values& v, const string& csol) {
         const Range& g = e.range;
         if (e.kind == Element::Info) {
             string val;
-            if (e.name == "objName") val = tagContent(csol, "objectiveName");
-            else if (e.name == "objSense") val = tagContent(csol, "objectiveSense");
-            else if (e.name == "objValue") val = attribute(head, "value");
-            else if (e.name == "objStatus") val = attribute(head, "status");
-            else if (e.name == "nrOfVars") val = tagContent(csol, "nrOfVariables");
-            else if (e.name == "nrOfCons") val = tagContent(csol, "nrOfConstraints");
-            else if (e.name == "solver") val = tagContent(csol, "solverName");
-            else val = tagContent(csol, "solverMsg");
+            if (e.name == "objName") val = doc["objective"]["name"].str();
+            else if (e.name == "objSense") val = doc["objective"]["sense"].str();
+            else if (e.name == "objValue") val = numberText(sol["objectiveValue"], "NaN");
+            else if (e.name == "objStatus") val = sol["solverStatus"].str();
+            else if (e.name == "nrOfVars") val = numberText(doc["model"]["variables"], "0");
+            else if (e.name == "nrOfCons") val = numberText(doc["model"]["constraints"], "0");
+            else if (e.name == "solver") val = doc["solver"]["name"].str();
+            else val = doc["solver"]["message"].str();
             put(g, 0, val, e.name == "objName");
             continue;
         }
@@ -452,7 +423,7 @@ string solution(const Document& d, const Values& v, const string& csol) {
             string name = e.name + (e.sets.empty() ? "" : "[" + idx + "]");
             auto f = elements.find(name);
             if (f == elements.end()) throw Error{e.line, "variable or constraint <" + name + "> is not part of the solution"};
-            put(g, k, attribute(f->second, e.attribute), e.attribute == "name" || e.attribute == "type");
+            put(g, k, attribute(*f->second, e.attribute), e.attribute == "name" || e.attribute == "type");
         }
     }
     return o;

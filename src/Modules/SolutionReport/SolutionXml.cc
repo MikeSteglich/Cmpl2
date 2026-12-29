@@ -33,7 +33,6 @@ static string xmlText(const string& str) {
 MODULE_CLASS( solutionReportXml, SolutionXml )
 
 
-
 /*********** initialization **********/
 
 /**
@@ -58,7 +57,6 @@ void SolutionXml::init(MainControl *ctrl, MainData *data, const char *name)
 #define OPTION_SOLXML_DIGITS       		101
 
 
-
 /**
      * register command line options options for delivery to this module
      * @param modOptReg		vector to register in
@@ -67,7 +65,7 @@ void SolutionXml::regModOptions(vector<CmdLineOptList::RegOption> &modOptReg)
 {
     SolutionReport::regModOptions(modOptReg);
 
-    REG_CMDL_OPTION( OPTION_SOLXML_XML, "solution", 0, 1, CMDL_OPTION_NEG_NO_ARG, true );
+    REG_CMDL_OPTION( OPTION_SOLXML_XML, "solution-xml", 0, 1, CMDL_OPTION_NEG_NO_ARG, true );
     REG_CMDL_OPTION( OPTION_SOLXML_DIGITS, "solution-digits", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
 
 }
@@ -117,8 +115,8 @@ void SolutionXml::usage(ostream& s)
 {
     SolutionReport::usage(s);
 
-    s << "  -solution [<file>]            write the solution as CmplSolution file" << endl;
-    s << "  -solution-digits <n>          significant digits of the values in the CmplSolution file (default 6)" << endl;
+    s << "  -solution-xml [<file>]        write the solution in the former XML format of the CmplSolution file" << endl;
+    s << "  -solution-digits <n>          significant digits of the values in the CmplSolution file (default 6 for XML)" << endl;
 }
 
 /**
@@ -135,7 +133,7 @@ void SolutionXml::run()
     if (sol) {
 
         if (_SolutionXml) {
-            CmplOutput(cout,"Writing solution to CmplSolution file > "  +_SolutionXml->fileNameReplaced());
+            CmplOutput(cout,"Writing solution to CmplSolution XML file > "  +_SolutionXml->fileNameReplaced());
             solutionReport(sol,_SolutionXml);
        }
 
@@ -174,7 +172,6 @@ void SolutionXml::writeSolReport(Solution *sol, ostream& ostr) {
     PROTO_OUTL("Writing CmplSolution report");
 
 
-
     //ostr.precision( glvar->args->maxDecimals()+1 );
     ostr << "<?xml version = \"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" << endl;
     ostr << "<CmplSolutions version=\"1.1\">" << endl;
@@ -191,53 +188,8 @@ void SolutionXml::writeSolReport(Solution *sol, ostream& ostr) {
     //if (nrOfSolutions()==0)
     ostr << "       <solverMsg>" <<  xmlText(sol->status()) << "</solverMsg>" << endl;
 
-    ostr << "       <variablesDisplayOptions>" ;
-
-    if (_ignoreVars)
-        ostr << "ignoreAllVariables ";
-    else {
-        if (_ignoreZeros)
-            ostr << "nonZeroVariables ";
-
-        ostr << "(";
-        if(_displayVarList.size()==0)
-            ostr << "all";
-        else {
-            for (int j=0; j<_displayVarList.size(); j++){
-                if (j>0) ostr << ",";
-                ostr << _displayVarList[j];
-            }
-        }
-
-        if (!_ignoreGeneratedElements)
-            ostr << ",generatedElements";
-
-        ostr << ")";
-    }
-    ostr  << "</variablesDisplayOptions>" << endl;
-
-    ostr << "       <constraintsDisplayOptions>" ;
-    if (_ignoreCons)
-        ostr << "ignoreAllConstraints ";
-    else {
-        if (_ignoreZeros)
-            ostr << "nonZeroConstraints ";
-        ostr << "(";
-        if(_displayConList.size()==0)
-            ostr << "all";
-        else {
-            for (int j=0; j<_displayConList.size(); j++) {
-                if (j>0) ostr << ",";
-                ostr << _displayConList[j];
-            }
-        }
-
-        if (!_ignoreGeneratedElements)
-            ostr << ",generatedElements";
-
-        ostr << ")";
-    }
-    ostr << "</constraintsDisplayOptions>" <<endl;
+    ostr << "       <variablesDisplayOptions>" << displayText(true) << "</variablesDisplayOptions>" << endl;
+    ostr << "       <constraintsDisplayOptions>" << displayText(false) << "</constraintsDisplayOptions>" << endl;
 
     ostr << "   </general>" << endl;
 
@@ -248,57 +200,16 @@ void SolutionXml::writeSolReport(Solution *sol, ostream& ostr) {
 
 
         if (!_ignoreVars) {
-
             ostr << "       <variables>"<< endl;
-
-            if (_displayVarList.size()==0) {
-                for (unsigned long j=0; j<sol->nrOfVariables(); j++ ) {
-                    if (!(sol->solution(i)->variable(j)->activity()==0.0 && _ignoreZeros) ) {
-                        writeVarValues(sol, i,j, ostr) ;
-                    }
-                }
-            } else {
-                for (int k=0; k<_displayVarList.size(); k++) {
-                    int starPos=_displayVarList[k].find_first_of("*");
-                    string tmpStr=_displayVarList[k].substr(0,starPos);
-
-                    for (unsigned long j=0; j<sol->nrOfVariables(); j++ ) {
-                        if ( (starPos>-1 && StringStore::startsWith(  sol->solution(i)->variable(j)->name() ,tmpStr) ) ||
-                             (starPos==-1 &&  sol->solution(i)->variable(j)->name()==tmpStr) ) {
-                            if (!(sol->solution(i)->variable(j)->activity()==0.0 && _ignoreZeros) ) {
-                                writeVarValues(sol, i,j, ostr) ;
-                            }
-                        }
-                    }
-                }
-            }
+            for (unsigned long j : displayed(sol, i, true))
+                writeVarValues(sol, i, j, ostr);
             ostr << "       </variables>" << endl;
         }
 
         if (!_ignoreCons) {
             ostr << "       <linearConstraints> " << endl;
-
-            if (_displayConList.size()==0) {
-                for (unsigned long j=0; j<sol->nrOfConstraints(); j++ ) {
-                    if ( !(sol->solution(i)->constraint(j)->activity()==0.0 && _ignoreZeros))  {
-                        writeConValues(sol, i,j, ostr) ;
-                    }
-                }
-            } else {
-                for (int k=0; k<_displayConList.size(); k++) {
-                    int starPos=_displayConList[k].find_first_of("*");
-                    string tmpStr=_displayConList[k].substr(0,starPos);
-
-                    for (unsigned long j=0; j<sol->nrOfConstraints(); j++ ) {
-                        if ( (starPos>-1 && StringStore::startsWith(  sol->solution(i)->constraint(j)->name() ,tmpStr) ) ||
-                             (starPos==-1 &&  sol->solution(i)->constraint(j)->name()==tmpStr) ) {
-                            if (!(sol->solution(i)->constraint(j)->activity()==0.0 && _ignoreZeros) ) {
-                                writeConValues(sol, i,j, ostr) ;
-                            }
-                        }
-                    }
-                }
-            }
+            for (unsigned long j : displayed(sol, i, false))
+                writeConValues(sol, i, j, ostr);
             ostr << "       </linearConstraints>" << endl;
         }
         ostr << "   </solution>"<< endl;
@@ -309,55 +220,42 @@ void SolutionXml::writeSolReport(Solution *sol, ostream& ostr) {
 
 void SolutionXml::writeVarValues(Solution *sol, unsigned long i, unsigned long j , ostream& ostr) {
 
-    if ( !_ignoreGeneratedElements || (_ignoreGeneratedElements && !StringStore::startsWith(sol->solution(i)->variable(j)->name(), "__") ) ) {
+    ostr << "           <variable idx=\""<< j << "\" name=\""<< xmlText(sol->solution(i)->variable(j)->name()) <<
+            "\" type=\"" << sol->solution(i)->variable(j)->type() <<
+            "\" activity=\"" << ( sol->solution(i)->variable(j)->type()=="C" ? sol->solution(i)->variable(j)->activity() : round(sol->solution(i)->variable(j)->activity() )) << "\"";
 
+    ostr <<  " lowerBound=\"" << sol->solution(i)->variable(j)->lowerBound() ;
+    ostr << "\" upperBound=\"" << sol->solution(i)->variable(j)->upperBound() ;
 
-        ostr << "           <variable idx=\""<< j << "\" name=\""<< xmlText(sol->solution(i)->variable(j)->name()) <<
-                "\" type=\"" << sol->solution(i)->variable(j)->type() <<
-                "\" activity=\"" << ( sol->solution(i)->variable(j)->type()=="C" ? sol->solution(i)->variable(j)->activity() : round(sol->solution(i)->variable(j)->activity() )) << "\"";
-
-        ostr <<  " lowerBound=\"" << sol->solution(i)->variable(j)->lowerBound() ;
-        ostr << "\" upperBound=\"" << sol->solution(i)->variable(j)->upperBound() ;
-
-        ostr << "\" marginal=\"" ;
-        if (sol->hasMarginal())
-            ostr <<  right << sol->solution(i)->variable(j)->marginal()  ;
-        else
-            ostr  << "NaN" ;
-        ostr  << "\"/>" << endl;
-
-    }
+    ostr << "\" marginal=\"" ;
+    if (sol->hasMarginal())
+        ostr <<  right << sol->solution(i)->variable(j)->marginal()  ;
+    else
+        ostr  << "NaN" ;
+    ostr  << "\"/>" << endl;
 
 
 }
 
 void SolutionXml::writeConValues(Solution *sol, unsigned long i, unsigned long j , ostream& ostr) {
 
-    if ( !_ignoreGeneratedElements || (_ignoreGeneratedElements && !StringStore::startsWith(sol->solution(i)->constraint(j)->name(), "__") ) ) {
+    ostr << "           <constraint idx=\""<< j << "\" name=\""<< xmlText(sol->solution(i)->constraint(j)->name()) <<
+            "\" type=\"" << sol->solution(i)->constraint(j)->type()  <<
+            "\" activity=\"" << sol->solution(i)->constraint(j)->activity() << "\"";
 
+    ostr <<  " lowerBound=\"" << sol->solution(i)->constraint(j)->lowerBound();
+    ostr << "\" upperBound=\"" << sol->solution(i)->constraint(j)->upperBound();
 
-        ostr << "           <constraint idx=\""<< j << "\" name=\""<< xmlText(sol->solution(i)->constraint(j)->name()) <<
-                "\" type=\"" << sol->solution(i)->constraint(j)->type()  <<
-                "\" activity=\"" << sol->solution(i)->constraint(j)->activity() << "\"";
+    ostr << "\" marginal=\"";
 
-        ostr <<  " lowerBound=\"" << sol->solution(i)->constraint(j)->lowerBound();
-        ostr << "\" upperBound=\"" << sol->solution(i)->constraint(j)->upperBound();
-
-        ostr << "\" marginal=\"";
-
-        if (sol->hasMarginal() && !std::isnan(sol->solution(i)->constraint(j)->marginal()))
-            ostr << sol->solution(i)->constraint(j)->marginal() ;
-        else
-            ostr  << "NaN" ;
-        ostr  << "\"/>" << endl;
-
-    }
+    if (sol->hasMarginal() && !std::isnan(sol->solution(i)->constraint(j)->marginal()))
+        ostr << sol->solution(i)->constraint(j)->marginal() ;
+    else
+        ostr  << "NaN" ;
+    ostr  << "\"/>" << endl;
 }
 
 
 }
-
-
-
 
 

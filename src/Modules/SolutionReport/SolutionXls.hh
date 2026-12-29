@@ -31,14 +31,14 @@
 #ifndef SOLUTIONXLS_HH
 #define SOLUTIONXLS_HH
 
-#include "SolutionXml.hh"
+#include "SolutionJson.hh"
 
 namespace cmpl
 {
     /**
      * module class for writing the solution to the Excel files of the CmplXlsData
      */
-    class SolutionXls : public SolutionXml
+    class SolutionXls : public SolutionJson
     {
     public:
         /**

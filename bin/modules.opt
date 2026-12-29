@@ -36,6 +36,7 @@ default			run cmpl with default modules
     solverScip
     solutionReportAscii -solStdOut
     solutionReportCsv
+	solutionReportJson
 	solutionReportXml
 	solutionReportXls
 
@@ -69,6 +70,7 @@ woPreComp			run cmpl with default modules
     solverScip
     solutionReportAscii -solStdOut
     solutionReportCsv
+	solutionReportJson
 	solutionReportXml
 	solutionReportXls
 
@@ -96,7 +98,8 @@ serverWithPreComp			run cmpl on CmplServer with precompiler
     solverCplex
     solverGurobi
     solverScip
-    solutionReportXml -solution
+    solutionReportJson -solution
+    solutionReportXml
     solutionReportXls
 
 serverWoPreComp 			run cmpl on CmplServer without precompiler  (default)  
@@ -122,7 +125,8 @@ serverWoPreComp 			run cmpl on CmplServer without precompiler  (default)
     solverCplex
     solverGurobi
     solverScip
-    solutionReportXml -solution
+    solutionReportJson -solution
+    solutionReportXml
     solutionReportXls
 
 

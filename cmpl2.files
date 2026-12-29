@@ -69,6 +69,8 @@ src/Modules/SolutionReport/SolutionCsv.cc
 src/Modules/SolutionReport/SolutionCsv.cc
 src/Modules/SolutionReport/SolutionCsv.hh
 src/Modules/SolutionReport/SolutionCsv.hh
+src/Modules/SolutionReport/SolutionJson.cc
+src/Modules/SolutionReport/SolutionJson.hh
 src/Modules/SolutionReport/SolutionReport.cc
 src/Modules/SolutionReport/SolutionReport.hh
 src/Modules/SolutionReport/SolutionXml.cc
@@ -120,6 +122,8 @@ src/CommonData/OptMatrix.cc
 src/CommonData/OptMatrix.hh
 src/CommonData/SetFinite.cc
 src/CommonData/SetFinite.hh
+src/CommonData/JsonValue.cc
+src/CommonData/JsonValue.hh
 src/CommonData/Solution.cc
 src/CommonData/Solution.hh
 src/CommonData/SyntaxElements.cc

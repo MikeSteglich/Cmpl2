@@ -32,6 +32,7 @@
 #define SOLUTION_HH
 
 #include "../Control/MainData.hh"
+#include "JsonValue.hh"
 #include "OptModel.hh"
 
 using namespace std;
@@ -51,6 +52,9 @@ private:
 
     string _name;                       ///< name of the variable or constraint
     string _type;                       ///< type of the variable or constraint
+
+    string _symbol;                     ///< name without indexes as JSON text / empty: as _name
+    string _index;                      ///< array of the indexes as JSON text / empty: none
 
     double _lowerBound;                 ///< lower bound of the variable or constraint
     double _upperBound;                 ///< upper bound of the variable or constraint
@@ -72,6 +76,23 @@ public:
      * @param name        name of the variable or constraint
      */
     inline void setName(string name) { _name=name;}
+
+    /**
+     * gets the original name without indexes as JSON text
+     */
+    inline string symbolJson() { return _symbol.empty() ? JsonValue::quote(_name) : _symbol;}
+
+    /**
+     * gets the array of the original indexes as JSON text
+     */
+    inline string indexJson() { return _index.empty() ? "[]" : _index;}
+
+    /**
+     * sets original name and indexes
+     * @param symbol      name without indexes as JSON text
+     * @param index       array of the indexes as JSON text
+     */
+    inline void setSymbolJson(const string& symbol, const string& index) { _symbol=symbol; _index=index;}
 
     /**
      * gets the type of the variable or constraint
@@ -137,6 +158,16 @@ public:
      * gets the name of the variable or constraint
      */
     inline string name() { return _modElement->name();}
+
+    /**
+     * gets the original name without indexes as JSON text
+     */
+    inline string symbolJson() { return _modElement->symbolJson();}
+
+    /**
+     * gets the array of the original indexes as JSON text
+     */
+    inline string indexJson() { return _modElement->indexJson();}
 
     /**
      * gets the type of the variable or constraint
@@ -301,6 +332,7 @@ private:
     map<unsigned long,unsigned long>   _colSolIdxMap;
 
     string _probName;
+    string _modelType;
     string _objName;
     string _objSense;
 
@@ -531,10 +563,33 @@ public:
 
     /**
      * @brief fills the solution from a CmplSolutions document, e.g. of a cmpl server
-     *        (written with all elements, see SolutionXml)
-     * @param xml       content of the document
+     *        (written with all elements, see SolutionJson)
+     * @param doc       the document; throws runtime_error if it is incomplete
      */
-    void readFromXml(const string& xml);
+    void readFromJson(const JsonValue& doc);
+
+    /**
+     * gets the type of the model: LP, MIP, QP, MIQP, NL / empty: unknown
+     */
+    inline string modelType() {return _modelType;}
+
+    /**
+     * gets the status of the whole run as one of the values of statusCode()
+     */
+    string statusCode() {return statusCode(statusText(), _nrOfSolutions>0);}
+
+    /**
+     * gets the text of the solver for the status of the whole run
+     */
+    string statusText() {return _nrOfSolutions>0 ? _solutions[0].status() : _status;}
+
+    /**
+     * maps the status text of a solver
+     * @param text          text of the solver
+     * @param hasSolution   whether there is a solution with this status
+     * @return              optimal, locallyOptimal, feasible, infeasible, unbounded, infeasibleOrUnbounded or unknown
+     */
+    static string statusCode(const string& text, bool hasSolution);
 
 
     /**

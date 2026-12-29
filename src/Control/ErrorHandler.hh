@@ -58,6 +58,8 @@ namespace cmpl
 #define MAX_WARN_COUNT		100			///< after this warning count suppress warnings / -1: never
 
 
+    class JsonValue;
+
     /**
      * <code>ErrorHandler</code> implements the error handling.
 	 * It exists only one instance of this class.
@@ -71,7 +73,8 @@ namespace cmpl
 		FileOutput *_errOut;		///< info for error output / NULL: output to cerr
 		const char **_errorLevelName;	///< names of ERROR_LVL_*
 
-        FileOutput *_cmplMsgOut;
+        FileOutput *_cmplMsgOut;		///< info for messages as JSON / NULL: not wanted
+        FileOutput *_cmplMsgXmlOut;		///< info for messages in the former XML format / NULL: not wanted
 
 		const char *_curModule;			///< name of current executed module
 		const char *_execStep;			///< current step of execution within the module
@@ -111,6 +114,12 @@ namespace cmpl
 
 
         /**
+         * sets info for cmplMsg output in the former XML format
+         */
+        inline void setCmplMsgXmlOut(FileOutput *cmplMsgOut)			{ _cmplMsgXmlOut = cmplMsgOut; }
+
+
+        /**
          * get whether a message has already been reported, e.g. by the precompiler here and again by a cmpl server
          * @param text          message with location in the form "<message>; at <location>"
          */
@@ -119,17 +128,15 @@ namespace cmpl
         /**
          * insert a message of a cmpl server. It is only written to an error file, because the output of the server
          * already contains it.
-         * @param warn          warning, no error
-         * @param module        module name on the server / empty: continues the previous message
-         * @param loc           location as text
-         * @param msg           message
+         * @param msg           message as part of the CmplMessages document
          */
-        void serverMessage(bool warn, const string& module, const string& loc, const string& msg);
+        void serverMessage(const JsonValue& msg);
 
         /**
          * write error messages to cmplMsg file
+         * @param fatal         after a fatal error: only as JSON, the former XML format has never been written then
          */
-        void writeCmplMsg();
+        void writeCmplMsg(bool fatal = false);
 
 
 		/**
@@ -233,6 +240,21 @@ namespace cmpl
 
 	
 	private:
+        /**
+         * insert a message or a further location of a message of a cmpl server
+         */
+        void addServerMessage(int level, bool cont, const string& module, const JsonValue& msg);
+
+        /**
+         * write error messages as JSON
+         */
+        void writeCmplMsgJson(ostream& ostr);
+
+        /**
+         * write error messages in the former XML format
+         */
+        void writeCmplMsgXml(ostream& ostr);
+
 		/**
 		 * opens the output stream for an error
 		 * @return		stream for writing

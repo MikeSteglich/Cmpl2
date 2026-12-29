@@ -99,7 +99,14 @@ protected:
      */
     virtual int maxSolverThreads() const        { return 512; }
 
+    /**
+     * @brief is called for every output line of the solver, keeps the status of the model
+     */
+    virtual void checkSolverOutput(const string& line);
+
 private:
+    string _modelStatus;                ///< status of the model in the output of HiGHS
+
     /**
       * @brief generates the the solver specific command line for the solver
       */
