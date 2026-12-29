@@ -339,21 +339,21 @@ A code block header can also consist of a boolean formula, which means it can co
 Examples:
 
 ```cmpl
-var: x, y: real[0..100];
+var: x, y: real[0..50];
 con: y <= { x > 0: 10 |: 20 };
 ```
 
 If `x` is greater than 0, then `y` must not be greater than 10. If `x` is 0, then `y` must only be less than or equal to 20.
 
 ```cmpl
-var: x: real[0..100];
+var: x: real[0..50];
 obj: x + { x > 0: 10 } -> min;
 ```
 
 If `x` is greater than 0, then there are additional fixed costs of 10.
 
 ```cmpl
-var: x, y: real[0..100];
+var: x, y: real[0..50];
 con:
   { x > 0 && y > 0: x + y <= 1; }
 ```

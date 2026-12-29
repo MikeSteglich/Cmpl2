@@ -30,7 +30,7 @@ The transformation needs a number that is at least as large as the difference be
 - **Specify lower and upper bounds** for all variables in logical constraints, as tight as the problem allows.
 - If a bound is missing, CMPL shows a warning and uses 1e10. Solvers work with tolerances, and with such a large number they can report a wrong solution as optimal.
 - With `-big-M` or `%big-M`, you can specify a number yourself. CMPL uses it if a bound is missing, and does not show the warning.
-- With large bounds, the distance for `>` and `<` can be smaller than the tolerance of the solver, which then regards `x = y` as `x > y`. As a rule, the distance should be clearly larger than the bounds multiplied by 0.000001. With values up to 1000, `%strict-dist 0.01` is suitable.
+- With large bounds, the distance for `>` and `<` can be smaller than the tolerance of the solver, which then regards `x = y` as `x > y`. CMPL shows a warning if the distance is not larger than 0.000001 * big M. For real variables and the default distance, this is the case from a big M of 100. Then specify tighter bounds or a larger distance of about 0.00001 * big M, for instance `%strict-dist 0.01` for values up to 1000.
 
 Examples:
 
@@ -49,7 +49,7 @@ con: or(x = (1, 2.4, 5.6));
 The variable `x` may only take the values 1, 2.4 or 5.6. To do this, an array of three equations is first formed, which are then linked with a logical OR.
 
 ```cmpl
-var: x, y: real[0..100]; b: bin;
+var: x, y: real[0..50]; b: bin;
 con: (b && x > y) || (!b && x < y);
 ```
 
