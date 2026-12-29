@@ -928,7 +928,9 @@ def smoke_test_shell(t, runtime_root, tdir):
                                    "m = pyCmpl.Cmpl('smoke.cmpl')\n"
                                    "m.solve()\n"
                                    "print('pyCmpl:', pyCmpl.cmplBinary(), m.solution.value)\n")
-    env = {k: v for k, v in os.environ.items() if k not in ("CMPLHOME", "PYTHONPATH")}
+    env = {k: v for k, v in os.environ.items() if k not in ("CMPLHOME", "PYTHONPATH", "PYTHONDONTWRITEBYTECODE")}
+    if not t.is_mac:
+        env["PYTHONDONTWRITEBYTECODE"] = "1"        # kein __pycache__ im Archiv, unter macOS sorgt cmplShell dafuer
     cd = "cd /d" if t.is_win else "cd"
     commands = f'{cd} "{tdir}"\ncmpl smoke.cmpl -solver highs\n"{sys.executable}" shell.py\nexit\n'
     shell = ["cmd", "/c", str(runtime_root / "bin/cmplShell.bat")] if t.is_win \
@@ -1063,6 +1065,9 @@ def main():
         codesign_all(stage, signing_identity(args))      # mit App signiert codesign_app in assemble()
     if not args.no_test:
         smoke_test(t, runtime_root, work, scip)
+    if t.is_mac and ide:
+        # die Tests duerfen in der App nichts veraendert haben
+        run(["codesign", "--verify", "--deep", "--strict", stage / ide.name])
     if t.is_mac and ide and args.notarize:
         notarize_app(stage / ide.name, work, args.notarize)
     if not args.no_archive:
