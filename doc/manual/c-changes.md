@@ -14,7 +14,7 @@
 - **Solution and messages:** `-solution` and `-cmsg` write JSON documents. The previous XML formats are available with `-solution-xml` and `-cmsg-xml`.
 - **Choice of the solver:** `-solver` on the command line now takes precedence over `%solver` in the header.
 - **Server:** A new CMPL server replaces the previous CmplServer. Models are solved remotely with `-onServer` or `-url`. The options `-send`, `-knock`, `-retrieve`, `-cancel`, `-maxTries` and `-maxTime` no longer exist, and neither does CMPLGrid.
-- **Applications:** Cmpl Studio replaces Coliop. pyCMPL 4 belongs to CMPL 3. jCMPL is no longer part of CMPL.
+- **Applications:** Cmpl Studio replaces Coliop. pyCMPL 4 belongs to CMPL 3. jCMPL is no longer part of CMPL. CMPL, Cmpl Studio and pyCMPL are now separate packages, and there is no CmplShell any more: the command `cmpl` can be used in every terminal.
 
 Most models written for CMPL 2 can be used without changes. A model must be adapted if its header contains `%url`, one of the removed options, or an output file outside the folder of the model. Quadratic models are now solved by SCIP instead of being linearised for HiGHS. `-solver highs` restores the previous behaviour.
 

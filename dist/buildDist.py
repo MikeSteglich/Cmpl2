@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 #
-# Baut eine CMPL-Distribution fuer das Betriebssystem, auf dem das Skript
-# laeuft (Windows, Linux oder macOS):
+# Baut fuer das Betriebssystem, auf dem das Skript laeuft (Windows, Linux oder
+# macOS), die drei Produkte von CMPL:
+#
+#   CmplStudio-<os>-<arch>   die IDE Cmpl Studio, CMPL und die Solver darin
+#   Cmpl-<os>-<arch>         CMPL fuer die Kommandozeile mit HiGHS und SCIP
+#   pycmpl-<version>-...whl  pyCmpl fuer pip, CMPL und die Solver darin (--wheel)
+#
+# Ablauf:
 #
 #   1. cmpl aus src/ kompilieren (in einer Kopie unter dist/build, damit
 #      Objekte und bin/cmpl des Arbeitsstands unberuehrt bleiben)
 #   2. HiGHS als statisches Binary von github.com/ERGO-Code/HiGHS holen
 #   3. SCIP als Binary mit seinen Bibliotheken von github.com/scipopt/scip holen
-#   4. pyCmpl beilegen
-#   5. die IDE Cmpl Studio (Projekt CmplIde, Flutter) bauen
-#   6. alles zusammenstellen, testen und als Archiv nach dist/out packen
+#   4. das Paket CMPL zusammenstellen, testen und nach dist/out packen
+#   5. daraus das Wheel von pyCmpl bauen und testen
+#   6. die IDE Cmpl Studio (Projekt CmplIde, Flutter) bauen, mit CMPL
+#      zusammenstellen, testen und nach dist/out packen
 #
 # Ein Cross-Build ist nicht moeglich (Flutter baut nur fuer das eigene
 # System), fuer drei Plattformen laeuft das Skript also dreimal.
@@ -501,82 +508,102 @@ def fetch_scip(t, work, args):
     return dest
 
 
-# ---------------------------------------------------------------- 4. pyCmpl
+# ---------------------------------------------------------------- pyCmpl
 
-def stage_pycmpl(work, args):
-    """Legt pyCmpl/lib3/pyCmpl an."""
-    lib3 = work / "pyCmpl" / "lib3"
-    if lib3.exists():
-        shutil.rmtree(lib3)
-    target = lib3 / "pyCmpl"
-    target.mkdir(parents=True)
-
+def pycmpl_source(work, args):
+    """Repository von pyCmpl: das angegebene Verzeichnis oder ein Klon des Tags oder Branches."""
     spec = args.pycmpl
     if Path(spec).is_dir():
-        src = Path(spec) / "pyCmpl"
-        try:
-            desc = subprocess.run(["git", "-C", spec, "describe", "--tags", "--always", "--dirty"],
-                                  capture_output=True, text=True).stdout.strip() or "?"
-        except FileNotFoundError:
-            desc = "?"
-        version = f"lokal: {Path(spec).resolve()} ({desc})"
-        log(f"pyCmpl {version}")
+        src = Path(spec).resolve()
+        log(f"pyCmpl lokal: {src}")
     else:
         log(f"pyCmpl {spec} aus {PYCMPL_REPO}")
-        clone = work / "pyCmpl-src"
-        if clone.exists():
-            shutil.rmtree(clone)
-        run(["git", "clone", "-q", "--depth", "1", "--branch", spec, PYCMPL_REPO, clone])
-        src = clone / "pyCmpl"
-        # ein Branch bewegt sich: der Commit gehoert zur Angabe
-        commit = subprocess.run(["git", "-C", str(clone), "rev-parse", "--short", "HEAD"],
-                                capture_output=True, text=True).stdout.strip()
-        version = f"{spec} ({commit})"
-
-    if not (src / "Cmpl.py").exists():
+        src = work / "pyCmpl-src"
+        if src.exists():
+            shutil.rmtree(src)
+        run(["git", "clone", "-q", "--depth", "1", "--branch", spec, PYCMPL_REPO, src])
+    if not (src / "tools/build_wheel.py").exists():
         raise BuildError(f"Keine pyCmpl-Quellen gefunden: {src}")
-    for f in src.glob("*.py"):
-        shutil.copy2(f, target / f.name)
-    (target / "PYCMPL_VERSION").write_text(version + "\n")
-
-    return work / "pyCmpl"
+    return src
 
 
-# ---------------------------------------------------------------- Handbuecher
+def build_wheel(t, source, cmpl_dir, work):
+    """Wheel von pyCmpl mit dem CMPL aus cmpl_dir, in einer eigenen Python-Umgebung mit pip installiert und getestet."""
+    log("Wheel von pyCmpl bauen")
+    out = work / "wheel"
+    if out.exists():
+        shutil.rmtree(out)
+    run([sys.executable, source / "tools/build_wheel.py", cmpl_dir, "--out", out])
+    wheel = next(out.glob("*.whl"))
 
-MANUALS = ("cmpl-manual.html", "pycmpl-manual.html")
+    log("Test: pyCmpl mit pip installieren und ein Modell loesen")
+    venv = work / "wheel-test"
+    if venv.exists():
+        shutil.rmtree(venv)
+    run([sys.executable, "-m", "venv", venv])
+    python = venv / ("Scripts/python.exe" if t.is_win else "bin/python")
+    # wie der Nutzer: pip sucht das passende Wheel im Verzeichnis aus
+    run([python, "-m", "pip", "install", "-q", "pyCmpl", "--no-index", "--find-links", out])
+    tdir = work / "wheel-model"
+    tdir.mkdir(exist_ok=True)
+    (tdir / "smoke.cmpl").write_text(SMOKE_MODEL)
+    (tdir / "smokeqp.cmpl").write_text(SMOKE_MODEL_QP)
+    (tdir / "test.py").write_text("import pyCmpl\n"
+                                  "for f in ('smoke.cmpl', 'smokeqp.cmpl'):\n"
+                                  "    m = pyCmpl.Cmpl(f)\n"
+                                  "    m.solve()\n"
+                                  "    print(f, m.solution.value)\n"
+                                  "print('binary:', pyCmpl.cmplBinary())\n")
+    env = {k: v for k, v in os.environ.items() if k not in ("CMPLHOME", "PYTHONPATH")}
+    text = run([python, "test.py"], cwd=tdir, env=env, capture=True)
+    print("    " + "\n    ".join(text.strip().splitlines()))
+    values = [float(v) for v in re.findall(r"^smoke\S* (\S+)\s*$", text, re.M)]
+    binary = re.search(r"^binary: (.*?)\s*$", text, re.M)
+    if len(values) != 2 or abs(values[0] - 11) > 1e-4 or abs(values[1] - 4) > 1e-4 \
+            or venv.resolve() not in Path(binary[1]).resolve().parents:
+        raise BuildError("Test fehlgeschlagen (Wheel von pyCmpl):\n" + text)
+    shutil.rmtree(venv)
+    print("    ok")
+    outdir = DISTDIR / "out"
+    outdir.mkdir(exist_ok=True)
+    for old in outdir.glob("pycmpl-*" + wheel.name.split("-none-")[1]):
+        old.unlink()
+    shutil.copy2(wheel, outdir / wheel.name)
+    print(f"    {outdir / wheel.name}  ({wheel.stat().st_size / 1e6:.1f} MB)")
+
+
+# ---------------------------------------------------------------- Handbuch
+
+MANUAL = "cmpl-manual.html"
 
 
 def has_pandoc():
     return bool(which("pandoc") or importlib.util.find_spec("pypandoc"))
 
 
-def build_manuals(work, args):
-    """Erzeugt die Handbuecher von CMPL und pyCmpl als je eine HTML-Datei, Cmpl Studio oeffnet sie im Browser."""
+def build_manual(work, args):
+    """Erzeugt das Handbuch von CMPL als eine HTML-Datei, Cmpl Studio oeffnet sie im Browser."""
     if args.no_manual:
         return None
     if args.manual:
         folder = Path(args.manual)
-        log(f"Handbuecher aus {folder}")
+        log(f"Handbuch aus {folder}")
     else:
-        log("Handbuecher erzeugen")
+        log("Handbuch erzeugen")
         if args.no_ide and not has_pandoc():
-            print("    ohne Handbuecher, pandoc fehlt (pip install pypandoc_binary)")
+            print("    ohne Handbuch, pandoc fehlt (pip install pypandoc_binary)")
             return None
         folder = work / "manual"
         if folder.exists():
             shutil.rmtree(folder)
         tool = CMPLDIR / "doc/manual/tools/build_manual.py"
-        source = (Path(args.pycmpl) if Path(args.pycmpl).is_dir() else work / "pyCmpl-src") / "doc/manual"
         run([sys.executable, tool, folder])
-        run([sys.executable, tool, "--source", source, "--title", "pyCMPL 4 manual", folder])
-    for name in MANUALS:
-        if not (folder / name).is_file():
-            raise BuildError(f"Handbuch nicht gefunden: {folder / name} (ohne Handbuecher: --no-manual)")
-    return folder
+    if not (folder / MANUAL).is_file():
+        raise BuildError(f"Handbuch nicht gefunden: {folder / MANUAL} (ohne Handbuch: --no-manual)")
+    return folder / MANUAL
 
 
-# ---------------------------------------------------------------- 5. Cmpl Studio (CmplIde)
+# ---------------------------------------------------------------- Cmpl Studio (CmplIde)
 
 def build_ide(t, args):
     """Liefert das gebaute IDE-Bundle (.app bzw. Verzeichnis mit cmpl_ide[.exe])."""
@@ -615,10 +642,10 @@ def build_ide(t, args):
     return bundle
 
 
-# ---------------------------------------------------------------- 6. Zusammenstellen
+# ---------------------------------------------------------------- Zusammenstellen
 
-def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, manuals, args):
-    """CMPL-Laufzeit: Startskript cmpl, bin/, Thirdparty/Highs, Thirdparty/Scip, pyCmpl/, doc/."""
+def assemble_runtime(t, root, cmpl_bin, highs, scip, manual):
+    """CMPL-Laufzeit: Startskript cmpl, bin/, Thirdparty/Highs, Thirdparty/Scip, doc/."""
     bin_ = root / "bin"
     bin_.mkdir(parents=True)
 
@@ -629,29 +656,25 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, manuals, args):
 
     if t.is_win:
         shutil.copy2(RESOURCES / "cmpl.bat", root / "cmpl.bat")
-        shutil.copy2(RESOURCES / "cmplShell.bat", bin_ / "cmplShell.bat")
     else:
         for src, dst in ((RESOURCES / "cmpl", root / "cmpl"),
-                         (RESOURCES / "manual", bin_ / "manual"),
-                         (RESOURCES / "cmplShell", bin_ / "cmplShell")):
+                         (RESOURCES / "manual", bin_ / "manual")):
             shutil.copy2(src, dst)
             make_executable(dst)
 
     copy_tree(highs, root / "Thirdparty" / "Highs")
     if scip:
         copy_tree(scip, root / "Thirdparty" / "Scip")
-    copy_tree(pycmpl, root / "pyCmpl")
 
-    if manuals:
+    if manual:
         (root / "doc").mkdir()
-        for name in MANUALS:
-            shutil.copy2(manuals / name, root / "doc" / name)
+        shutil.copy2(manual, root / "doc" / MANUAL)
 
 
 def assemble_core(t, stage, cmpl_bin, highs):
     """Nur der CMPL-Kern, wie ihn pyCmpl ueber CMPLHOME braucht:
     bin/cmpl + *.opt + cmplstd.cmpl und Thirdparty/Highs - ohne Startskript,
-    pyCmpl, IDE und SCIP."""
+    IDE und SCIP."""
     log(f"CMPL-Kern zusammenstellen: {stage}")
     if stage.exists():
         shutil.rmtree(stage)
@@ -819,8 +842,8 @@ def make_dmg(source, dmg, volname, identity, work):
     return dmg
 
 
-def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, manuals, ide, args):
-    log(f"Distribution zusammenstellen: {stage}")
+def assemble(t, stage, cmpl_bin, highs, scip, manual, ide, args):
+    log(f"{IDE_NAME if ide else 'CMPL'} zusammenstellen: {stage}")
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
@@ -835,10 +858,7 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, manuals, ide, args):
             if runtime.exists():
                 # Rest einer frueheren Einbettung (bundleCmplIntoApp.sh) im Flutter-Build
                 shutil.rmtree(runtime)
-            assemble_runtime(t, runtime, cmpl_bin, highs, scip, pycmpl, manuals, args)
-            launcher = (RESOURCES / "cmpl.macos").read_text().replace("@IDE_APP@", app.name)
-            (stage / "cmpl").write_text(launcher)
-            make_executable(stage / "cmpl")
+            assemble_runtime(t, runtime, cmpl_bin, highs, scip, manual)
             # im .dmg liegt nur die App
             licenses = app / "Contents/Resources/licenses"
             licenses.mkdir(exist_ok=True)
@@ -849,11 +869,11 @@ def assemble(t, stage, cmpl_bin, highs, scip, pycmpl, manuals, ide, args):
             codesign_app(app, args)
             runtime_root = runtime
         else:
-            assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, manuals, args)
+            assemble_runtime(t, stage, cmpl_bin, highs, scip, manual)
             runtime_root = stage
     else:
         # Windows/Linux: die IDE sucht cmpl(.bat) im Verzeichnis ueber ihrem Programm
-        assemble_runtime(t, stage, cmpl_bin, highs, scip, pycmpl, manuals, args)
+        assemble_runtime(t, stage, cmpl_bin, highs, scip, manual)
         runtime_root = stage
         if ide:
             ide_dir = stage / IDE_NAME
@@ -896,7 +916,11 @@ def smoke_test(t, runtime_root, work, scip):
     log("Test: Modell ueber das cmpl-Startskript mit HiGHS loesen")
     out = run(cmpl + ["smoke.cmpl", "-solver", "highs"], cwd=tdir, capture=True)
     check_smoke_result(out, "lokal")
-    smoke_test_shell(t, runtime_root, tdir)
+    if not t.is_win:
+        # wie /usr/local/bin/cmpl
+        link = tdir / "cmpl-link"
+        link.symlink_to(runtime_root / "cmpl")
+        check_smoke_result(run([link, "smoke.cmpl"], cwd=tdir, capture=True), "ueber einen Symlink")
     if scip:
         log("Test: lineares und quadratisches Modell mit SCIP loesen")
         out = run(cmpl + ["smoke.cmpl", "-solver", "scip"], cwd=tdir, capture=True)
@@ -921,26 +945,6 @@ def smoke_test(t, runtime_root, work, scip):
     print("    ok")
 
 
-def smoke_test_shell(t, runtime_root, tdir):
-    """cmpl und pyCmpl im Terminal, das Cmpl Studio oeffnet: die Eingaben kommen hier aus einer Datei."""
-    log("Test: cmpl und pyCmpl im Terminal mit CMPL")
-    (tdir / "shell.py").write_text("import pyCmpl\n"
-                                   "m = pyCmpl.Cmpl('smoke.cmpl')\n"
-                                   "m.solve()\n"
-                                   "print('pyCmpl:', pyCmpl.cmplBinary(), m.solution.value)\n")
-    env = {k: v for k, v in os.environ.items() if k not in ("CMPLHOME", "PYTHONPATH")}
-    cd = "cd /d" if t.is_win else "cd"
-    commands = f'{cd} "{tdir}"\ncmpl smoke.cmpl -solver highs\n"{sys.executable}" shell.py\nexit\n'
-    shell = ["cmd", "/c", str(runtime_root / "bin/cmplShell.bat")] if t.is_win \
-        else ["/bin/bash", str(runtime_root / "bin/cmplShell")]
-    out = subprocess.run(shell, input=commands, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                         text=True, encoding="utf-8", errors="replace").stdout
-    m = re.search(r"^pyCmpl: (.*) 11\.0*\s*$", out, re.M)
-    if not re.search(r"Objective value\s+11\b", out) or not m or not Path(m[1]).samefile(runtime_root / "bin" / ("cmpl" + t.exe)):
-        raise BuildError("Test fehlgeschlagen (Terminal mit CMPL):\n" + out)
-    print("    ok")
-
-
 def pack(t, stage, name, args):
     outdir = DISTDIR / "out"
     outdir.mkdir(exist_ok=True)
@@ -953,20 +957,22 @@ def pack(t, stage, name, args):
         archives.append(archive)
     elif t.is_mac:
         # ditto erhaelt Rechte, Symlinks und Signaturen; an ein Zip laesst sich kein Ticket
-        # heften - Gatekeeper prueft dann online, die Notarisierung des .dmg gilt auch fuer den Inhalt
+        # heften, Gatekeeper prueft dann online
         archive = outdir / f"{name}.zip"
         if archive.exists():
             archive.unlink()
         run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", stage, archive])
         archives.append(archive)
-        if args.dmg:
-            app = stage / f"{IDE_NAME}.app"
-            dmg = make_dmg(app if app.exists() else stage, outdir / f"{name}.dmg",
-                           IDE_NAME if app.exists() else stage.name, signing_identity(args), DISTDIR / "build" / str(t))
+        app = stage / f"{IDE_NAME}.app"
+        if app.exists() and args.dmg:
+            dmg = make_dmg(app, outdir / f"{name}.dmg", IDE_NAME, signing_identity(args),
+                           DISTDIR / "build" / str(t))
             if args.notarize:
                 notarize(dmg, args.notarize)
                 staple(dmg)
             archives.append(dmg)
+        elif args.notarize:
+            notarize(archive, args.notarize)
     else:
         archives.append(Path(shutil.make_archive(str(outdir / name), "zip", stage.parent, stage.name)))
     for a in archives:
@@ -978,14 +984,14 @@ def pack(t, stage, name, args):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Baut die CMPL-Distribution (cmpl, HiGHS, SCIP, Cmpl Studio) "
-                    "fuer das aktuelle Betriebssystem.")
+        description="Baut Cmpl Studio, CMPL fuer die Kommandozeile und mit --wheel pyCmpl "
+                    "fuer das aktuelle Betriebssystem, jeweils mit HiGHS und SCIP.")
     ap.add_argument("--core", action="store_true",
                     help="nur den CMPL-Kern bauen (bin/cmpl, *.opt, Thirdparty/Highs) - fuer "
                          "Anwendungen, die pyCmpl mit CMPLHOME nutzen, z.B. pyLogisticsLab")
     ap.add_argument("--stage", metavar="DIR",
-                    help="Verzeichnis, in dem die Distribution zusammengestellt wird "
-                         "(Default: dist/build/<os>-<arch>/Cmpl2 bzw. .../cmpl-core)")
+                    help="Verzeichnis, in dem das Paket zusammengestellt wird, nur mit --no-ide, --no-cmpl oder --core "
+                         "(Default: dist/build/<os>-<arch>/CmplStudio, .../Cmpl bzw. .../cmpl-core)")
     ap.add_argument("--clean", action="store_true",
                     help="alles neu bauen (cmpl-Objekte, flutter clean)")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2,
@@ -998,7 +1004,7 @@ def main():
                     help=f"SCIP-Release von GitHub (Default: {SCIP_VERSION})")
     ap.add_argument("--scip", metavar="DIR",
                     help="eigenes SCIP statt Download: Verzeichnis mit bin/scip und den Bibliotheken")
-    ap.add_argument("--no-scip", action="store_true", help="Distribution ohne SCIP")
+    ap.add_argument("--no-scip", action="store_true", help="ohne SCIP")
     ap.add_argument("--pycmpl", default=PYCMPL_DEFAULT, metavar="TAG|BRANCH|DIR",
                     help=f"pyCmpl: Git-Tag oder Branch aus {PYCMPL_REPO} oder lokales Repository "
                          f"(Default: {PYCMPL_DEFAULT})")
@@ -1008,31 +1014,40 @@ def main():
                     help="Flutter-Projekt von Cmpl Studio (Default: %(default)s)")
     ap.add_argument("--ide-bundle", metavar="PATH",
                     help="schon gebaute IDE (.app bzw. Release-/bundle-Verzeichnis) verwenden")
-    ap.add_argument("--no-ide", action="store_true", help="Distribution ohne IDE")
+    ap.add_argument("--no-ide", action="store_true", help="ohne Cmpl Studio, nur CMPL")
+    ap.add_argument("--no-cmpl", action="store_true", help="ohne das Paket CMPL, nur Cmpl Studio")
+    ap.add_argument("--wheel", action="store_true",
+                    help="zusaetzlich das Wheel von pyCmpl mit CMPL darin (pip installiert es ohne weitere Pakete)")
     ap.add_argument("--flutter", metavar="FLUTTER", help="flutter-Programm (Default: aus PATH)")
     ap.add_argument("--manual", metavar="DIR",
-                    help="fertige Handbuecher verwenden: Verzeichnis mit " + " und ".join(MANUALS) +
+                    help=f"fertiges Handbuch verwenden: Verzeichnis mit {MANUAL}"
                          " (Default: mit pandoc oder dem Python-Paket pypandoc_binary erzeugen)")
-    ap.add_argument("--no-manual", action="store_true", help="Distribution ohne Handbuecher")
+    ap.add_argument("--no-manual", action="store_true", help="ohne Handbuch")
     ap.add_argument("--sign", metavar="IDENTITY",
                     help="macOS: Signatur-Identitaet, z.B. 'Developer ID Application: ...' (Default: "
                          "$CMPL_CODESIGN_IDENTITY; die App wird sonst ad hoc signiert, ohne App wird nicht signiert)")
-    ap.add_argument("--dmg", action="store_true", help="macOS: zusaetzlich ein .dmg (signiert mit --sign)")
+    ap.add_argument("--dmg", action="store_true", help="macOS: Cmpl Studio zusaetzlich als .dmg (signiert mit --sign)")
     ap.add_argument("--notarize", metavar="PROFILE",
-                    help="macOS: App und .dmg mit notarytool notarisieren und die Tickets anheften "
+                    help="macOS: App, .dmg und das Paket CMPL mit notarytool notarisieren und die Tickets anheften "
                          "(Keychain-Profil von notarytool store-credentials, braucht --sign, setzt --dmg)")
     ap.add_argument("--no-test", action="store_true", help="Test-Modell nicht loesen")
-    ap.add_argument("--no-archive", action="store_true", help="nur dist/build/.../Cmpl2 anlegen")
+    ap.add_argument("--no-archive", action="store_true", help="nur die Verzeichnisse in dist/build anlegen")
     args = ap.parse_args()
     if args.notarize:
         if not signing_identity(args) or signing_identity(args) == "-":
             ap.error("--notarize braucht --sign (Developer ID)")
         args.dmg = True
+    if args.no_ide and args.no_cmpl:
+        ap.error("--no-ide und --no-cmpl schliessen sich aus")
+    if args.wheel and (args.no_cmpl or args.core):
+        ap.error("--wheel braucht das Paket CMPL (ohne --no-cmpl, --core)")
+    if args.stage and not (args.no_ide or args.no_cmpl or args.core):
+        ap.error("--stage geht nur fuer ein einzelnes Paket (--no-ide, --no-cmpl oder --core)")
 
     t = Target()
     version = cmpl_version()
     work = DISTDIR / "build" / str(t)
-    print(f"CMPL {version} - {'Kern' if args.core else 'Distribution'} fuer {t}")
+    print(f"CMPL {version} - {'Kern' if args.core else 'Pakete'} fuer {t}")
     work.mkdir(parents=True, exist_ok=True)
 
     cmpl_bin = build_cmpl(t, work, args)
@@ -1050,24 +1065,37 @@ def main():
         log(f"Fertig: {stage}")
         return
 
-    stage = Path(args.stage).resolve() if args.stage else work / "Cmpl2"
-    # mit IDE heisst das Paket nach ihr und traegt ihre Version
-    name = f"Cmpl-{version}-{t}" if args.no_ide else f"{IDE_NAME.replace(' ', '-')}-{ide_version(args)}-{t}"
     scip = None if args.no_scip else fetch_scip(t, work, args)
-    pycmpl = stage_pycmpl(work, args)
-    manuals = build_manuals(work, args)
-    ide = None if args.no_ide else build_ide(t, args)
+    manual = build_manual(work, args)
 
-    runtime_root = assemble(t, stage, cmpl_bin, highs, scip, pycmpl, manuals, ide, args)
-    if t.is_mac and not ide and signing_identity(args):
-        codesign_all(stage, signing_identity(args))      # mit App signiert codesign_app in assemble()
-    if not args.no_test:
-        smoke_test(t, runtime_root, work, scip)
-    if t.is_mac and ide and args.notarize:
-        notarize_app(stage / ide.name, work, args.notarize)
-    if not args.no_archive:
-        pack(t, stage, name, args)
-    log(f"Fertig: {stage}")
+    # Namen ohne Version, damit Links auf das neueste Release gueltig bleiben
+    if not args.no_cmpl:
+        stage = Path(args.stage).resolve() if args.stage else work / "Cmpl"
+        root = assemble(t, stage, cmpl_bin, highs, scip, manual, None, args)
+        if t.is_mac and signing_identity(args):
+            codesign_all(stage, signing_identity(args))
+        if not args.no_test:
+            smoke_test(t, root, work, scip)
+        if not args.no_archive:
+            pack(t, stage, f"Cmpl-{t}", args)
+        if args.wheel:
+            build_wheel(t, pycmpl_source(work, args), stage, work)
+        log(f"Fertig: {stage}")
+
+    if not args.no_ide:
+        stage = Path(args.stage).resolve() if args.stage else work / "CmplStudio"
+        ide = build_ide(t, args)
+        root = assemble(t, stage, cmpl_bin, highs, scip, manual, ide, args)
+        if not args.no_test:
+            smoke_test(t, root, work, scip)
+        if t.is_mac:
+            # die Tests duerfen in der App nichts veraendert haben
+            run(["codesign", "--verify", "--deep", "--strict", stage / ide.name])
+            if args.notarize:
+                notarize_app(stage / ide.name, work, args.notarize)
+        if not args.no_archive:
+            pack(t, stage, f"CmplStudio-{t}", args)
+        log(f"Fertig: {stage}")
 
 
 if __name__ == "__main__":

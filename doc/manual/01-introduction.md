@@ -6,7 +6,7 @@ CMPL (Coliop|Coin Mathematical Programming Language) is a mathematical programmi
 
 The syntax of CMPL is similar to the original mathematical model but also includes elements of modern programming languages. CMPL is intended to combine the clarity of mathematical models with the flexibility of programming languages.
 
-CMPL runs HiGHS, SCIP, CBC, GLPK, Gurobi or CPLEX to solve a model. HiGHS and SCIP are part of the CMPL package. Other solvers can be used by exporting a model as an MPS or AMPL nl file.
+CMPL runs HiGHS, SCIP, CBC, GLPK, Gurobi or CPLEX to solve a model. HiGHS and SCIP are part of every package. Other solvers can be used by exporting a model as an MPS or AMPL nl file.
 
 These programs belong to CMPL:
 
@@ -21,17 +21,51 @@ This manual describes CMPL 3. [Changes from CMPL 2](c-changes.md) lists the diff
 
 ## Installation
 
-**Windows and Linux:** Unpack the ZIP or tar.gz file into any folder. An installation is not necessary. The folder `Cmpl2` contains the script `cmpl` (Windows: `cmpl.bat`) for the command line and the folder `Cmpl Studio` with the application.
+CMPL, Cmpl Studio and pyCMPL are separate packages. Each of them contains everything that is needed to solve a model, including HiGHS and SCIP, so only the package you want to work with has to be installed.
 
-- **Windows:** At the first start, Windows may show a warning because the program is not known to it. Select "More info" and "Run anyway". Names of files and folders can contain characters of other languages from Windows 10, version 1903, on.
-- **Linux:** Cmpl Studio needs GTK 3 and at least the C library of Ubuntu 22.04 (glibc 2.35).
+| Package | For | Files |
+|---|---|---|
+| Cmpl Studio | working with models in an application | `CmplStudio-…` |
+| CMPL | the command line and scripts | `Cmpl-…` |
+| pyCMPL | Python applications | installed with `pip` |
 
-**macOS:** Open the disk image and drag Cmpl Studio into the `Applications` folder. CMPL and the solvers are inside the application. The ZIP file also contains the script `cmpl` for the command line.
+The packages for macOS need macOS 14 or later. There is one for Macs with Apple silicon (`arm64`) and one for Macs with an Intel processor (`x86_64`).
 
-**CMPL in a terminal:** Select "Open terminal with CMPL" in the menu "Model" of Cmpl Studio. On Windows, macOS and Linux, this opens a terminal in which the command `cmpl` works in every folder and Python scripts can use pyCMPL. Python itself is not included. To use `cmpl` in every other terminal as well, add the folder with the script `cmpl` to the environment variable `PATH`.
+### Cmpl Studio
 
-**In the browser:** The web version of Cmpl Studio needs no installation, only the address of a [CMPL server](14-server.md) and an API key. The models are always solved on this server with HiGHS or SCIP. The files stay on your own computer. Chrome and Edge can save directly into the opened files. In Safari and Firefox, saving downloads the changed files. There, it is best to work with a CMPL bundle (`.cmplz`), a single file with the model and all its data.
+- **Windows:** Unpack the ZIP file into any folder and start `Cmpl Studio.exe` in the folder `CmplStudio\Cmpl Studio`. At the first start, Windows may show a warning because the program is not known to it. Select "More info" and "Run anyway".
+- **macOS:** Open the disk image and drag Cmpl Studio into the `Applications` folder.
+- **Linux:** Unpack the tar.gz file into any folder and start `Cmpl Studio` in the folder `CmplStudio/Cmpl Studio`. GTK 3 and at least the C library of Ubuntu 22.04 (glibc 2.35) are required.
 
+### CMPL for the command line
+
+Unpack the file into any folder. An installation is not necessary. The new folder `Cmpl` contains the script `cmpl` (Windows: `cmpl.bat`), which solves a model:
+
+```text
+cmpl model.cmpl
+```
+
+To use the command in every folder, make it known to the system:
+
+- **Windows:** Add the folder `Cmpl` to the environment variable `Path` (search for "environment variables" in the Windows settings) and open a new terminal.
+- **macOS and Linux:** Create a link in a folder that is searched for programs, for example if CMPL is in the home folder:
+
+  ```text
+  sudo mkdir -p /usr/local/bin
+  sudo ln -s ~/Cmpl/cmpl /usr/local/bin/cmpl
+  ```
+
+On Windows, names of files and folders can contain characters of other languages from Windows 10, version 1903, on.
+
+### pyCMPL
+
+pyCMPL is installed with `pip`, see the [manual of pyCMPL](https://github.com/MikeSteglich/pyCmpl/blob/devCmpl3/doc/manual/01-introduction.md#installation).
+
+### Cmpl Studio in the browser
+
+The web version of Cmpl Studio needs no installation, only the address of a [CMPL server](14-server.md) and an API key. The models are always solved on this server with HiGHS or SCIP. The files stay on your own computer. Chrome and Edge can save directly into the opened files. In Safari and Firefox, saving downloads the changed files. There, it is best to work with a CMPL bundle (`.cmplz`), a single file with the model and all its data.
+
+### Version
 
 On the command line, the command
 

@@ -1,8 +1,0 @@
-#!/bin/bash
-#
-# cmpl fuer die Kommandozeile unter macOS.
-# Die CMPL-Laufzeit liegt in der App Cmpl Studio (Contents/Resources/cmpl),
-# dieses Skript ruft nur das dortige Startskript auf.
-
-DISTDIR="$(cd "$(dirname "$0")" && pwd)"
-exec "$DISTDIR/@IDE_APP@/Contents/Resources/cmpl/cmpl" "$@"

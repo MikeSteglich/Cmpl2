@@ -1,10 +1,17 @@
 #!/bin/bash
 #
-# Startskript fuer cmpl unter Linux und in der App unter macOS: setzt CMPLHOME
+# Startskript fuer cmpl unter Linux und macOS: setzt CMPLHOME. Es darf auch ueber einen Symlink aufgerufen werden,
+# z.B. /usr/local/bin/cmpl.
 
-CMPLHOME="$(cd "$(dirname "$0")" && pwd)/"
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+  link="$(readlink "$self")"
+  case "$link" in
+    /*) self="$link" ;;
+    *) self="$(dirname "$self")/$link" ;;
+  esac
+done
+CMPLHOME="$(cd "$(dirname "$self")" && pwd)/"
 export CMPLHOME
-export PATH="$CMPLHOME:$PATH"
-export PYTHONPATH="${CMPLHOME}pyCmpl/lib3${PYTHONPATH:+:$PYTHONPATH}"
 
 exec "${CMPLHOME}bin/cmpl" "$@"

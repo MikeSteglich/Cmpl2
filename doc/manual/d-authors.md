@@ -11,7 +11,7 @@ The source code is available on GitHub: [CMPL](https://github.com/MikeSteglich/C
 
 ## Licence
 
-CMPL and pyCMPL are distributed under the GNU General Public License version 3, Cmpl Studio and CmplServer under the GNU Affero General Public License version 3. The solvers in the CMPL package have their own licences, which are included in the package: HiGHS (MIT) and SCIP (Apache 2.0).
+CMPL and pyCMPL are distributed under the GNU General Public License version 3, Cmpl Studio and CmplServer under the GNU Affero General Public License version 3. The solvers in the packages have their own licences, which are included in the package: HiGHS (MIT) and SCIP (Apache 2.0).
 
 ## Support
 
