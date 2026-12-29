@@ -9,6 +9,7 @@
 - **Solvers:** Own solvers are named in the file `~/.cmpl3/solvers`, see [Using your own solvers](13-solvers.md#using-your-own-solvers). The file `cmpl.opt` in the CMPL folder no longer has to be changed. Gurobi is started without Python.
 - **Export:** Models can be exported as AMPL nl files (`-nl`) and as MPS files with nonlinear expressions (`-mps-nl`).
 - **Security:** Options in the header of a model can only write files into the folder of the model.
+- **Logical constraints:** `>` and `<` use a fixed minimal distance, and big M is calculated from the bounds of the variables, see [Logical constraints](07-extensions.md#logical-constraints).
 - **Solution and messages:** `-solution` and `-cmsg` write JSON documents. The previous XML formats are available with `-solution-xml` and `-cmsg-xml`.
 - **Choice of the solver:** `-solver` on the command line now takes precedence over `%solver` in the header.
 - **Server:** A new CMPL server replaces the previous CmplServer. Models are solved remotely with `-onServer` or `-url`. The options `-send`, `-knock`, `-retrieve`, `-cancel`, `-maxTries` and `-maxTime` no longer exist, and neither does CMPLGrid.

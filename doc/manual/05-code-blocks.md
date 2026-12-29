@@ -334,26 +334,26 @@ If a code block consists of several parts, then code block bodies consisting of 
 
 ## Using a formula as a code block header
 
-A code block header can also consist of a boolean formula, which means it can contain conditions over decision variables. Therefore it is possible to make values or constraints dependent on the values of decision variables or the fulfillment of other constraints. Such a construct is not directly allowed in a linear optimisation model, but is suitably transformed using automatically added binary variables.
+A code block header can also consist of a boolean formula, which means it can contain conditions over decision variables. Therefore it is possible to make values or constraints dependent on the values of decision variables or the fulfillment of other constraints. Such a construct is not directly allowed in a linear optimisation model, but is suitably transformed using automatically added binary variables. The variables in the conditions should have lower and upper bounds, see [Bounds and big M](07-extensions.md#bounds-and-big-m).
 
 Examples:
 
 ```cmpl
-var: x, y: real;
+var: x, y: real[0..100];
 con: y <= { x > 0: 10 |: 20 };
 ```
 
 If `x` is greater than 0, then `y` must not be greater than 10. If `x` is 0, then `y` must only be less than or equal to 20.
 
 ```cmpl
-var: x: real;
+var: x: real[0..100];
 obj: x + { x > 0: 10 } -> min;
 ```
 
 If `x` is greater than 0, then there are additional fixed costs of 10.
 
 ```cmpl
-var: x, y: real;
+var: x, y: real[0..100];
 con:
   { x > 0 && y > 0: x + y <= 1; }
 ```

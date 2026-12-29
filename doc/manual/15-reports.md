@@ -1,7 +1,5 @@
 # Reports and file formats
 
-<!-- the JSON formats follow the design of 2026-12-29 and have to be checked against the implementation -->
-
 ## Solution report
 
 The solution report consists of three parts:
@@ -31,7 +29,7 @@ With `-solution [<file>]`, CMPL writes the solution as a JSON document for other
   "format": "CmplSolution",
   "formatVersion": 2,
   "cmplVersion": "3.0.0",
-  "cmplBuild": "ec0cf73",
+  "cmplBuild": "d92a147",
   "model": {"name": "first.cmpl", "type": "LP", "variables": 2, "constraints": 2},
   "objective": {"name": "profit", "sense": "max"},
   "solver": {"name": "HIGHS", "message": "OPTIMAL"},
@@ -40,6 +38,7 @@ With `-solution [<file>]`, CMPL writes the solution as a JSON document for other
   "solutions": [
     {
       "status": "optimal",
+      "solverStatus": "OPTIMAL",
       "objectiveValue": 1800,
       "variables": [
         {"name": "x[1]", "symbol": "x", "index": [1], "type": "C", "activity": 20, "lowerBound": 0, "upperBound": null, "marginal": 0},
@@ -54,11 +53,11 @@ With `-solution [<file>]`, CMPL writes the solution as a JSON document for other
 }
 ```
 
-- `status` has one of the values `optimal`, `locallyOptimal`, `feasible`, `infeasible`, `unbounded`, `infeasibleOrUnbounded` and `unknown`. The original text of the solver is in `solver.message`.
+- `status` has one of the values `optimal`, `locallyOptimal`, `feasible`, `infeasible`, `unbounded`, `infeasibleOrUnbounded` and `unknown`. The original text of the solver is in `solver.message`, and for each solution in `solverStatus`.
 - `solutions` contains one entry for each solution. It is empty if there is no solution.
 - `name` is the same as in the solution report. `symbol` and `index` contain the name and the indices separately, with integers as numbers and strings in their original form.
 - `null` means that there is no value: no bound, or no marginal.
-- Numbers are written with as many digits as they need. `-solution-digits <n>` limits the number of significant digits.
+- The values are exact. `-solution-digits <n>` limits the number of significant digits.
 
 Programs that read the file should ignore unknown fields. New fields can be added in later versions. `formatVersion` is only increased if existing fields change.
 
@@ -71,16 +70,16 @@ With `-cmsg [<file>]`, CMPL writes its errors and warnings as a JSON document. T
   "format": "CmplMessages",
   "formatVersion": 2,
   "cmplVersion": "3.0.0",
-  "cmplBuild": "ec0cf73",
+  "cmplBuild": "d92a147",
   "model": "error.cmpl",
   "status": "error",
   "messages": [
     {
       "type": "error",
       "module": "compile",
-      "text": "symbol 'aa' is not defined",
-      "location": {"file": "error.cmpl", "line": 9, "column": 40, "endLine": 9, "endColumn": 41},
-      "locationText": "error.cmpl:9.40-41, called from: command line:$1"
+      "text": "symbol 'y' is not defined",
+      "location": {"file": "error.cmpl", "line": 2, "column": 10, "endLine": 2, "endColumn": 10},
+      "locationText": "error.cmpl:2.10, called from: command line:$1"
     }
   ]
 }
@@ -88,12 +87,13 @@ With `-cmsg [<file>]`, CMPL writes its errors and warnings as a JSON document. T
 
 - `status` is `ok`, `warning` or `error`. Without errors and warnings, `messages` is empty.
 - `type` is `warning`, `error` or `fatal`.
-- If the error is in a data file, `location` refers to the data file and `calledFrom` to the model.
+- If the error is in a data file, `location` refers to the data file. `calledFrom` is then a list with the places in the model that read it.
+- `null` in `location` means that the value is not known, for instance the column in a data file.
 - `related` contains further locations if a message refers to several places.
 
 ## XML files
 
-The XML formats of CMPL 2 are still available with their own options.
+The XML formats of CMPL 2 are still available with their own options. Their values have 6 significant digits, `-solution-digits <n>` changes this.
 
 | Option | Format | Default file name |
 |---|---|---|

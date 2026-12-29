@@ -32,7 +32,8 @@ If an option is preceded by `-no-`, it is switched off, for example `-no-warn-un
 | `-opt <solver> <option>=<value>` | Sets an option of the solver |
 | `-solver-threads <n>` | Number of threads used by HiGHS or SCIP |
 | `-int-relax` | Integer and binary variables are used as real variables |
-| `-big-M <number>` | Large number used for the linearisation of logical constraints, see [Logical constraints](07-extensions.md#logical-constraints) |
+| `-big-M <number>` | Large number used for the linearisation of logical constraints if variables have no bounds, see [Bounds and big M](07-extensions.md#bounds-and-big-m) |
+| `-strict-dist <number>` | Minimal distance for `>` and `<` in logical constraints (default 0.0001), see [Strict comparisons](07-extensions.md#strict-comparisons) |
 | `-var-prod-linear <level>` | Linearisation of products of variables, see [Products of decision variables](08-nonlinear.md#products-of-decision-variables) |
 
 [Solvers](13-solvers.md) describes these options in detail.
@@ -43,7 +44,7 @@ If an option is preceded by `-no-`, it is switched off, for example `-no-warn-un
 |---|---|
 | `-solutionAscii [<file>]` | Writes the report to a text file (default `<model>.sol`) instead of the console |
 | `-solutionCsv [<file>]` | Writes the report to a CSV file (default `<model>.csv`) instead of the console |
-| `-solution [<file>]` | Writes the solution to a file for other programs, see [Reports and file formats](15-reports.md) |
+| `-solution [<file>]` | Writes the solution to a JSON file for other programs, see [Reports and file formats](15-reports.md) |
 | `-display nonZeros` | Shows only variables and constraints with an activity not equal to zero |
 | `-display ignoreVars` | Shows no variables |
 | `-display ignoreCons` | Shows no constraints |
@@ -85,7 +86,7 @@ With one of these options, CMPL writes the generated model to a file and does no
 | `-help` | Shows all options |
 | `-silent` | Suppresses the messages of CMPL |
 | `-e [<file>]` | Writes error messages to a file |
-| `-cmsg [<file>]` | Writes error messages to a file for other programs, see [Reports and file formats](15-reports.md) |
+| `-cmsg [<file>]` | Writes errors and warnings to a JSON file for other programs, see [Reports and file formats](15-reports.md) |
 
 ## Execution of the CMPL code
 

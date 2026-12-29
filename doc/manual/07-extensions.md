@@ -12,16 +12,29 @@ Relevant operators and functions:
 - `or( ... )`: OR function: At least one of the equations or inequations that are given as an argument array has to be satisfied.
 - `!`: Negation: The equation or inequation must not be satisfied.
 - `( ... )`: Bracketing can be used to form arbitrarily complex logical constructs.
-- `<>`, `<`, `>`: These comparison operations are not possible in a linear optimisation model. But CMPL allows them by automatically considering them as negations. For example, CMPL processes `x < y` as `!(x >= y)`.
+- `<>`, `<`, `>`: These comparison operations are not possible in a linear optimisation model, but CMPL transforms them, see [Strict comparisons](07-extensions.md#strict-comparisons).
 
 In addition to equations and inequations, single binary variables can also be used in logical operations as Boolean values. If `b` is defined as a binary variable, then the use of `b` in place of an equation or inequation in a logical operation is considered to be the equation `b = 1`.
 
-The transformation uses a large number (big M, 1e10 by default). Solvers work with tolerances, and with such a large number a solver can report a wrong solution as optimal. Therefore set a number that is only slightly larger than the largest value that the left-hand sides and right-hand sides of these constraints can take, for instance with the header line `%big-M 10000`.
+### Strict comparisons
+
+Solvers can only handle `<=`, `>=` and `=`. CMPL therefore replaces `>` and `<` by a minimal distance:
+
+- If both sides can only be integers, then `x > y` means `x >= y + 1`.
+- Otherwise `x > y` means `x >= y + 0.0001`. The option `-strict-dist` changes this distance, for instance with the header line `%strict-dist 0.01`.
+
+### Bounds and big M
+
+The transformation needs a number that is at least as large as the difference between both sides of a constraint can become (big M). CMPL calculates it from the bounds of the variables. Therefore:
+
+- **Specify lower and upper bounds** for all variables in logical constraints, as tight as the problem allows.
+- If a bound is missing, CMPL shows a warning and uses 1e10. Solvers work with tolerances, and with such a large number they can report a wrong solution as optimal.
+- With `-big-M` or `%big-M`, you can specify a number yourself. CMPL uses it if a bound is missing, and does not show the warning.
+- With large bounds, the distance for `>` and `<` can be smaller than the tolerance of the solver, which then regards `x = y` as `x > y`. As a rule, the distance should be clearly larger than the bounds multiplied by 0.000001. With values up to 1000, `%strict-dist 0.01` is suitable.
 
 Examples:
 
 ```cmpl
-%big-M 1000
 var: x, y: real[0..100];
 con: x >= y || x = 0;
 ```
@@ -29,14 +42,14 @@ con: x >= y || x = 0;
 If `x` is not equal to 0, then it must be greater than or equal to `y`.
 
 ```cmpl
-var: x: real;
+var: x: real[0..10];
 con: or(x = (1, 2.4, 5.6));
 ```
 
 The variable `x` may only take the values 1, 2.4 or 5.6. To do this, an array of three equations is first formed, which are then linked with a logical OR.
 
 ```cmpl
-var: x, y: real; b: bin;
+var: x, y: real[0..100]; b: bin;
 con: (b && x > y) || (!b && x < y);
 ```
 

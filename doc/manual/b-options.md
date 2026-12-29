@@ -14,7 +14,8 @@ CMPL consists of modules that are executed one after the other. An option applie
 | `-help` | print this usage info and the usage info for all modules |
 | `-v` | print version info |
 | `-e [<file>]` | output error messages to file or stderr |
-| `-cmsg [<file>]` | error handling via cmplMsg file |
+| `-cmsg [<file>]` | write errors and warnings as CmplMessages file (JSON) |
+| `-cmsg-xml [<file>]` | write errors and warnings in the former XML format of the CmplMessages file |
 | `-config <file>` | use `<file>` for module configuration instead of modules.opt |
 | `-basename <name>` | use `<name>` to derive other file names. if not given then derive it from first cmpl input file |
 | `-instance <name>` | set `<name>` for this cmpl instance, only used for tracking of module execution in a client/server environment |
@@ -147,8 +148,9 @@ Linearization of conditional constraints and constraints with conditional parts.
 | `-an-con-and <string>` | string attached to name for part of constraint connected by logical And  (default is '') |
 | `-an-con-or <string>` | string attached to name for part of constraint connected by logical Or  (default is '_o') |
 | `-an-var-or <string>` | string attached to name for variable for linearization of logical Or  (default is '_b') |
-| `-an-con-neg <string>` | string attached to name for constraint for linearization of logical negation (default is '_n') |
-| `-an-var-neg <string>` | string attached to name for variable for linearization of logical negation (default is '_d') |
+| `-strict-dist <number>` | minimal distance for > and < between real values within logical and conditional constraints (default is 0.0001; for integer values always the next integer is used) |
+| `-an-con-neg <string>` | not used anymore |
+| `-an-var-neg <string>` | not used anymore |
 | `-name-cond-var <string>` | use given name for variable which replaces a conditional expression |
 | `-name-cond-con <string>` | use given name for constraint which sets the variable for a conditional expression |
 
@@ -166,8 +168,9 @@ Linearize constraints connected by logical operations.
 | `-an-con-and <string>` | string attached to name for part of constraint connected by logical And  (default is '') |
 | `-an-con-or <string>` | string attached to name for part of constraint connected by logical Or  (default is '_o') |
 | `-an-var-or <string>` | string attached to name for variable for linearization of logical Or  (default is '_b') |
-| `-an-con-neg <string>` | string attached to name for constraint for linearization of logical negation (default is '_n') |
-| `-an-var-neg <string>` | string attached to name for variable for linearization of logical negation (default is '_d') |
+| `-strict-dist <number>` | minimal distance for > and < between real values within logical and conditional constraints (default is 0.0001; for integer values always the next integer is used) |
+| `-an-con-neg <string>` | not used anymore |
+| `-an-var-neg <string>` | not used anymore |
 
 ## linearVarProd
 
@@ -393,14 +396,23 @@ Csv solution report.
 
 The options are the same as for the module `solutionReportAscii`.
 
-## solutionReportXml
+## solutionReportJson
 
 CmplSolution solution report. Further options:
 
 | Option | Meaning |
 |---|---|
-| `-solution [<file>]` | write the solution as CmplSolution file |
-| `-solution-digits <n>` | significant digits of the values in the CmplSolution file (default 6) |
+| `-solution [<file>]` | write the solution as CmplSolution file (JSON) |
+| `-solution-digits <n>` | significant digits of the values in the CmplSolution file (default: exact values) |
+
+## solutionReportXml
+
+Solution report in the former XML format. Further options:
+
+| Option | Meaning |
+|---|---|
+| `-solution-xml [<file>]` | write the solution in the former XML format of the CmplSolution file |
+| `-solution-digits <n>` | significant digits of the values in the CmplSolution file (default 6 for XML) |
 
 ## solutionReportXls
 
