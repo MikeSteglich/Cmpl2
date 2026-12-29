@@ -80,7 +80,7 @@ jobs:
               t = '%s\\tmp%d' % (W, n) if tmp is None else tmp + '\\%d' % n
               write(os.path.join(d, file), dat if need == 'cdat' else model)
               if need == 'cdat': write(os.path.join(d, names[name] + '.cdat'), cdat); write(os.path.join(d, file), dat.replace('d.cdat', names[name] + '.cdat'))
-              if need == 'include': write(os.path.join(d, names[name] + '.cmpl'), model); write(os.path.join(d, file), 'include "' + names[name] + '.cmpl"\n')
+              if need == 'include': write(os.path.join(d, names[name] + '.cmpl'), model); write(os.path.join(d, file), '%include ' + names[name] + '.cmpl\n')
               os.makedirs(t, exist_ok=True)
               jobs.append((what, name, solver, exe or root + '\\stage\\bin\\cmpl.exe', d, file, t, home, best))
           for k, v in names.items():
