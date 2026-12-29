@@ -52,13 +52,19 @@ jobs:
       - name: Try the script with HiGHS
         shell: powershell
         run: |
-          $d = "try " + [char]0xC4 + " " + [char]0xF6       # umlauts in the script itself would be read wrongly
-          Copy-Item kit "$d" -Recurse
-          try { & "$d\test.ps1" -Solver highs -NoAsk } catch {
-            Write-Output ("::error title=script::" + ("$_ " + $_.InvocationInfo.PositionMessage + $_.ScriptStackTrace).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')); exit 1 }
-          Get-Content "$d\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 200
-          $t = (Get-Content "$d\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 150) -join "`n"
-          Write-Output ("::notice title=result::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))
+          $bad = 0
+          foreach ($d in 'plain', ("try " + [char]0xC4 + " " + [char]0xF6)) {      # umlauts in the script itself would be read wrongly
+            Copy-Item kit "$d" -Recurse
+            try { & "$d\test.ps1" -Solver highs -NoAsk } catch {
+              Write-Output ("::error title=script::" + ("$_ " + $_.InvocationInfo.PositionMessage + $_.ScriptStackTrace).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')); exit 1 }
+            $all = Get-Content "$d\Ergebnis.txt" -Encoding UTF8
+            $t = ($all | Select-Object -First 90) -join "`n"
+            Write-Output $t
+            Write-Output ("::notice title=result $($d.Length)::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))
+            # a few cases are only for CPLEX
+            if (-not ("$all" -match '(\d+) von \d+ Tests bestanden') -or [int]$Matches[1] -lt 130) { $bad++ }
+          }
+          if ($bad) { Write-Output "::error title=count::too few passed in $bad folders"; exit 1 }
       - name: Without CPLEX the script stops
         shell: powershell
         run: |

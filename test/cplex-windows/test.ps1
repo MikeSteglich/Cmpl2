@@ -58,7 +58,7 @@ Copy-Item -LiteralPath (Join-Path $root 'modelle') -Destination $work -Recurse
 $solvers = Join-Path $root 'solvers.txt'
 $s = "HIGHS $root\cmpl\Thirdparty\Highs\highs.exe`r`n"
 if ($Cplex) { $s += "CPLEX $Cplex`r`n" }
-[IO.File]::WriteAllText($solvers, $s, $utf8)
+[IO.File]::WriteAllText($solvers, $s, [Text.Encoding]::Default)     # cmpl liest Pfade in der ANSI-Codepage von Windows
 
 Out "CPLEX-Test fuer CMPL, $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 Out "Windows: $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion)"
