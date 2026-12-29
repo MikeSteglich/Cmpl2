@@ -1,4 +1,4 @@
-# Folder to test cmpl with CPLEX on a Windows PC without further programs (test/cplex-windows).
+# Folder to test cmpl with CPLEX on a Windows PC without further programs (test/cplex-windows). (cmpl.exe with UTF-8 as code page)
 # CPLEX itself isn't available here, the script is tried with HiGHS.
 name: CPLEX test folder for Windows
 
