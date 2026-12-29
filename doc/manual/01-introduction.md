@@ -23,7 +23,7 @@ This manual describes CMPL 3. [Changes from CMPL 2](c-changes.md) lists the diff
 
 **Windows and Linux:** Unpack the ZIP or tar.gz file into any folder. An installation is not necessary. The folder `Cmpl2` contains the script `cmpl` (Windows: `cmpl.bat`) for the command line and the folder `Cmpl Studio` with the application. To use the command `cmpl` in every folder, add the folder `Cmpl2` to the environment variable `PATH`.
 
-- **Windows:** At the first start, Windows may show a warning because the program is not known to it. Select "More info" and "Run anyway".
+- **Windows:** At the first start, Windows may show a warning because the program is not known to it. Select "More info" and "Run anyway". Names of files and folders can contain characters of other languages from Windows 10, version 1903, on.
 - **Linux:** Cmpl Studio needs GTK 3 and at least the C library of Ubuntu 22.04 (glibc 2.35).
 
 **macOS:** Open the disk image and drag Cmpl Studio into the `Applications` folder. CMPL and the solvers are inside the application. To use CMPL on the command line, select "Open CmplShell" in Cmpl Studio. This opens a terminal in which the command `cmpl` is available. The ZIP file also contains the script `cmpl`.
@@ -60,7 +60,7 @@ $$
 \end{aligned}
 $$
 
-A CMPL file is a plain text file with the extension `.cmpl`. Save the following model as `first.cmpl`:
+A CMPL file is a plain text file with the extension `.cmpl`. It should be saved as UTF-8, the usual encoding of current editors. This is necessary if it contains characters such as ä, é or ł. Save the following model as `first.cmpl`:
 
 ```cmpl file=first.cmpl objective=1800
 par:
