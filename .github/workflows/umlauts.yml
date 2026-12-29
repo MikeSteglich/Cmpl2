@@ -91,7 +91,7 @@ jobs:
                   add('model folder', k, s, cwd=v)
                   add('model name', k, s, file=v + '.cmpl')
                   add('include file name', k, s, need='include')
-                  add('cdat file name', k, s, need='cdat', best=5.0)
+                  add('cdat file name', k, s, need='cdat', best=6.0)
               h = 'C:\\h\\' + v; shutil.copytree('stage', h)
               for s in ('highs', 'scip'): add('cmpl folder', k, s, exe=h + '\\bin\\cmpl.exe', home=True)
           def run(j):
