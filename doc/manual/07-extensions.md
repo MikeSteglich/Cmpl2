@@ -2,46 +2,49 @@
 
 ## Logical constraints
 
-In a linear optimisation model, a constraint consists of an inequality or an equation. In CMPL, however, it is also possible to specify any logical combination of equations and inequalities as a constraint. Such a construct is then suitably transformed using automatically added binary variables.
+In a linear optimisation model, a constraint consists of an inequation or an equation. In CMPL, however, it is also possible to specify any logical combination of equations and inequations as a constraint. Such a construct is then suitably transformed using automatically added binary variables.
 
 Relevant operators and functions:
 
 - `&&`: AND operator: Both equations or inequations must be satisfied.
 - `and( ... )`: AND function: All equations or inequations that are given as an argument array have to be satisfied.
-- `||`: OR operator: Only one of the two equations or inequations linked must be fulfilled.
-- `or( ... )`: OR function: Only one equations or inequations that are given as an argument array have to be satisfied.
-- `!`: Negation: the equation or inequality must not be fulfilled.
+- `||`: OR operator: At least one of the two linked equations or inequations must be satisfied.
+- `or( ... )`: OR function: At least one of the equations or inequations that are given as an argument array has to be satisfied.
+- `!`: Negation: The equation or inequation must not be satisfied.
 - `( ... )`: Bracketing can be used to form arbitrarily complex logical constructs.
-- `<>`, `<`, `>`: These comparison operations are not possible in a linear optimisation model. But CMPL allows them by automatically considering them as negations. For example, CMPL processes x \< y as !(x >= y).
+- `<>`, `<`, `>`: These comparison operations are not possible in a linear optimisation model. But CMPL allows them by automatically considering them as negations. For example, CMPL processes `x < y` as `!(x >= y)`.
 
-In addition to equations and inequations, single binary variables can also be used in logical operations as Boolean values. If b is defined as a binary variable, then the use of b in place of an equation or inequation in a logical operation is considered to be the equation b = 1.
+In addition to equations and inequations, single binary variables can also be used in logical operations as Boolean values. If `b` is defined as a binary variable, then the use of `b` in place of an equation or inequation in a logical operation is considered to be the equation `b = 1`.
+
+The transformation uses a large number (big M, 1e10 by default). Solvers work with tolerances, and with such a large number a solver can report a wrong solution as optimal. Therefore set a number that is only slightly larger than the largest value that the left-hand sides and right-hand sides of these constraints can take, for instance with the header line `%big-M 10000`.
 
 Examples:
 
 ```cmpl
-var: x, y: real;
+%big-M 1000
+var: x, y: real[0..100];
 con: x >= y || x = 0;
 ```
 
-If x is greater than 0, then it must also be greater than or equal to the value of y.
+If `x` is not equal to 0, then it must be greater than or equal to `y`.
 
 ```cmpl
 var: x: real;
 con: or(x = (1, 2.4, 5.6));
 ```
 
-The variable x may only take the values 1, 2.4 or 5.6. To do this, an array of three equations is first formed, which are then linked with a logical OR.
+The variable `x` may only take the values 1, 2.4 or 5.6. To do this, an array of three equations is first formed, which are then linked with a logical OR.
 
 ```cmpl
 var: x, y: real; b: bin;
 con: (b && x > y) || (!b && x < y);
 ```
 
-If the variable b is equal to the value 1, then x must be greater than y. If, on the other hand, b takes the value 0, then x must be less than y.
+If the variable `b` has the value 1, then `x` must be greater than `y`. If `b` has the value 0, then `x` must be less than `y`.
 
 ## Container values and class-like constructs
 
-In CMPL, the special data type container is available. Data objects of this type do not directly contain values themselves, but instead subordinate symbols that can contain any values, arrays, or other containers. The subordinate symbols are addressed via a point as operator.
+CMPL has the special data type `container`. Data objects of this type do not contain values themselves, but subordinate symbols that can contain any values, arrays, or other containers. The subordinate symbols are addressed with a dot.
 
 Examples:
 
@@ -54,11 +57,7 @@ myfunctions.fct2 := &{ ... };
 myfunctions.fct1(...);
 ```
 
-Similar to namespace: Defines a new container object and assigns it to the symbol myfunctions.
-
-Defines functions in the container.
-
-Calls a function.
+Similar to a namespace: Defines a new container object and assigns it to the symbol `myfunctions`, defines two functions in the container and calls one of them.
 
 ```cmpl
 container c[1..3];
@@ -70,19 +69,13 @@ c[3].a := (6, 7, 8);
 echo(c[2].a[3]);
 ```
 
-Similar to struct in C:
-
-Defines three new container objects and assigns them to an array c.
-
-Defines a child symbol a in each of the containers and assigns an array to it.
-
-Accesses the second container, therein the third element of the array a and outputs the value 5.
+Similar to a struct in C: Defines three new container objects and assigns them to an array `c`. Defines a child symbol `a` in each of the containers and assigns an array to it. The last line accesses the third element of the array `a` in the second container and outputs the value 5.
 
 CMPL also offers possibilities for the class-like use of container objects, as known from object-oriented programming. The following language elements are available:
 
-- `class.construct( ... );`: Function for creating a class-like container object. A constructor-like function is to be given as an argument to this function, which defines the instance variables and instance functions of the class. If a second argument is given, this is passed on as an argument to the constructor function.
+- `class.construct( ... )`: Function for creating a class-like container object. A constructor-like function is to be given as an argument to this function, which defines the instance variables and instance functions of the class. If a second argument is given, this is passed on as an argument to the constructor function.
 - `$this`: Access to the container that contains the instance of the class. Access to instance variables and instance functions must always take place via it.
-- `as_string`: If a class defines an instance function with this name, it is implicitly called when the container is converted to a string. This is particularly useful to be able to simply output a suitable textual representation of the class object with echo().
+- `as_string`: If a class defines an instance function with this name, it is implicitly called when the container is converted to a string. This is particularly useful to be able to simply output a suitable textual representation of the class object with `echo()`.
 - `as_var`: If a class defines an instance function with this name, it is implicitly called when the container is converted to decision variables.
 - `as_con`: If a class defines an instance function with this name, it is implicitly called when the container is converted to a constraint.
 - `as_obj`: If a class defines an instance function with this name, it is implicitly called when the container is converted to an objective function.
@@ -134,12 +127,12 @@ echo(fibobj2);
 
 ## Special ordered sets
 
-Classes for SOS and SOS2 are predefined in CMPL. The following functions are available for creating the objects for these:
+Classes for special ordered sets of type 1 (SOS1) and type 2 (SOS2) are predefined in CMPL. The following functions are available for creating the objects for these:
 
-- `sos.sos1();`: Constructs an object for one new SOS1. Returns the container object representing the SOS. Decision Variables must be added subsequently to this object by member function `add`.
-- `sos.sos1(var1, var2, ... );`: Constructs an object for one new SOS1 over the given decision variables. Returns the container object representing the SOS.
-- `sos.sos1(ds, tp);`: Constructs an object for a new SOS1 with new decision variables to be created. An array of decision variables is created via the definition set ds with the data type tp. Returns the container object that represents the SOS.
-- `sos.sos2();`, `sos.sos2(var1, var2, ... );`, `sos.sos2(ds, tp);`: Same construction functions for a new SOS2
+- `sos.sos1()`: Constructs an object for one new SOS1. Returns the container object representing the SOS. Decision variables must be added subsequently to this object by member function `add`.
+- `sos.sos1(var1, var2, ...)`: Constructs an object for one new SOS1 over the given decision variables. Returns the container object representing the SOS.
+- `sos.sos1(ds, tp)`: Constructs an object for a new SOS1 with new decision variables to be created. An array of decision variables is created with the definition set `ds` and the data type `tp`. Returns the container object that represents the SOS.
+- `sos.sos2()`, `sos.sos2(var1, var2, ...)`, `sos.sos2(ds, tp)`: Same construction functions for a new SOS2
 
 The objects have the following member functions:
 
@@ -155,14 +148,14 @@ var:
   x[]: sos.sos1([1..5], real[0..100]);
 ```
 
-Creates an SOS of five new variables.
+Creates an SOS1 of five new variables.
 
 ```cmpl
 var:
   y[]: sos.sos2([1..10], real).name("test");
 ```
 
-Creates an SOS2 of ten new variables with the name test.
+Creates an SOS2 of ten new variables with the name `test`.
 
 ```cmpl
 var:
@@ -170,7 +163,7 @@ var:
   sos.sos1(a, b, c).name("test2");
 ```
 
-Defines 3 variables and then create a new SOS over these variables and give a name to the SOS.
+Defines three variables, creates a new SOS1 over these variables and gives a name to it.
 
 ```cmpl
 var:
@@ -183,11 +176,9 @@ par:
   }
 ```
 
-Defines a matrix of variables.
+Defines a matrix of variables. For every row of the matrix an SOS1 with the name `SOS_row_1`, `SOS_row_2`, ... is created, and the variables in this row are added to it.
 
-For every row of the matrix an SOS is created with the name SOS_row_1, SOS_row_2, ... . Each variable in this row are added to the SOS.
-
-CMPL handles SOS in two ways. If the solver invoked does not support special ordered sets directly then the SOS are linearised in the form of suitable constraints. Otherwise the SOS are passed directly to the solver (e.g. Cplex, Gurobi, Cbc and Scip) via the generated Free-MPS file.
+CMPL handles SOS in two ways. For CPLEX, Gurobi and SCIP they are passed to the solver in the Free-MPS file. For the other solvers, including HiGHS, they are linearised with suitable constraints and additional binary variables. The option `-native-sos` passes them to the solver in any case.
 
 ## Other model reformulations
 
@@ -197,9 +188,9 @@ CMPL performs the following simple model transformations by default:
   
   This case can occur if the constraint actually contains no variable or the variables are multiplied by parameters equal to zero. In addition, it is possible that logical operations in a constraint show that the satisfaction of the constraint does not depend on the specified decision variables. In these cases, the constraint is trivially always satisfied or can never be satisfied.
 
-Such a constraint is automatically supplemented by an additional decision variable so that it can be included in the LP problem matrix and appears in the result. If the restriction can never be satisfied, this decision variable is restricted accordingly.
+  Such a constraint is automatically supplemented by an additional decision variable so that it can be included in the LP problem matrix and appears in the result. If the constraint can never be satisfied, this decision variable is restricted accordingly.
 
-Alternatively, CMPL can remove trivially always satisfied constraints and issue an error message for a constraint that can never be satisfied.
+  Alternatively, CMPL can remove such constraints with `-del-const-row`, and report constraints that can never be satisfied with `-false-as-error`.
 
 - Constraints with only one decision variable
   
@@ -207,11 +198,11 @@ Alternatively, CMPL can remove trivially always satisfied constraints and issue 
   
   By default, this is only done for unnamed constraints. Named constraints, on the other hand, remain unchanged so that they can be included as a row in the LP problem matrix and appear in the result.
   
-  Alternatively, either all or none of such constraints can be replaced by bounds.
+  Alternatively, all of these constraints can be replaced by bounds with `-del-bound-row`, or none with `-no-del-unnamed-bound-row`.
 - Decision variables not used in any constraint
   
   If a decision variable is defined but not used in any constraint, this decision variable has no meaning for the optimisation and is not given a value.
   
   By default, CMPL removes such decision variables. However, if the decision variable does not appear in any constraint only because such constraints were removed by the previous transformations, an additional constraint is created for the variable instead so that the variable is included as a column in the LP problem matrix and appears in the result.
   
-  Alternatively, either all decision variables not used in constraints can be omitted or an additional constraint is created for all of these decision variables.
+  Alternatively, all decision variables not used in constraints are omitted with `-add-con-uv 0`, or an additional constraint is created for all of them with `-add-con-uv 2`.

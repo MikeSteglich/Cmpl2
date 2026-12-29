@@ -1,316 +1,218 @@
 # CmplData
 
-## CmplData in CMPL Header
+A CmplData file contains sets and parameters. It separates the data from the model, so that the same model can be used with different data.
 
-CmplData is used to separate model and data in CMPL. The command line option data is used for this purpose. The arguments of this command line option define parameters and sets for CMPL, whose concrete values are read from a CmplData file. It makes sense to use this command line option in the CMPL header, but of course it can also be used on the command line itself.
+## CmplData in the CMPL header
 
-Usage CMPL header for defining external data:
+The header line `%data` names the CmplData file and the sets and parameters which are to be read from it.
 
 ```text
-    %data [filename] : [set1 set[[rank]]] [, set2 set[[rank]] , ... ]
-    %data [filename] : [param1] [, param2 , ... ]
-    %data [filename] : [paramarray1[set]] [, paramarray2[set] , ... ]
+%data [filename] [: element1, element2, ...]
 ```
 
-- `filename`: File name of the CmplData file
+- `filename`: Name of the CmplData file.
   
-  If the file name contains white spaces the name must be enclosed in double quotes.
-  
-  If `filename` is not specified the generic name `modelname`.cdat will be used, where `modelname`.cmpl is the name of the cmpl file.
-- `[set1 set[[rank]]][,set2 set[[rank]], ...]`: Specifies a set with the name `set1` and the rank `rank`
-  
-  Specification of the rank is optional. If specified, then it must match the rank within the CmplData file.
-  
-  For more than one set the sets are to be separated by commas.
-- `[param1] [, param2 , ... ]`: Specifies a scalar parameter
-  
-  If more than one parameters are to be specified then the parameters are to be separated by commas.
-- `[paramarray1[set]][,paramarray2[set],...]`: Specifies a parameter array and the set over which the array is defined
-  
-  For more than one parameter array the entries are to be separated by commas.
+  If the file name contains whitespace, it must be enclosed in double quotes. Without a file name, `<model>.cdat` is used, where `<model>.cmpl` is the name of the CMPL file.
+- `element`: One of the following entries. Sets and parameters can be mixed, but a set must be specified before it is used for a parameter array.
 
-The easiest form to specify an external data is `%data`. In this case a generic filename `modelname`.cdat will be used and all sets and parameters that are defined in this file will be read.
-
-If parameters and sets are specified in `%data`, then all definitions of the parameters and sets can be mixed with another. But a set must be specified before it is used in a definition of a parameter array.
-
-Any number of CMPL header lines can be specified, both for the same data file and for any number of other data files.
-
-Examples:
-
-| CMPL | Meaning |
+| Element | Meaning |
 |---|---|
-| `%data myProblem.cdat: n set, a[n]` | Reads the set n and the vector a which is defined over the set n from the file myProblem.cdat |
-| `%data myProblem.cdat` | Reads all parameters and sets that are defined in the file myProblem.cdat |
-| `%data : n set[1], a[n]` | Reads (assuming a CMPL model name myproblem2.cmpl) the 1-tuple set n and the vector a which is defined over n from myProblem2.cdat. |
-| `%data` | Assuming a CMPL model name myproblem2.cmpl all sets and parameters are to be read from myProblem2.cdat. |
-| `%data : routes set[2],costs[routes]` | Assuming a CMPL model name myproblem.cmpl the 2-tuple set routes and the matrix costs defined over routes are to be read from myProblem.cdat. |
+| `name` | A scalar parameter |
+| `name set` | A set |
+| `name set[rank]` | A set of n-tuples. If the rank is specified, it must match the rank in the CmplData file. |
+| `name[set1, set2, ...]` | A parameter array and the sets over which it is defined |
 
-If data is used as a command line option directly on the command line, the corresponding definitions including the file name can be specified altogether as a single argument string in double quotes. Even then, this command line option can be used as often as desired.
+The simplest form is `%data` alone. Then all sets and parameters in the file `<model>.cdat` are read.
 
-## CmplData file format
+There can be any number of `%data` lines, for the same data file or for several ones. If no file name is specified, there must be at least one whitespace after the colon.
 
-A CmplData file is a plain text file that contains the definition of parameters and sets with their values in a specific syntax. The parameters and sets can be read into a CMPL model by using the command line option `data`, for instance by using it in CMPL header.
+Examples for a model `myProblem.cmpl`:
 
-Usage:
+| Header line | Meaning |
+|---|---|
+| `%data` | Reads all sets and parameters from `myProblem.cdat` |
+| `%data costs.cdat` | Reads all sets and parameters from `costs.cdat` |
+| `%data costs.cdat : n set, a[n]` | Reads the set `n` and the vector `a`, which is defined over the set `n`, from `costs.cdat` |
+| `%data : n set[1], a[n]` | Reads the 1-tuple set `n` and the vector `a` from `myProblem.cdat` |
+| `%data : routes set[2], costs[routes]` | Reads the 2-tuple set `routes` and the matrix `costs`, which is defined over `routes`, from `myProblem.cdat` |
 
-```text
- %name < numberOrString >                                # scalar parameter
-
- %name set[[rank]] < setExpression >            # set definition
-
- %name [set] [= default] [indices] < listOfNumbersOrStrings >
-                                                                        # parameter array
- #text                                                                # comments
-```
-
-Excluding comments each CmplData definition starts with %.
-
-- `%name < numberOrString >`: A scalar parameter name is assigned a single string or number.
-- `%name set[[rank]] < setExpression >`: Definition of an `n`-tuple set
-  
-  A set definition starts with the `name` followed by the keyword set. For `n`-tuple sets with `n`>1 the rank of the set is to be specified enclosed by square brackets.
-  
-  For enumeration sets the entries of the sets are separated by white spaces and imbedded in angle brackets. It is also possible to define algorithmic sets in normal CMPL syntax.
-- `%name [set] [= default] [indices]           < listOfNumbersOrStrings >`: Definition of a parameter array
-  
-  The specification of a parameter array starts with the name followed by one or more sets, over which the array is defined. If more than one set is used then the sets have to be separated by commas.
-  
-  The set or sets have to be defined before the parameter definition.
-  
-  If the data entries are specified by their indices (keyword `indices`) then a default value can be defined.
-  
-  The data entries can be strings or numbers and have to be separated by white spaces and imbedded in angle brackets.
-  
-  If the data entries are specified by their indices then each data entry has to start with the indices followed by the value and separated by white spaces. A thousand separator is not to be used.
-  
-  For real numbers, the decimal separator is always a dot, regardless of the language used by the operating system.
-  
-  If not so then the order of the elements are given by the natural order of the set or sets.
-
-Examples:
+The option can also be used on the command line. The file name and the elements are then one argument in double quotes:
 
 ```text
-%a < 10 >
+cmpl myProblem.cmpl -data "costs.cdat : n set, a[n]"
 ```
 
-Defines a scalar parameter a and assigns the number 10.
+## File format
+
+A CmplData file is a plain text file with these entries:
 
 ```text
-%s set < 0..6 >
+name < numberOrString >                            # scalar parameter
+name set[[rank]] < setExpression >                 # set
+name[set1, set2, ...] < listOfValues >             # parameter array
+name[set1, set2, ...] = default indices < list >   # parameter array with indices
+# text                                             # comment
 ```
 
-s is assigned $s\in\left( {0,1,\ldots,6} \right)$
+An entry can also start with `%`, as it was necessary in earlier versions of CMPL. Both forms can be mixed in one file.
+
+- **Scalar parameter:** The parameter is assigned a single string or number.
+- **Set:** The name is followed by the keyword `set`. For sets of n-tuples with n > 1, the rank is specified in square brackets.
+  
+  The entries are separated by whitespace. A set of integers can also be written as an algorithmic set in CMPL syntax, for instance `1..6` or `10(-2)4`.
+- **Parameter array:** The name is followed by the sets over which the array is defined, separated by commas. The sets have to be defined before the array.
+  
+  The values are numbers or strings, separated by whitespace. They have to be in the natural order of the sets.
+- **Parameter array with indices:** With the keyword `indices`, every value is preceded by its indices. The order of the entries is then arbitrary, and a default value can be specified for the elements that are not listed.
+
+Strings that contain whitespace have to be enclosed in double quotes. The decimal separator is always a dot, regardless of the language of the operating system. Thousands separators are not allowed.
+
+## Examples
+
+### Scalar parameters and sets
 
 ```text
-%s set < 10(-2)4 >
+a < 10 >
+s set < 0..6 >
+t set < 10(-2)4 >
+products set < bike1 bike2 >
+colours set < "dark blue"  "light grey" >
 ```
 
-s is assigned $s\in(10,8,6,4)$
+`a` is a scalar parameter with the value 10. The set `s` contains the integers from 0 to 6 and the set `t` the integers 10, 8, 6 and 4. `products` and `colours` are sets of strings.
 
-```text
-%prod set < bike1 bike2 >
-%prod set < "bike 1"  "bike 2" >
+### Vector over a set
+
+The set `a` consists of integers and strings. The vector `x` is defined over it.
+
+```cdat file=vector.cdat
+a set < 1 a 3 b 5 c >
+x[a] < 10 20 30 40 50 60 >
 ```
 
-1-tuple enumeration set of strings
-
-```text
-%a set< 1 a  3  b 5 c >
-%x[a] < 10 20 30 40 50 60 >
-```
-
-1-tuple enumeration set of strings and integers
-
-vector x identified by the set a is assigned an integer vector
-
-```cmpl
+```cmpl file=vector.cmpl
 %data : a set, x[a]
-
-echo( x[1] );
-echo( x["a"] );
-{ ordered @i in a: echo( x[i] ); }
+par:
+    echo( x[1] );
+    echo( x["a"] );
+    { ordered @i in a: echo( i + ": " + x[i] ); }
 ```
 
-reads the set a and the vector x into a CMPL model
+The model outputs:
 
-The following user messages are displayed:
-
+```text
 10
-
 20
-
-10 20 30 40 50 60
-
-```text
-%n set < 1..3 >
-
-%a[n,n] = 0 indices <     1 1 1
-                                        2 2 1
-                                        3 3 1 >
-
-%a[n,n] < 1 0 0
-          0 1 0
-          0 0 1 >
+1: 10
+a: 20
+3: 30
+b: 40
+5: 50
+c: 60
 ```
 
-Defines a 3x3 identity matrix
-
-Alternative formulation
+### Matrix with a default value
 
 ```text
-%x set < 1..2 >
-%y set < 1..2 >
-%z set < 1..2 >
+n set < 1..3 >
 
-%cube[x,y,z] < 1 2 3 4 5 6 7 8 >
+a[n,n] = 0 indices < 1 1 1
+                     2 2 1
+                     3 3 1 >
 ```
 
-Definition of a data cube with the dimension x,y,z
+defines a 3x3 identity matrix. This is equivalent to
 
-$$
-\begin{array}{l} {xyz\mathit{value}} \\ {111\qquad 1} \\ {112\qquad 2} \\ {121\qquad 3} \\ {122\qquad 4} \\ {211\qquad 5} \\ {212\qquad 6} \\ {221\qquad 7} \\ {222\qquad 8} \end{array}
-$$
+```text
+a[n,n] < 1 0 0
+         0 1 0
+         0 0 1 >
+```
 
-```cmpl
+### Data cube
+
+```cdat file=cube.cdat
+x set < 1..2 >
+y set < 1..2 >
+z set < 1..2 >
+
+cube[x,y,z] < 1 2 3 4 5 6 7 8 >
+```
+
+The last index changes fastest:
+
+| x | y | z | value |
+|---:|---:|---:|---:|
+| 1 | 1 | 1 | 1 |
+| 1 | 1 | 2 | 2 |
+| 1 | 2 | 1 | 3 |
+| 1 | 2 | 2 | 4 |
+| 2 | 1 | 1 | 5 |
+| 2 | 1 | 2 | 6 |
+| 2 | 2 | 1 | 7 |
+| 2 | 2 | 2 | 8 |
+
+```cmpl file=cube.cmpl
 %data : x set, y set, z set, cube[x,y,z]
-
-{ @i in x, @j in y, @k in z:
-        echo( i+","+j+","+k+":"+cube[i,j,k] );
-}
+par:
+    { ordered @i in x, @j in y, @k in z:
+        echo( i + "," + j + "," + k + ": " + cube[i,j,k] ); }
 ```
 
-Reads the sets x,y,z and the cube into a CMPL model
-
-The following user messages are displayed:
-
-1,1,1:1
-
-1,1,2:2
-
-1,2,1:3
-
-1,2,2:4
-
-2,1,1:5
-
-2,1,2:6
-
-2,2,1:7
-
-2,2,2:8
+If only a few values are not equal to zero, the entry with indices is shorter:
 
 ```text
-%cube[x,y,z] = 0 indices <
-    1 1 1 1
-    2 2 2 1
- >
+cube[x,y,z] = 0 indices < 1 1 1 1
+                          2 2 2 1 >
 ```
 
-Defines the following data cube:
-
-$$
-\begin{array}{l} {xyz\mathit{value}} \\ {111\qquad 1} \\ {112\qquad 0} \\ {121\qquad 0} \\ {122\qquad 0} \\ {211\qquad 0} \\ {212\qquad 0} \\ {221\qquad 0} \\ {222\qquad 1} \end{array}
-$$
+The same cube can be defined over a set of 3-tuples:
 
 ```text
-%x set[3] <
-     1 1 1
-    1 1 2
-    1 2 1
-    1 2 2
-    2 1 1
-    2 1 2
-    2 2 1
-    2 2 2
- >
+x set[3] < 1 1 1
+           1 1 2
+           1 2 1
+           1 2 2
+           2 1 1
+           2 1 2
+           2 2 1
+           2 2 2 >
 
-%cube[x] < 1 2 3 4 5 6 7 8 >
+cube[x] < 1 2 3 4 5 6 7 8 >
 ```
 
-A cube defined over a 3-tuple set:
+### Sparse matrix over a set of 2-tuples
 
-$$
-\begin{array}{l} {xyz\mathit{value}} \\ {111\qquad 1} \\ {112\qquad 2} \\ {121\qquad 3} \\ {122\qquad 4} \\ {211\qquad 5} \\ {212\qquad 6} \\ {221\qquad 7} \\ {222\qquad 8} \end{array}
-$$
+The set `routes` contains the possible combinations of plants and customers. The matrix `c` only has values for these routes.
 
-```cmpl
-%data : x set[3], cube[x]
+```cdat file=routes.cdat
+routes set[2] < p1 c1
+                p1 c2
+                p1 c4
+                p2 c2
+                p2 c3
+                p2 c4
+                p3 c1
+                p3 c3 >
 
-{ @i in x:     echo( i +":"+cube[i] ); }
+c[routes] < 3 2 6 5 2 3 2 4 >
 ```
 
-Reads the 3-tuple set x and the parameter array cube
-
-The following user messages are displayed:
-
-[1, 1, 1]:1
-
-[1, 1, 2]:2
-
-[1, 2, 1]:3
-
-[1, 2, 2]:4
-
-[2, 1, 1]:5
-
-[2, 1, 2]:6
-
-[2, 2, 1]:7
-
-[2, 2, 2]:8
-
-```text
-%x set[3] < 1 1 1  1 1 2     1 2 1  1 2 2
-2 1 1  2 1 2  2 2 1  2 2 2 >
-
-%cube[x] = 0 indices <     1 1 1 1
-                                            2 2 2 1 >
-```
-
-Data cube defined over x
-
-$$
-\begin{array}{l} {xyz\mathit{value}} \\ {111\qquad 1} \\ {112\qquad 0} \\ {121\qquad 0} \\ {122\qquad 0} \\ {211\qquad 0} \\ {212\qquad 0} \\ {221\qquad 0} \\ {222\qquad 1} \end{array}
-$$
-
-```text
-%routes set[2] <     p1 c1
-                                p1 c2
-                                p1 c4
-                                p2 c2
-                                p2 c3
-                                p2 c4
-                                p3 c1
-                                p3 c3  >
-%c[routes]  < 3  2  6  5  2  3  2  4 >
-```
-
-Defines a 2-tuple set routes and a matrix c that is defined over routes
-
-```cmpl
+```cmpl file=routes.cmpl
 %data : routes set[2], c[routes]
-
-{ @i in routes:
-    echo( i + " : "+ c[i] );
-}
+par:
+    { ordered @i in routes: echo( i + ": " + c[i] ); }
 ```
 
-Reads the 2-tuple set routes and the matrix c into a CMPL model
+The model outputs:
 
-The following user messages are displayed:
-
-["p1", "c1"] : 3
-
-["p1", "c2"] : 2
-
-["p1", "c4"] : 6
-
-["p2", "c2"] : 5
-
-["p2", "c3"] : 2
-
-["p2", "c4"] : 3
-
-["p3", "c1"] : 2
-
-["p3", "c3"] : 4
+```text
+["p1", "c1"]: 3
+["p1", "c2"]: 2
+["p1", "c4"]: 6
+["p2", "c2"]: 5
+["p2", "c3"]: 2
+["p2", "c4"]: 3
+["p3", "c1"]: 2
+["p3", "c3"]: 4
+```

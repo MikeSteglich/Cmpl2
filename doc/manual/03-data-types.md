@@ -9,10 +9,10 @@ Almost all data types are only permitted for parameter objects. Some data types 
 Simple data types usable also for variables:
 
 - `real`:
-  - floating point number (uses internally C data type double)
+  - floating point number (internally the C data type `double`)
   - literal value consists of digits, decimal point and optional exponent
 - `int`, `integer`:
-  - integer number (uses internally C data type long)
+  - integer number (internally the C data type `long`)
   - literal value consists only of digits
 - `bin`, `binary`:
   - integer value which can only be 0 or 1
@@ -55,7 +55,7 @@ Examples (within a `var:` section):
 
 ## Sets
 
-A set is a collection of indices. Every element within a set is an n-tuple (pair of n entries) of integers or strings, where n is named the rank of the tuple. A tuple is constructed by the [ ... ] operator, or for 1-tuples also contextually converted from a single integer or string.
+A set is a collection of indices. Every element within a set is an n-tuple (n entries) of integers or strings, where n is called the rank of the tuple. A tuple is constructed by the `[ ... ]` operator. For 1-tuples, a single integer or string is converted where a tuple is expected.
 
 Usage:
 
@@ -65,11 +65,11 @@ Usage:
 There are two special tuples:
 
 - `[null]`: 0-tuple. This special index tuple is the only tuple with rank 0.  
-  It can be element within a set as other index tuples.
+  It can be an element of a set like any other index tuple.
 - `[]`: Empty tuple. Note that this is *not* the 0-tuple, it is not even an index tuple.  
-  Because it's not an index tuple it cannot be element within a set. But it can be converted to a set, and means then the full set (infinite set which contains every possible index tuple.)
+  Because it is not an index tuple, it cannot be an element of a set. But it can be converted to a set, and then means the full set (the infinite set which contains every possible index tuple).
 
-In addition to the elements they contain, sets in CMPL are also characterised by the order of these elements. This order is relevant in iterations when the keyword ordered is used. The order of the elements is determined during the construction of a set.
+In addition to the elements they contain, sets in CMPL are also characterised by the order of these elements. This order is relevant in iterations when the keyword `ordered` is used. The order of the elements is determined during the construction of a set.
 
 Set construction:
 
@@ -81,73 +81,61 @@ Set construction:
   `set(1, [1,2], [1,"a"])`
 - `set(interval)`: Constructs a set of the 1-tuples of all integer values within the interval. If the interval has no lower or no upper bound, the resulting set will be infinite. The elements are ordered from the lowest to the highest value.
   
-  e.g.:
-  
-  set(1..10)
-  
-  set(0..)
+  e.g.: `set(1..10)`, `set(0..)`
 - `set()`: Empty set (without any element)
-- `start(increment)end`: Constructs a set of 1-tuples of integers which starts with start, is incremented or decremented in each step by increment and ends with value end. The values start, increment and end must be integers. For the increment the value 0 is not allowed, but it can be negative. If increment is positive, the elements are ordered from the lowest to the highest. If increment is negative, the elements are ordered from the highest to the lowest.
+- `start(increment)end`: Constructs a set of 1-tuples of integers which starts with `start`, is incremented or decremented in each step by `increment` and ends with the value `end`. The three values must be integers. For the increment the value 0 is not allowed, but it can be negative. If the increment is positive, the elements are ordered from the lowest to the highest. If it is negative, the elements are ordered from the highest to the lowest.
   
-  e.g.:
-  
-  1(1)10 is equal to set(1..10)
-  
-  10(-3)0 is equal to set(10, 7, 4, 1)
+  e.g.: `1(1)10` is equal to `set(1..10)`, `10(-3)0` is equal to `set(10, 7, 4, 1)`
 - `*tuple`: Constructs a set with only one element. Instead of an index tuple, an int or string value is also allowed, which is converted into a 1-tuple.
-- `interval`: If an interval value is used where a set is expected, then the interval will contextually converted to a set.
+- `interval`: If an interval value is used where a set is expected, then the interval is converted to a set.
 - `[]`: Empty tuple. If it is used where a set is expected, it means the full set. This is the infinite set containing all possible index tuples.
-- `[ ... ]`: If the tuple contains at least one element that is an interval or a set, and if it is used where a set is expected, then the tuple is converted to a set. If the tuple contains elements not suitable for this conversion, an error is generated. e.g.:
+- `[ ... ]`: If the tuple contains at least one element that is an interval or a set, and if it is used where a set is expected, then the tuple is converted to a set. If the tuple contains elements not suitable for this conversion, an error is generated.
   
-  [1..2, 1..2]  
-  [set("a","b","c"), 1]
+  e.g.: `[1..2, 1..2]`, `[set("a","b","c"), 1]`
 
 Infinite sets are important for indexing arrays and for matching operations. They are usually composed with [ ... ]. Important infinite components are:
 
-- `*`: All index tuples of rank 1.  
-  e.g.:  
-  `[*]` set of all index tuples of rank 1  
-  `[*,*]` set of all index tuples of rank 2  
-  `[1,*]` set of all index tuples of rank 2 which have 1 as first part
-- `/`: Also all index tuples of rank 1, but marks the part to be discarded in the match operation.  
-  e.g.:
-  
-  `[*,/]` set of all index tuples of rank 2, but return in match operation only  
-   the first part of the matching tuples
-- `..`: All 1-tuples that consists of an integer value  
-  e.g.:
-  
-  `[1,..]` set of all index tuples of rank 2 which have 1 as first part and any  
-   integer as second part
-- `<empty>`: All index tuples of all ranks (also rank 0)  
-  e.g.:  
-  `[]` set of all possible index tuples including the 0-tuple  
-  `[*,]` set of all index tuples of at least rank 1 (i.e. all possible index tuples  
-   save the 0-tuple)  
-  `[,1,]` set of all index tuples of all ranks, which have a 1 as part at arbitrary  
-   position (because `[]` contains the 0-tuple, the 1 can be also at the  
-   first or the last position in the index tuples)
+- `*`: All index tuples of rank 1.
+- `/`: Also all index tuples of rank 1, but marks the part to be discarded in the match operation.
+- `..`: All 1-tuples that consist of an integer value.
+- *(omitted)*: All index tuples of all ranks (also rank 0).
+
+Examples
+
+| CMPL | Meaning |
+|---|---|
+| `[*]` | Set of all index tuples of rank 1 |
+| `[*,*]` | Set of all index tuples of rank 2 |
+| `[1,*]` | Set of all index tuples of rank 2 which have 1 as first part |
+| `[*,/]` | Set of all index tuples of rank 2, but a match operation returns only the first part of the matching tuples |
+| `[1,..]` | Set of all index tuples of rank 2 which have 1 as first part and any integer as second part |
+| `[]` | Set of all possible index tuples including the 0-tuple |
+| `[*,]` | Set of all index tuples of at least rank 1 (i.e. all possible index tuples except the 0-tuple) |
+| `[,1,]` | Set of all index tuples of all ranks which have a 1 at an arbitrary position. Because `[]` contains the 0-tuple, the 1 can also be at the first or the last position. |
 
 The most important operations and functions for sets are:
 
-- `t in s`: Checks whether an index tuple t is element of the set s, result is a binary value.  
-  (Also used for iterating over all index tuples within s.)
+- `t in s`: Checks whether an the index tuple `t` is an element of the set `s`, the result is a binary value.  
+  (Also used for iterating over all index tuples within `s`.)
   
   e.g.:
   
-  `3 in 1..10` results true  
-  `[1,1] in [1,*]` results true  
-  `[1,1] in [*]` results false
-- `s1 *> s2`: Match operation. Builds the intersection between the two sets and then removes from the tuples of the result set the parts that correspond to parts of s2, but are not a set or are marked with /.  
+  `3 in 1..10` results in `true`  
+  `[1,1] in [1,*]` results in `true`  
+  `[1,1] in [*]` results in `false`
+- `s1 *> s2`: Match operation. Builds the intersection between the two sets and then removes from the tuples of the result set the parts that correspond to those parts of `s2` which are not a set or are marked with `/`.  
   e.g.:  
   `s1 *> [1,*]` Finds all 2-tuples in s1 with the first entry equal to 1 and returns a set only consisting of the second entries of the tuples found.  
-  `s1 *> [*1,*]` Finds all 2-tuples in s1 with the first entry equal to 1 and returns this set of tuples. (also the first part is included,  
-   because `*1` is a set).  
-  `s1 *> [*,/]` Finds all 2-tuples in s1, and returns a set of only consisting of the first parts of the tuples found.
+  `s1 *> [*1,*]` Finds all 2-tuples in s1 with the first entry equal to 1 and returns this set of tuples. (The first part is included, because `*1` is a set.)  
+  `s1 *> [*,/]` Finds all 2-tuples in s1, and returns a set only consisting of the first parts of the tuples found.
+- `s1 + s2`: Union of the two sets.  
+  e.g.: `set(1..3) + set(5)` results in `set(1, 2, 3, 5)`
 - `len(s)`: Returns the count of elements within the set `s`. If `s` is an infinite set, the result is the special value `inf`.
 - `rank(s)`: Returns the rank of set `s`. If all tuples within `s` have the same rank, the result is this rank. Otherwise the result is an interval from the minimum rank to the maximum rank of the tuples.
   
   The result for the empty set is 1.
+
+<!-- open: set intersection (s1 * s2) and set difference (s1 - s2), waiting for the implementation in CMPL -->
 
 ## Arrays
 
@@ -155,7 +143,7 @@ All data in CMPL is organised as an array. Indices of an array are index tuples.
 
 Scalar values can be considered as an array with one element whose index is the 0-tuple.
 
-An array is constructed by ( ... ). If a separating comma is contained within, the corresponding definition set is set(1..n), where n is the number of specified elements. A comma can also be placed after the last element. If there is no comma, the created array does have a 0-tuple set as the definition set. In this case, the brackets therefore act like simple arithmetic brackets.
+An array is constructed by `( ... )`. If it contains a separating comma, the corresponding definition set is `set(1..n)`, where n is the number of specified elements. A comma can also be placed after the last element. If there is no comma, the created array has the set with the 0-tuple as its definition set. In this case, the brackets therefore act like simple arithmetic brackets.
 
 Examples
 
@@ -177,7 +165,7 @@ Examples
 | CMPL | Meaning |
 |---|---|
 | `((1, 2), (3, 4))` | Array of four numbers.<br>Definition set is: `set([1,1], [1,2], [2,1], [2,2])`<br>which is equivalent to: `set([1..2, 1..2])` |
-| `((3))` | Array with only one element.<br>Definition set is: `set([null, null])`which is equivalent to: `set([null])` |
+| `((3))` | Array with only one element.<br>Definition set is: `set([null, null])`<br>which is equivalent to: `set([null])` |
 | `(1, (2, (3, 4)))` | Array of 4 numbers.<br>Definition set is: `set([1], [2,1], [2,2,1], [2,2,2])` |
 
 The individual elements of an array and partial arrays can be accessed with indexing. To do this, a tuple must be specified directly after the name of the array. This tuple must either be an index tuple or the tuple used for indexing must be convertible into a set.
@@ -188,91 +176,25 @@ In the second case, a partial array is retrieved. To do this, a matching operati
 
 Examples
 
+The examples use these arrays:
+
 ```cmpl
 a := ((11, 12), (13, 14));
 b := (21, (22, (23, 24)));
 c := 31;
 ```
 
-Given example arrays
+The following table shows the results of indexing them. A dash means that an error occurs, because there is no element with this index tuple.
 
-```text
-a[1]
-b[1]
-c[1]
-```
-
-results an error
-
-results: `21`  
-results an error
-
-```text
-a[2,1]
-b[2,1]
-c[2,1]
-```
-
-results: `13`
-
-results: `22`  
-results an error
-
-```text
-a[null]
-b[null]
-c[null]
-```
-
-results an error
-
-results an error  
-results: `31`
-
-```text
-a[]
-b[]
-c[]
-```
-
-results array `a` itself
-
-results array `b` itself
-
-results array `c` itself
-
-```text
-a[2,]
-b[2,]
-c[2,]
-```
-
-results array: `(13, 14)`
-
-results array: `(22, (23, 24)`  
-results empty array
-
-```text
-a[2,1..]
-b[2,1..]
-c[2,1..]
-```
-
-results array: `(13, 14)`
-
-results: `22` but with definition set: `set(1)`  
-results empty array
-
-```text
-a[*2,*1]
-b[*2,*1]
-c[*2,*1]
-```
-
-results: `13` but with definition set: `set([2,1])`
-
-results: `22` but with definition set: `set([2,1])`  
-results empty array
+| Index | `a` | `b` | `c` |
+|---|---|---|---|
+| `[1]` | – | `21` | – |
+| `[2,1]` | `13` | `22` | – |
+| `[null]` | – | – | `31` |
+| `[]` | array `a` itself | array `b` itself | array `c` itself |
+| `[2,]` | `(13, 14)` | `(22, (23, 24))` | empty array |
+| `[2,1..]` | `(13, 14)` | `22` with definition set `set(1)` | empty array |
+| `[*2,]` | `(13, 14)` with definition set `[*2, 1..2]` | `(22, (23, 24))` with the indices `[2,1]`, `[2,2,1]` and `[2,2,2]` | empty array |
 
 Indexing has a slightly different meaning when it is applied to the left-hand side of an assignment. Then the indexing determines which elements of the array are assigned values. If an element under the corresponding index tuple does not yet exist in the array, it is added.
 
@@ -283,7 +205,7 @@ a := (11, 12, 13);
 ```
 
 No left hand side indexation.  
-The specified array is assigned, and all previous content of `a` are overwritten.
+The specified array is assigned, and all previous content of `a` is overwritten.
 
 ```cmpl
 a[] := (11, 12, 13);
@@ -305,7 +227,7 @@ p := set("str1","str2");
 a[p] := (1, 2);
 ```
 
-Assigns a["str1"] := 1 and a["str2"] := 2
+Assigns `a["str1"] := 1` and `a["str2"] := 2`.
 
 ```cmpl
 a[4] := (14, 15);
@@ -317,13 +239,13 @@ Error because an attempt is made to assign an array to a single element.
 a[4..] := (14, 15);
 ```
 
-Assigns a[4] := 14 and a[5] := 15
+Assigns `a[4] := 14` and `a[5] := 15`.
 
 ```cmpl
-A[4, 1..] := (14, 15);
+a[4, 1..] := (14, 15);
 ```
 
-Assigns a[4,1] := 14 and a[4,2] := 15
+Assigns `a[4,1] := 14` and `a[4,2] := 15`.
 
 ## Special values
 
@@ -332,7 +254,7 @@ There are some special values in CMPL:
 - `inf`: Infinite value of data type `real`  
   Can be used in interval construction, e.g. `-inf..inf`.
   
-  Can be used in numeric expressions, e.g. `inf + 1` results to `inf`
+  Can be used in numeric expressions, e.g. `inf + 1` results in `inf`
 - `invalid`: Is not a real value, but a marker for a non existing value.
   
   Can be used in assignment and in array construction.
@@ -340,7 +262,7 @@ There are some special values in CMPL:
   e.g. `(1,invalid,2)` is an array with 3 elements and definition set `set(1, 2, 3)`, in which the second element has not a value yet.
   
   A value can be checked with the function `valid` for validity.
-- `null`: Empty array whichhas special semantics in certain contexts:
+- `null`: Empty array which has special semantics in certain contexts:
   
   - Array construction:  
     Marks a non existing element.  
@@ -349,22 +271,23 @@ There are some special values in CMPL:
   - Tuple construction:  
     Converted into a 0-tuple. So `[1,null,2]` is equivalent to `[1,2]`.
   - Arithmetic addition:  
-    Converted into value 0. So `null+2` results to `2`.  
-    (also `invalid+2` results to `2`.)
+    Converted into value 0. So `null+2` results in `2`.  
+    (also `invalid+2` results in `2`.)
   - Arithmetic multiplication:  
-    Converted into value 1. So `null*2` results to `2`.  
-    (also `invalid*2` results to `2`.)
+    Converted into value 1. So `null*2` results in `2`.  
+    (also `invalid*2` results in `2`.)
   - String concatenation:
   
-    Converted to empty string. So `null+"abc"` results to "`abc"` (also `invalid+"abc"` results to `"abc"`.)
-- `<empty>`: An omitted value has special semantics in certain contexts:
+    Converted to an empty string. So `null+"abc"` results in `"abc"`.  
+    (also `invalid+"abc"` results in `"abc"`.)
+- *(omitted)*: An omitted value has special semantics in certain contexts:
   
   - Array construction:  
     Marks a non existing element (equivalent to `null`).
   - Tuple construction:  
     Converted to the full set of all possible index tuples of all ranks.
   - Interval construction:  
-    Converted to the infinite value (equivalent to `-inf` (on the left side of operator `..`) or to `inf` (on the right side of `..`)
+    Converted to the infinite value (equivalent to `-inf` (on the left side of operator `..`) or to `inf` (on the right side of `..`))
 
 ## Functions and operations for arrays
 
@@ -373,24 +296,14 @@ Important functions and operators for arrays are:
 - `defset(a)`: Returns the definition set of array `a`
 - `validset(a)`: Returns the set of all index tuples of array `a`, for which a value exists in the array (i.e. for which the value is not `invalid`)
   
-  If the array contains only valid values, then `validset` results the same as `defset`.
-- `t of a`: Checks whether an index tuple t is an indexing tuple with a valid value in the array `a`  
-  Equivalent to:
+  If the array contains only valid values, then `validset` returns the same as `defset`.
+- `t of a`: Checks whether an the index tuple `t` is an indexing tuple with a valid value in the array `a`. Equivalent to `t in validset(a)`.
   
-  t `in validset`(a)
-  
-  Like in also `of` can be used for iterations.
+  Like `in`, `of` can also be used for iterations.
 
 Arrays can be used as operands in operations:
 
-```text
-=
->=
-<=
-<>
->
-<
-```
+**Comparisons** (`=`, `>=`, `<=`, `<>`, `>`, `<`)
 
 - One operand is an array, the other a scalar value:  
   Performs the operation for every element of the array and the scalar value. The result is an array with the same definition set as the operand array.  
@@ -402,6 +315,8 @@ Arrays can be used as operands in operations:
   e.g.: `(1, 2, 3) = (1, 2, 3)` results in `(true, true, true)`  
   e.g.: if `x` is defined as `var x[3];` then `x >= (4, 5, 6);`  
    is equivalent to `x[1] >= 4; x[2] >= 5; x[3] >= 6;`
+
+**Arithmetic operations and total equality**
 
 - `+`, `-`:
   - One operand is a non-empty array, the other a scalar value:  
@@ -436,6 +351,6 @@ Arrays can be used as operands in operations:
     results in `((19, 22), (43, 50))`
 - `==`, `!=`: Both operands can be arbitrary values or arrays. The full operands are checked for equality (or non-equality). The result is either `true` or `false`.
   
-  e.g.: `(1, 2, 3) == (1, 2, 3)` results to `true`  
+  e.g.: `(1, 2, 3) == (1, 2, 3)` results in `true`  
   e.g.: if `x` is defined as `var x[3];` then `x == 0`  
    results in `false` (an array of decision variables is not the same as a numeric 0)
