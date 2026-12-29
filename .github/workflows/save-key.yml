@@ -1,0 +1,52 @@
+# -save-key in a Windows console: question before a stored key is deleted
+name: Stored keys on Windows
+on:
+  push:
+    branches: ['claude/project-thread-pj0twb']
+    paths: ['.github/workflows/save-key.yml', 'test/ci/save_key.py']
+permissions:
+  contents: read
+jobs:
+  key:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+      - uses: actions/checkout@v4
+        with:
+          ref: DevCmpl3
+          fetch-depth: 0
+          path: Cmpl2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make make
+          path-type: inherit
+      - name: Build
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          msys=$(cygpath -u "$MSYS2_LOCATION")
+          export PATH="$msys/ucrt64/bin:$PATH:$msys/usr/bin"
+          python -m pip install -q pywinpty
+          python Cmpl2/dist/buildDist.py --core --no-archive
+          cp -r Cmpl2/dist/build/*/cmpl-core core
+      - name: Test
+        shell: python
+        run: |
+          import subprocess, os, sys
+          os.mkdir('work')
+          p = subprocess.run([sys.executable, 'ci/test/ci/save_key.py', 'core/bin/cmpl.exe', 'work'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, PYTHONUTF8='1'), timeout=600)
+          t = subprocess.run(['core/bin/cmpl.exe', '-v'], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL).stdout.decode()[:40] + p.stdout.decode('utf-8', 'replace')
+          t = t.encode('ascii', 'backslashreplace').decode()
+          print(t)
+          print('::notice title=result::' + t.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))
