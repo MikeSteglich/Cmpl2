@@ -31,6 +31,7 @@ If an option is preceded by `-no-`, it is switched off, for example `-no-warn-un
 | `-solver <solver>` | Solver to be used: `highs`, `scip`, `cbc`, `glpk`, `gurobi` or `cplex` |
 | `-opt <solver> <option>=<value>` | Sets an option of the solver |
 | `-solver-threads <n>` | Number of threads used by HiGHS or SCIP |
+| `-obj <name>` | Objective function to be used if the model contains several (default: the first one) |
 | `-int-relax` | Integer and binary variables are used as real variables |
 | `-big-M <number>` | Large number used for the linearisation of logical constraints if variables have no bounds, see [Bounds and big M](07-extensions.md#bounds-and-big-m) |
 | `-strict-dist <number>` | Minimal distance for `>` and `<` in logical constraints (default 0.0001), see [Strict comparisons](07-extensions.md#strict-comparisons) |
@@ -66,7 +67,7 @@ See [CMPL server](14-server.md).
 
 ## Export of the model
 
-With one of these options, CMPL writes the generated model to a file and does not solve it.
+With one of these options, CMPL writes the generated model to a file and does not solve it. If the model contains several objective functions, `-obj <name>` selects one of them. Numbers are written without loss of precision; only MPS with fixed columns is limited to 12 characters for each number.
 
 | Option | Format | Default file name |
 |---|---|---|

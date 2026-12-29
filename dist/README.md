@@ -30,7 +30,7 @@ Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` 
 |---|---|---|---|---|
 | cmpl | `make`, C++17-Compiler, `cmake`, `git` (Excel-Dateien, der erste Lauf laedt OpenXLSX) | MSYS2 mit MinGW-w64 (`g++`, `make`, `cmake` im PATH) | `g++`, `make`, `cmake` | Xcode Command Line Tools, `cmake` |
 | Cmpl Studio | Flutter, IDE-Quellen unter `../CmplIde` | Visual Studio mit C++-Workload | GTK-3-Entwicklungspakete, `clang`, `cmake`, `ninja` | Xcode |
-| sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP) | | | |
+| sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP), fuer die Handbuecher `pandoc` oder `pip install pypandoc_binary` | | | |
 
 ## Inhalt der Distribution
 
@@ -40,14 +40,14 @@ Cmpl2/                         Windows / Linux
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
     cmpl.opt                   Solverpfade, relativ zu bin/ (eigene Solver des Nutzers: ~/.cmpl3/solvers)
-    modules.opt solversel.opt cmplstd.cmpl manual
+    modules.opt solversel.opt cmplstd.cmpl manual cmplShell[.bat]
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
                                (Windows: inkl. VC++-Runtime-DLLs)
   pyCmpl/lib3/                 pyCmpl (Quellen)
   Cmpl Studio/                 Cmpl Studio[.exe] mit Flutter-Bibliotheken
                                (Windows: inkl. VC++-Runtime-DLLs)
-  doc/CMPL.pdf                 nur mit --manual
+  doc/                         Handbuecher von CMPL und pyCmpl (HTML)
   README.md LICENSE AUTHORS
 ```
 
@@ -57,7 +57,9 @@ cmpl liest und schreibt Excel-Dateien selbst und loest mit `-onServer` (Standard
 
 Die IDE sucht `cmpl` bzw. `cmpl.bat` im Verzeichnis ueber ihrem Programm, also in `Cmpl2/`.
 
-Unter **macOS** liegt die ganze Laufzeit in der App (`Cmpl Studio.app/Contents/Resources/cmpl/`). So funktioniert sie auch nach App Translocation, also wenn sie direkt aus dem Download-Ordner gestartet wird. `Cmpl2/cmpl` ist ein kleiner Wrapper fuer die Kommandozeile. `bin/cmplShell` gibt es nur hier, die IDE oeffnet damit die CmplShell im Terminal. Nach dem Einbetten wird die App neu signiert: ohne weitere Angabe ad hoc, mit `--sign "Developer ID Application: ..."` oder `$CMPL_CODESIGN_IDENTITY` mit einer Identitaet (dann mit Hardened Runtime).
+`bin/cmplShell` (Windows: `bin/cmplShell.bat`) ist auf allen Systemen gleich: Die IDE oeffnet damit ueber „Terminal mit CMPL öffnen“ ein Terminal, in dem `cmpl` und pyCmpl sofort funktionieren. Python gehoert nicht zur Distribution.
+
+Unter **macOS** liegt die ganze Laufzeit in der App (`Cmpl Studio.app/Contents/Resources/cmpl/`). So funktioniert sie auch nach App Translocation, also wenn sie direkt aus dem Download-Ordner gestartet wird. `Cmpl2/cmpl` ist ein kleiner Wrapper fuer die Kommandozeile. Nach dem Einbetten wird die App neu signiert: ohne weitere Angabe ad hoc, mit `--sign "Developer ID Application: ..."` oder `$CMPL_CODESIGN_IDENTITY` mit einer Identitaet (dann mit Hardened Runtime).
 
 ### macOS: Signieren, Notarisieren, `.dmg`
 
@@ -83,7 +85,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 | SCIP | Release 10.1.0 (`scipoptsuite-…`), unveraendert, nur `scip` und die Bibliotheken, die es laedt | `--scip-version`, `--scip DIR` (mit `bin/scip`), `--no-scip` |
 | pyCmpl | Branch `devCmpl3` (pyCmpl 4 fuer CMPL 3) aus github.com/MikeSteglich/pyCmpl | `--pycmpl TAG` bzw. `--pycmpl BRANCH` oder `--pycmpl ../pyCmpl` (lokal) |
 | Cmpl Studio | `../CmplIde` | `--ide-src DIR`, `--ide-bundle PATH`, `--no-ide` |
-| Handbuch | keins | `--manual CMPL.pdf` |
+| Handbuecher | aus `doc/manual` von Cmpl2 und pyCmpl erzeugt | `--manual DIR` (fertige HTML-Dateien), `--no-manual` |
 
 ### SCIP
 

@@ -155,6 +155,22 @@ Examples for `a := set(1, 3, 5, 7);`, `s := set("a", "b", "c");` and `m := set([
 | `m - [*,2..3]` | [1,1], [2,1], [3,1] |
 | `m - [2,2]` | all tuples of `m` except [2,2] |
 
+Comparison of sets
+
+`s1 = s2` and `s1 == s2` are `true` if both sets contain the same index tuples. `s1 <> s2` and `s1 != s2` are the negation. The order of the elements has no influence. A range such as `1..3` can also be compared with a set.
+
+Other comparison operators such as `<` or `<=` are not possible for sets and lead to an error. If one side is not a set but, for example, a number, `=` leads to an error, while `==` results in `false`.
+
+Examples for `a := set(1, 2, 3);`
+
+| CMPL | Result |
+|---|---|
+| `a = set(3, 2, 1)` | `true` |
+| `a = 1..3` | `true` |
+| `a <> set(1, 2)` | `true` |
+| `a == 2` | `false` |
+| `[1,2] == [1,2]` | `true` |
+
 ## Arrays
 
 All data in CMPL is organised as an array. Indices of an array are index tuples. The set of all index tuples that are indices in a given array represent the definition set of the array.

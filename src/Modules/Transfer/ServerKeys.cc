@@ -210,6 +210,19 @@ namespace cmpl
 	}
 
 	/**
+	 * check whether stdin is a terminal and not a file or a pipe
+	 */
+	static bool inputIsTerminal()
+	{
+#if defined(_WIN32) || defined(WIN32)
+		DWORD mode;
+		return (GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) != 0);
+#else
+		return (isatty(STDIN_FILENO) != 0);
+#endif
+	}
+
+	/**
 	 * read a line from stdin without echo
 	 */
 	static string readHidden(const string& prompt)
@@ -250,10 +263,10 @@ namespace cmpl
 	}
 
 	/**
-	 * ask for the key for a server (without echo), check it and store it in the settings file (an empty input deletes a stored key).
-	 * The first stored server becomes the default server.
+	 * ask for the key for a server (without echo), check it and store it in the settings file (an empty input deletes a stored key,
+	 * after a question if the input comes from a terminal). The first stored server becomes the default server.
 	 * @param url		url given by the user / empty: default server
-	 * @return			key is stored or deleted
+	 * @return			key is stored or deleted, or there is nothing to delete, or the user wants to keep the key
 	 */
 	bool ServerKeys::askAndSave(const string& url)
 	{
@@ -270,7 +283,24 @@ namespace cmpl
 			return false;
 		}
 
-		if (!k.empty()) {
+		if (k.empty()) {
+			if (key(u, false).empty()) {
+				cout << "There is no stored key for " << u << ", nothing is deleted." << endl;
+				return true;
+			}
+
+			if (inputIsTerminal()) {
+				string a;
+				cout << "Delete the stored key for " << u << "? (y/N): " << flush;
+				getline(cin, a);
+				a = StringStore::lrTrim(a);
+				if (a != "y" && a != "Y" && a != "yes") {
+					cout << "The stored key is kept." << endl;
+					return true;
+				}
+			}
+		}
+		else {
 			try {
 				ServerConnection con(u, k);
 				con.info();

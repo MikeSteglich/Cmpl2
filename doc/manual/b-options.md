@@ -25,7 +25,7 @@ CMPL consists of modules that are executed one after the other. An option applie
 | `-mark-used <opt1> ...` | mark command line options given as arguments as used |
 | `-silent-start` | suppresses output of start message |
 | `-data-stdin [<file>]` | read the content of the data file `<file>` (default {}.cdat) from stdin instead of from disk |
-| `-save-key` | ask for the API key of the cmpl server given by -url and store it, then exit. the first stored server becomes the default server for -onServer |
+| `-save-key` | ask for the API key of the cmpl server given by -url and store it (empty input: delete the stored key), then exit. the first stored server becomes the default server for -onServer |
 | `-default-server` | make the cmpl server given by -url the default server, without -url only show it, then exit |
 | `-modules <mod1> ...` | use these modules or module aggregations for execution. you can also use every module name as a single option |
 
@@ -298,7 +298,7 @@ Writes the generated model to an MPS file.
 |---|---|
 | `-m [<file>]` | export model in standard MPS format in a file or stdout |
 | `-fm [<file>]` | export model in Free MPS format in a file or stdout |
-| `-f% <format>` | format specifier (printf format) for real number output |
+| `-f% <format>` | format specifier (printf format) for real number output (default: without loss of precision, as far as the length allows it) |
 | `-obj <name>` | name of the objective function to be invoked |
 | `-add-con-uv [<0-2>]` | add pseudo constraint for otherwise unused variable (0: no / 1: yes if unused because of deletion of a constraint / 2: yes for all) (default is 1) |
 | `-mps-format <name>` | default for subsequent format selection options |
@@ -345,6 +345,7 @@ Executes CBC as solver.
 |---|---|
 | `-solver <solverName>` | specifies the Solver to be invoked |
 | `-opt <solverName> [<option>[=<val>] ...]` | specifies the Solver to be invoked |
+| `-obj <name>` | name of the objective function to be used (default: the first one) |
 | `-solver-threads <n>` | number of threads used by the solver, only for HiGHS and SCIP (n>1: HiGHS with parallel search, SCIP with concurrent solving) (default: no parallel search and no concurrent solving) (programs of own solvers are specified in ~/.cmpl3/solvers. with one line `<solverName>` `<path>` per solver) |
 
 ## solverGlpk

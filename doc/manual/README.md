@@ -1,6 +1,6 @@
 # CMPL 3 manual
 
-**Draft.** The chapter on the CMPL server is still missing, and the JSON formats in chapter 15 describe a planned change.
+**Draft.**
 
 ## The language
 
@@ -43,4 +43,4 @@ The manual is written in Markdown with formulas in LaTeX syntax. The tools need 
 
 - `tools/check_examples.py <cmpl>` solves the examples and compares the results. With `--update` it writes the current solution reports into the chapters.
 - `tools/make_options.py <cmpl>` writes the appendix B from the output of `cmpl -help`.
-- `tools/build_manual.py` creates the manual as one HTML file, and with `--pdf <chrome>` also as a PDF file. It needs [pandoc](https://pandoc.org) and for the PDF Chrome or Chromium.
+- `tools/build_manual.py` creates the manual as one HTML file, and with `--pdf <chrome>` also as a PDF file. It needs [pandoc](https://pandoc.org) or the Python package `pypandoc_binary`, and for the PDF Chrome or Chromium. The packages and the web version of Cmpl Studio contain the HTML file.

@@ -883,7 +883,7 @@ namespace cmpl
             s << "  -silent-start                 suppresses output of start message" << endl;
             s << "  -data-stdin [<file>]          read the content of the data file <file> (default " << IO_FILE_STANDARD_CDAT << ") from stdin instead of from disk" << endl;
 
-            s << "  -save-key                     ask for the API key of the cmpl server given by -url and store it, then exit" << endl;
+            s << "  -save-key                     ask for the API key of the cmpl server given by -url and store it (empty input: delete the stored key), then exit" << endl;
             s << "                                    the first stored server becomes the default server for -onServer" << endl;
             s << "  -default-server               make the cmpl server given by -url the default server, without -url only show it, then exit" << endl;
 
