@@ -4,18 +4,85 @@ A model can be solved on a CMPL server instead of the local computer. This is us
 
 ## Access to a server
 
-You need the address of the server and an API key. You get both from the operator of the server. Store the key once:
+You need the address of the server and an API key. The key is a kind of password that shows the server who you are. You get both from the operator of the server.
+
+### Storing the key
+
+The key is stored once on your computer. After that, CMPL finds it by itself. In this example, `https://cmpl.example.org` is the address of the server:
 
 ```text
 cmpl -url https://cmpl.example.org -save-key
 ```
 
-CMPL asks for the key without displaying it, checks it on the server and stores it. A key that the server rejects is not stored. The first stored server becomes the default server.
+CMPL asks for the key:
+
+```text
+API key for https://cmpl.example.org (is not displayed):
+```
+
+Paste or type the key and press Enter. The line stays empty while you do this, so that nobody can read the key on the screen. If everything is correct, CMPL answers:
+
+```text
+The server accepts the key.
+Key stored in /home/anna/.cmpl3/servers
+Default server for -onServer: https://cmpl.example.org
+```
+
+This is what happens:
+
+1. CMPL sends the key to the server to check it.
+2. If the server accepts the key, CMPL stores it in a [file in your home folder](#the-file-servers). A key that was already stored for this server is replaced.
+3. If there is no default server yet, this server becomes the default server. The last line of the answer is only shown for the default server.
+
+Other answers are possible:
+
+| Message | Meaning |
+|---|---|
+| `error: the key is not stored: the API key is invalid` | The server does not know the key. Nothing is changed, a key stored before is kept. Run the command again and check that the key has been copied completely. |
+| `error: an API key contains no spaces` | The input contains a space, for example because more than the key was copied. Nothing is changed. |
+| `The key could not be checked: ...` | The server cannot be reached at the moment, or the address is wrong. The key is stored nevertheless. Check the address in the message. |
+
+### Using the stored key
+
+From now on, a model is solved on the server without entering the key:
+
+```text
+cmpl first.cmpl -onServer
+```
+
+`-onServer` uses the default server. You can store the keys of several servers, each with its own command. `-url` selects one of them:
+
+```text
+cmpl first.cmpl -url https://other.example.org
+```
+
+If no key is stored for a server, the server rejects the model with the message `the API key is missing`.
+
+### Replacing and deleting a key
+
+To replace a key, for example because it has expired, store the new one with the same command.
+
+To delete a key, run the command again and press Enter without entering anything. CMPL asks before it deletes the key:
+
+```text
+cmpl -url https://cmpl.example.org -save-key
+API key for https://cmpl.example.org (is not displayed):
+Delete the stored key for https://cmpl.example.org? (y/N): y
+Key deleted in /home/anna/.cmpl3/servers
+```
+
+Only `y` or `yes` deletes the key. With any other answer, or if you only press Enter again, the stored key is kept. If no key is stored for the server, CMPL says so and does nothing.
+
+In a script, the input can also come from a file or a pipe. CMPL then does not ask, and an empty input deletes the key at once.
+
+If the server was the default server, there is no default server afterwards. Select another one with `-default-server`.
+
+### Overview of the commands
 
 | Command | Meaning |
 |---|---|
-| `cmpl -url <server> -save-key` | Stores the key for this server. An empty input deletes a stored key. |
-| `cmpl -save-key` | Stores a new key for the default server |
+| `cmpl -url <server> -save-key` | Asks for the key for this server and stores it. An empty input deletes the stored key, after a question. |
+| `cmpl -save-key` | The same for the default server |
 | `cmpl -default-server` | Shows the default server |
 | `cmpl -url <server> -default-server` | Makes this server the default server |
 

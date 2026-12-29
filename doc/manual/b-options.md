@@ -25,7 +25,7 @@ CMPL consists of modules that are executed one after the other. An option applie
 | `-mark-used <opt1> ...` | mark command line options given as arguments as used |
 | `-silent-start` | suppresses output of start message |
 | `-data-stdin [<file>]` | read the content of the data file `<file>` (default {}.cdat) from stdin instead of from disk |
-| `-save-key` | ask for the API key of the cmpl server given by -url and store it, then exit. the first stored server becomes the default server for -onServer |
+| `-save-key` | ask for the API key of the cmpl server given by -url and store it (empty input: delete the stored key), then exit. the first stored server becomes the default server for -onServer |
 | `-default-server` | make the cmpl server given by -url the default server, without -url only show it, then exit |
 | `-modules <mod1> ...` | use these modules or module aggregations for execution. you can also use every module name as a single option |
 
