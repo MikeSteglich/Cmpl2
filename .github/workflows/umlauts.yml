@@ -1,4 +1,5 @@
-# cmpl on Windows with umlauts in the paths of the temporary folder (HiGHS, SCIP, CBC, GLPK, Gurobi), of the model or in its name
+# cmpl on Windows with umlauts and characters of other languages in folders, file names, texts and sets;
+# a second time with UTF-8 as code page of cmpl.exe
 name: Umlauts on Windows
 on:
   push:
@@ -15,7 +16,7 @@ jobs:
       matrix:
         include:
           - {name: new, ref: '${{ github.sha }}'}
-          - {name: before, ref: DevCmpl3}
+          - {name: utf8, ref: '${{ github.sha }}'}
     timeout-minutes: 30
     defaults:
       run:
@@ -49,49 +50,87 @@ jobs:
             for s in "CBC solvers cbc.exe" "GLPK solvers glpsol.exe" "GUROBI gurobi gurobi_cl.exe"; do
               set -- $s; f=$(find $2 -name $3 -not -path '*/pkgs/*' | head -1); echo "$1 $(cygpath -m "$PWD/$f")"; done; } | tee solvers.txt
           echo "$(cygpath -w "$PWD/solvers/Library/bin")" >> "$GITHUB_PATH"
+      - name: UTF-8 as code page of cmpl
+        if: matrix.name == 'utf8'
+        shell: powershell
+        run: |
+          $mt = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\mt.exe' | Select-Object -Last 1
+          $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1"><assemblyIdentity type="win32" name="cmpl" version="3.0.0.0"/><application><windowsSettings><activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage></windowsSettings></application></assembly>'
+          Set-Content u.manifest $x -Encoding ASCII
+          & $mt.FullName -nologo -manifest u.manifest '-outputresource:stage\bin\cmpl.exe;#1'
+          if ($LASTEXITCODE) { exit 1 }
       - name: Try
         shell: python
         env:
           VERSION: ${{ matrix.name }}
         run: |
-          import os, subprocess, ctypes, json
+          import os, subprocess, json, shutil, glob
           from concurrent.futures import ThreadPoolExecutor
-          root = os.getcwd(); u = 'M\u00fcller'; pl = '\u0141\u00f3d\u017a'
-          k = ctypes.windll.kernel32
-          def short(p):
-              b = ctypes.create_unicode_buffer(500); k.GetShortPathNameW(p, b, 500); return b.value
-          model = 'variables:\n x: integer[0..5];\n y: real[0..4];\nobjectives:\n x + y -> max;\nconstraints:\n 2*x + y <= 7.5;\n'
-          for d in ('plain', u): os.makedirs(d, exist_ok=True); open(os.path.join(d, 'm.cmpl'), 'w').write(model)
-          open('plain/' + u + '.cmpl', 'w', encoding='utf-8').write(model)
-          res = ['ANSI code page %d' % k.GetACP()]; bad = 0
-          tmps = {}
-          for drive in ('C:\\t', root + '\\t'):
-              for n in ('plain', u, pl):
-                  p = os.path.join(drive, n); os.makedirs(p, exist_ok=True); tmps[drive[0] + ' ' + n] = p; res.append('short path of %s: %s' % (p, short(p)))
-          def run(job):
-              what, cwd, tmp, file, solver, n = job
-              env = dict(os.environ, TMP=tmp, TEMP=tmp, CMPL_SOLVERS=os.path.join(root, 'solvers.txt')); env.pop('CMPLHOME', None)
-              sol = os.path.join(root, cwd, 's%d.json' % n)
+          root = os.getcwd()
+          names = {'ascii': 'plain', 'space': 'a b c', 'umlaut': 'M\u00fcller \u00df', 'fr/es': '\u00e9t\u00e9 \u00f1', 'polish': '\u0141\u00f3d\u017a', 'greek': '\u0391\u03b8\u03ae\u03bd\u03b1', 'cyrillic': '\u041c\u043e\u0441\u043a\u0432\u0430', 'chinese': '\u5317\u4eac'}
+          model = 'parameters:\n S := set("K\xf6ln", "\u0141\xf3d\u017a", "\u0391\u03b8\u03ae\u03bd\u03b1", "\u041c\u043e\u0441\u043a\u0432\u0430", "\u5317\u4eac", "S\xe3o \xd1");\n a[S] := (1, 2, 3, 4, 5, 6);\n echo("Gr\xf6\xdfe \u0141\xf3d\u017a \u0391\u03b8\u03ae\u03bd\u03b1 \u041c\u043e\u0441\u043a\u0432\u0430 \u5317\u4eac \xf1 \xe9");\n {i in S: echo(i + ": " + a[i]);}\nvariables:\n x[S]: integer[0..5];\nobjectives:\n ziel: sum{ i in S: a[i]*x[i] } -> max;\nconstraints:\n {i in S: c[i]: x[i] <= 1;}\n sum{ i in S: x[i] } <= 4;\n'
+          dat = '%data d.cdat : orte set, w[orte]\nparameters:\n {i in orte: echo(i + "=" + w[i]);}\nvariables:\n x[orte]: integer[0..5];\nobjectives:\n z: sum{ i in orte: w[i]*x[i] } -> max;\nconstraints:\n sum{ i in orte: x[i] } <= 2;\n'
+          cdat = '%orte set < "K\xf6ln" "\u0141\xf3d\u017a" "\u5317\u4eac" >\n%w[orte] < 1 2 3 >\n'
+          def write(p, t):
+              os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8', newline='\n').write(t)
+          solvers = open('solvers.txt').read()
+          jobs = []; W = 'C:\\w'
+          def add(what, name, solver, exe=None, cwd=None, file='m.cmpl', tmp=None, home=False, best=18.0, need=None):
+              n = len(jobs); d = cwd or '%s\\run%d' % (W, n); d = d if cwd is None else '%s\\%d\\%s' % (W, n, cwd)
+              t = '%s\\tmp%d' % (W, n) if tmp is None else tmp + '\\%d' % n
+              write(os.path.join(d, file), dat if need == 'cdat' else model)
+              if need == 'cdat': write(os.path.join(d, names[name] + '.cdat'), cdat); write(os.path.join(d, file), dat.replace('d.cdat', names[name] + '.cdat'))
+              if need == 'include': write(os.path.join(d, names[name] + '.cmpl'), model); write(os.path.join(d, file), 'include "' + names[name] + '.cmpl"\n')
+              os.makedirs(t, exist_ok=True)
+              jobs.append((what, name, solver, exe or root + '\\stage\\bin\\cmpl.exe', d, file, t, home, best))
+          for k, v in names.items():
+              for s in ('highs', 'scip', 'cbc', 'glpk', 'gurobi'):
+                  add('temp folder with 8.3', k, s, tmp=W + '\\t\\' + v)
+                  add('temp folder without 8.3', k, s, tmp=root + '\\t\\' + v)
+              for s in ('highs', 'scip'):
+                  add('model folder', k, s, cwd=v)
+                  add('model name', k, s, file=v + '.cmpl')
+                  add('include file name', k, s, need='include')
+                  add('cdat file name', k, s, need='cdat', best=5.0)
+              h = 'C:\\h\\' + v; shutil.copytree('stage', h)
+              for s in ('highs', 'scip'): add('cmpl folder', k, s, exe=h + '\\bin\\cmpl.exe', home=True)
+          def run(j):
+              what, name, solver, exe, d, file, t, home, best = j
+              env = dict(os.environ, TMP=t, TEMP=t); env.pop('CMPLHOME', None); env.pop('CMPL_SOLVERS', None)
+              if not home: env['CMPL_SOLVERS'] = root + '\\solvers.txt'
               try:
-                  p = subprocess.run([os.path.join(root, 'stage', 'bin', 'cmpl.exe'), file, '-solver', solver, '-solution', os.path.basename(sol)], cwd=os.path.join(root, cwd), env=env,
-                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
-                  out = p.stdout.decode('cp1252', 'replace').strip().splitlines()
-                  try: z = json.load(open(sol, encoding='utf-8'))['solutions'][0]['objectiveValue']
-                  except Exception as e: z = None
-                  ok = p.returncode == 0 and z is not None and abs(float(z) - 5.5) < 1e-6
-                  err = [l for l in out if 'error' in l.lower() or 'cannot' in l.lower() or 'unable' in l.lower()]
-                  return ok, '%s %s, %s%s' % ('OK  ' if ok else 'FAIL', what, solver, '' if ok else ': exit %s, z=%s %s' % (p.returncode, z, ' | '.join(err or out[-3:])[:300]))
-              except Exception as e: return False, 'FAIL %s, %s: %r' % (what, solver, e)
-          jobs = []
-          for s in ('highs', 'scip', 'cbc', 'glpk', 'gurobi'):
-              for n, p in tmps.items(): jobs.append(('temp ' + n, 'plain', p, 'm.cmpl', s, len(jobs)))
-              jobs.append(('folder of the model', u, tmps['D plain'], 'm.cmpl', s, len(jobs)))
-              jobs.append(('name of the model', 'plain', tmps['D plain'], u + '.cmpl', s, len(jobs)))
-          with ThreadPoolExecutor(4) as ex:
-              for ok, t in ex.map(run, jobs): bad += not ok; res.append(t)
-          for n, p in tmps.items():
-              if os.listdir(p): res.append('left in %s: %s' % (n, os.listdir(p)))
-          res.append('%d of %d failed' % (bad, len(jobs)))
+                  p = subprocess.run([exe, file, '-solver', solver, '-solution', '-solution-csv', 'o.csv'], cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+                  out = p.stdout
+                  sol = [f for f in os.listdir(d) if f.endswith(('.sol', '.csol', '.json'))]
+                  z = None; txt = ''
+                  if sol:
+                      txt = open(os.path.join(d, sol[0]), 'rb').read().decode('utf-8')
+                      z = float(json.loads(txt)['solutions'][0]['objectiveValue'])
+                  why = []
+                  if p.returncode or z is None or abs(z - best) > 1e-5: why.append('exit %s z=%s files=%s' % (p.returncode, z, os.listdir(d)))
+                  if z is not None:
+                      for w in ('K\u00f6ln', '\u0141\u00f3d\u017a', '\u5317\u4eac'):
+                          if w not in txt: why.append('solution without ' + w)
+                          if w.encode('utf-8') not in open(os.path.join(d, 'o.csv'), 'rb').read(): why.append('csv without ' + w)
+                          if w.encode('utf-8') not in out: why.append('output without ' + w)
+                      if sol[0].rsplit('.', 1)[0] != file[:-5]: why.append('name of the solution file ' + sol[0])
+                      if os.listdir(t): why.append('left: %s' % os.listdir(t))
+                  if why:
+                      e = [l for l in out.decode('utf-8', 'backslashreplace').splitlines() if 'error' in l.lower() or 'cannot' in l.lower()]
+                      why += e[:2]
+                  return why
+              except Exception as e: return [repr(e)]
+          with ThreadPoolExecutor(4) as ex: rs = list(ex.map(run, jobs))
+          table = {}; first = {}
+          for j, r in zip(jobs, rs):
+              key = (j[0], j[2]); table.setdefault(key, []).append((j[1], not r))
+              if r: first.setdefault((j[0], j[2]), (j[1], ' | '.join(r)[:260]))
+          res = []
+          for (w, s), l in sorted(table.items()):
+              bad = [n for n, ok in l if not ok]
+              res.append('%s, %s: %s' % (w, s, 'all %d ok' % len(l) if not bad else 'FAIL ' + ', '.join(bad)))
+          for (w, s), (n, t) in sorted(first.items()): res.append('-- %s, %s, %s: %s' % (w, s, n, t))
+          res.append('%d of %d failed' % (sum(bool(r) for r in rs), len(rs)))
           t = '\n'.join(res).encode('ascii', 'backslashreplace').decode()
           print(t)
           print('::notice title=result ' + os.environ['VERSION'] + '::' + t.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))
