@@ -41,6 +41,7 @@
 #include "../../CommonData/ExtensionSteps.hh"
 #include "../../Control/ThreadHandler.hh"
 #include "../../CommonData/CmplVal.hh"
+#include "../../CommonData/ValFormula.hh"
 
 
 using namespace std;
@@ -78,6 +79,7 @@ namespace cmpl
         unsigned _namePref;             ///< prefix string for names of generated constraints or variables / 0: no separator
         unsigned _nameSep;              ///< separator string between original constraint or variable name and postfix / 0: no separator
         realType _bigM;                 ///< huge number used for linearization
+        bool _bigMSet;                  ///< _bigM is explicitly set by command line option
 
         mutex _conMtx;                  ///< mutex for inserting new constraint or objective
         mutex _varMtx;                  ///< mutex for inserting new optimization variable
@@ -455,10 +457,11 @@ namespace cmpl
 
     private:
         CmplValAuto _frm;            ///< formula (can only be TP_FORMULA)
+        size_t _hash;                ///< hash value of the formula, stored because it must not change while the key is in use (the formula itself can be changed to its canonical form)
 
     public:
-        FormulaCacheKey(CmplVal& v)                             { if (v.t == TP_FORMULA) _frm.copyFrom(v); }
-        FormulaCacheKey(ValFormula *f): _frm(TP_FORMULA, (CmplObjBase *)f)      { }
+        FormulaCacheKey(CmplVal& v): _hash(0)                   { if (v.t == TP_FORMULA) { _frm.copyFrom(v); _hash = v.valFormula()->formulahash(); } }
+        FormulaCacheKey(ValFormula *f): _frm(TP_FORMULA, (CmplObjBase *)f), _hash(f->formulahash())      { }
 
         bool operator == (const FormulaCacheKey& p2) const;
         explicit operator bool() const                          { return (bool)_frm; }

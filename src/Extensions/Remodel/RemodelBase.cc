@@ -52,6 +52,7 @@ namespace cmpl
         _remodelEnabled = true;
         _maxThreads = mod->_maxThreads;
         _bigM = mod->_bigM;
+        _bigMSet = false;
         _namePref = mod->_namePref;
         _nameSep = mod->_nameSep;
     }
@@ -80,6 +81,7 @@ namespace cmpl
 
             case OPTION_EXT_REMODEL_BIGM:
                 _bigM = STR_TO_CMPLREAL((*opt)[0].c_str());
+                _bigMSet = true;
                 return true;
 
             case OPTION_EXT_NAMEPREF:
@@ -493,7 +495,7 @@ namespace cmpl
      */
     size_t FormulaCacheKeyHash::operator() (FormulaCacheKey const& p) const noexcept
     {
-        return p._frm.valFormula()->formulahash();
+        return p._hash;
     }
 
 }

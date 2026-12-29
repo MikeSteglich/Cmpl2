@@ -43,6 +43,15 @@
 namespace cmpl
 {
     /**
+     * negate a numeric value
+     */
+    static void negateNumber(CmplVal& v)
+    {
+        CmplVal m(TP_INT, (intType)-1);
+        v.numMult(m);
+    }
+
+    /**
      * constructor
      * @param mod			module creating this extension object
      */
@@ -53,6 +62,8 @@ namespace cmpl
         _attachNameVarOr = mod->_attachNameVarOr;
         _attachNameConDltNeg = mod->_attachNameConDltNeg;
         _attachNameVarDltNeg = mod->_attachNameVarDltNeg;
+        _strictDist = mod->_strictDist;
+        _warnedBigM = false;
     }
 
     /**
@@ -91,6 +102,16 @@ namespace cmpl
             case OPTION_EXT_ATTACHNAMEVARDLTNEG:
                 _attachNameVarDltNeg = RemodelBaseMod::parseOptString(mod, opt);
                 return true;
+
+            case OPTION_EXT_STRICTDIST:
+                {
+                    realType d = STR_TO_CMPLREAL((*opt)[0].c_str());
+                    if (d > 0)
+                        _strictDist = d;
+                    else
+                        mod->ctrl()->errHandler().error(ERROR_LVL_NORMAL, "argument of option -strict-dist must be a positive number", opt->loc(true));
+                }
+                return true;
         }
 
         return false;
@@ -104,7 +125,7 @@ namespace cmpl
 	void LinearLogCon::serializeTo(MainData::SerializeInfo& si, const MainData *data)
 	{
         // write instance variables
-        (*si.ostr) << ';' << _maxThreads << ';' << _bigM << ';' << _namePref << ';' << _nameSep << ';' << _attachNameConAnd << ';' << _attachNameConOr << ';' << _attachNameVarOr << ';' << _attachNameConDltNeg << ';' << _attachNameVarDltNeg << endl;
+        (*si.ostr) << ';' << _maxThreads << ';' << _bigM << ';' << _namePref << ';' << _nameSep << ';' << _attachNameConAnd << ';' << _attachNameConOr << ';' << _attachNameVarOr << ';' << _attachNameConDltNeg << ';' << _attachNameVarDltNeg << ';' << _strictDist << endl;
     }
 
 	/**
@@ -127,6 +148,7 @@ namespace cmpl
         _attachNameVarOr = MainData::getNextLong(rline, si.pos);
         _attachNameConDltNeg = MainData::getNextLong(rline, si.pos);
         _attachNameVarDltNeg = MainData::getNextLong(rline, si.pos);
+        _strictDist = MainData::getNextDouble(rline, si.pos);
 
         si.pos->addLines();
     }
@@ -284,7 +306,10 @@ namespace cmpl
         if (fc) {
             neg = (fc->isNeg() ? !oneg : oneg);
             if (!neg) {
-                res.copyFrom(frml, true, false);
+                if (fc->isNeg())    // double negation
+                    res.set(TP_FORMULA, new ValFormulaCompareOp(oc->syntaxElem(), fc, fc->isCompGe(), fc->isCompLe(), false, fc->autogen()));
+                else
+                    res.copyFrom(frml, true, false);
                 return true;
             }
             else {
@@ -385,7 +410,7 @@ namespace cmpl
 
             RemodelCacheGuard cg;
             FormulaCacheKey cacheKey(pfrml);
-            OptVar *bv = (cacheKey ? cg.checkPrep(_linOrCache, cacheKey) : NULL);
+            OptVar *bv = (cacheKey ? cg.checkPrep(_linOrCache[neg ? 1 : 0], cacheKey) : NULL);
             CmplValAuto vbv;
 
             if (bv) {
@@ -406,7 +431,7 @@ namespace cmpl
                 constraintForOrPart(modp, om, oc, resp, vbv, nm2, tp2);
 
                 if (cg.hasKey())
-                    cg.insert(_linOrCache, bv);
+                    cg.insert(_linOrCache[neg ? 1 : 0], bv);
             }
 
             if (i == 0) {
@@ -486,7 +511,9 @@ namespace cmpl
                 eq = (ge && fc->isCompLe());
                 fc->getSide(true, lhs);
                 fc->getSide(false, rhs);
-                fact.set(TP_REAL, (ge ? _bigM : -_bigM));
+                switchOffFactor(modp, oc->syntaxElem(), lhs, rhs, ge, fact);
+                if (!ge)
+                    negateNumber(fact);
                 ag = fc->autogen();
             }
 
@@ -500,7 +527,8 @@ namespace cmpl
             }
             else {
                 CmplValAuto fvbv2, nlhs2;
-                fact.set(TP_REAL, -_bigM);
+                switchOffFactor(modp, oc->syntaxElem(), lhs, rhs, false, fact);
+                negateNumber(fact);
                 OperationBase::mult(modp->baseExecCtx(), &fvbv2, oc->syntaxElem(), &vbv, &fact, true);
                 OperationBase::plus(modp->baseExecCtx(), &nlhs2, oc->syntaxElem(), &lhs, &fvbv2);
                 CmplValAuto f2(TP_FORMULA, new ValFormulaCompareOp(oc->syntaxElem(), &nlhs2, &rhs, false, true, false, ag));
@@ -529,6 +557,95 @@ namespace cmpl
     }
 
     /**
+     * get distance for a strict comparison: lhs > rhs is linearized as lhs >= rhs + dist, and lhs < rhs as lhs <= rhs - dist
+     * @param om        optimization model
+     * @param lhs       left side of the comparison
+     * @param rhs       right side of the comparison
+     * @param gt        true: lhs > rhs / false: lhs < rhs
+     * @param dist      return of the distance: up to the next integer, if lhs - rhs can only have integer values (apart from a constant), otherwise _strictDist
+     */
+    void LinearLogCon::strictDistance(OptModel *om, CmplVal& lhs, CmplVal& rhs, bool gt, CmplVal& dist)
+    {
+        const realType eps = 1e-9;
+        dist.dispSet(TP_REAL, _strictDist);
+
+        // linear form of lhs - rhs: coefficients of the variables, and constant part on the right side
+        ValFormulaCompareOp cmp(0, &lhs, &rhs, gt, !gt, false, true);
+        if (!cmp.linearConstraint())
+            return;
+
+        vector<LinearModel::Coefficient> coeffs;
+        LinearModel::Coefficient cr;
+        char mode;
+        cmp.fillCoeffInLinearModelRow(0, &coeffs, NULL);
+        cmp.fillModeRhsInLinearModel(0, &mode, &cr, false);
+
+        for (LinearModel::Coefficient& c : coeffs) {
+            OptVar *ov = dynamic_cast<OptVar *>(om->cols().getElem(c.idRC));
+            if (!ov || !ov->intVar() || (c.iCoeff == 0 && c.rCoeff != ::floor(c.rCoeff)))
+                return;
+        }
+
+        realType r = (cr.iCoeff != 0 ? (realType)cr.iCoeff : cr.rCoeff);
+        if (::fabs(r) > 1e+9)
+            return;
+
+        realType ri = ::floor(r + 0.5);
+        if (::fabs(r - ri) <= eps)
+            dist.dispSet(TP_INT, (intType)1);
+        else
+            dist.dispSet(TP_REAL, (gt ? ::ceil(r) - r : r - ::floor(r)));
+    }
+
+    /**
+     * get coefficient for a binary variable, which switches off a comparison
+     * @param modp      intepreter module calling the extension
+     * @param se        syntax element of the constraint
+     * @param lhs       left side of the comparison
+     * @param rhs       right side of the comparison
+     * @param ge        true: lhs + fact * bvar >= rhs / false: lhs - fact * bvar <= rhs
+     * @param fact      return of the coefficient (always positive): from the bounds of the variables, or big-M if there are no bounds
+     */
+    void LinearLogCon::switchOffFactor(Interpreter *modp, unsigned se, CmplVal& lhs, CmplVal& rhs, bool ge, CmplVal& fact)
+    {
+        CmplValAuto llb, lub, rlb, rub;
+        ValFormula::getBounds(lhs, llb, lub, false);
+        ValFormula::getBounds(rhs, rlb, rub, false);
+
+        // greatest possible violation of the comparison: (ge ? ub(rhs) - lb(lhs) : ub(lhs) - lb(rhs))
+        CmplVal& u = (ge ? rub : lub);
+        CmplVal& l = (ge ? llb : rlb);
+
+        if (u && u.t != TP_INFINITE && l && l.t != TP_INFINITE) {
+            fact.copyFrom(u);
+            fact.numAdd(l, true);
+
+            // comparison is always fulfilled: coefficient has no effect
+            if (fact.numCmp(0) <= 0)
+                fact.dispSet(TP_INT, (intType)1);
+        }
+        else {
+            fact.dispSet(TP_REAL, bigMForMissingBound(modp, se));
+        }
+    }
+
+    /**
+     * get big-M as replacement for missing bounds, gives a warning (only once) if it isn't set by the user
+     * @param modp      intepreter module calling the extension
+     * @param se        syntax element of the constraint
+     */
+    realType LinearLogCon::bigMForMissingBound(Interpreter *modp, unsigned se)
+    {
+        if (!_bigMSet && !_warnedBigM.exchange(true)) {
+            ostringstream ostr;
+            ostr << "variables without bounds in a logical or conditional constraint: big-M = " << _bigM << " is used instead, the solution can be wrong; please specify bounds for the variables or a suitable number with -big-M";
+            modp->ctrl()->errHandler().error(ERROR_LVL_WARN, ostr.str().c_str(), modp->syntaxElement(se)->loc());
+        }
+
+        return _bigM;
+    }
+
+    /**
      * linearization of negated comparison formula
      * @param modp      intepreter module calling the extension
      * @param om		optimization model
@@ -552,35 +669,19 @@ namespace cmpl
         else {
             bool ge = fc->isCompGe();
 
-            // generate new optimization variable
-            string nm;
-            if (_attachNameVarDltNeg && !name.empty())
-                nm = name + modp->data()->globStrings()->at(_attachNameVarDltNeg);
-
-            CmplVal lb(TP_INT, (intType)0);
-            OptVar *delta = newOptVar(modp, om, oc->syntaxElem(), modp->realTypeVar(), &lb, NULL, &nm, &tpl);
-
-            // constraint for delta variable:  bigM*delta >= 1
-            CmplVal one(TP_INT, (intType)1);
-            CmplValAuto vd(TP_FORMULA, new ValFormulaVarOp(oc->syntaxElem(), delta, _bigM));
-            CmplValAuto cd(TP_FORMULA, new ValFormulaCompareOp(oc->syntaxElem(), &vd, &one, true, false, false, true));
-
-            if (_attachNameConDltNeg && !name.empty())
-                nm = name + modp->data()->globStrings()->at(_attachNameConDltNeg);
-
-            newOptCon(modp, om, oc, oc->syntaxElem(), cd, &nm, &tpl);
-
-            // increase comparison formula by delta variable:
-            //      !(lhs <= rhs)  ->  lhs - delta >= rhs
-            //      !(lhs >= rhs)  ->  lhs + delta <= rhs
-            CmplValAuto lhs, rhs, nlhs;
+            // strict comparison by a minimal distance:
+            //      !(lhs <= rhs)  ->  lhs >= rhs + dist
+            //      !(lhs >= rhs)  ->  lhs <= rhs - dist
+            CmplValAuto lhs, rhs, nrhs, dist;
             fc->getSide(true, lhs);
             fc->getSide(false, rhs);
 
-            CmplValAuto dt(TP_FORMULA, new ValFormulaVarOp(oc->syntaxElem(), delta, (intType)(ge ? 1 : -1)));
-            OperationBase::plus(modp->baseExecCtx(), &nlhs, oc->syntaxElem(), &lhs, &dt);
+            strictDistance(om, lhs, rhs, !ge, dist);
+            if (ge)
+                negateNumber(dist);
+            OperationBase::plus(modp->baseExecCtx(), &nrhs, oc->syntaxElem(), &rhs, &dist);
 
-            res.set(TP_FORMULA, new ValFormulaCompareOp(oc->syntaxElem(), &nlhs, &rhs, !ge, ge, false, fc->autogen()));
+            res.set(TP_FORMULA, new ValFormulaCompareOp(oc->syntaxElem(), &lhs, &nrhs, !ge, ge, false, fc->autogen()));
             return true;
         }
     }
@@ -700,10 +801,10 @@ namespace cmpl
                     // check for neccessary bounds
                     if ((!fcmp->isCompGe() || (lb && lb.numCmp(-_bigM) > 0)) && (!fcmp->isCompLe() || (ub && ub.numCmp(_bigM) < 0))) {
                         if (fcmp->isCompGe()) {
-                            // lhs - (rhs + lb)*bvar >= -lb     (if lb > 0 then 0 can be used instead)
+                            // lhs - (rhs - lb)*bvar >= lb      (if lb > 0 then 0 can be used instead)
                             CmplValAuto nrhs(TP_INT, (intType)0);
                             if (lb.numCmp(0) < 0)
-                                nrhs.numAdd(lb, true);
+                                nrhs.numAdd(lb);
 
                             CmplValAuto fact(nrhs);
                             fact.numAdd(rhs, true);
@@ -777,9 +878,11 @@ namespace cmpl
                             fact.copyFrom(rhs);
                             if (lb.numCmp(0) < 0)
                                 OperationBase::addTo(modp->baseExecCtx(), &fact, se, &lb, true);
+                            if (fact.numCmp(0) < 0)
+                                fact.dispSet(TP_INT, (intType)0);
                         }
                         else {
-                            fact.set(TP_REAL, _bigM);
+                            fact.set(TP_REAL, bigMForMissingBound(modp, se));
                         }
 
                         CmplValAuto fbvar, nlhs;
@@ -799,9 +902,11 @@ namespace cmpl
                                 fact.set(TP_INT, (intType)0);
 
                             OperationBase::addTo(modp->baseExecCtx(), &fact, se, &ub, true);
+                            if (fact.numCmp(0) > 0)
+                                fact.dispSet(TP_INT, (intType)0);
                         }
                         else {
-                            fact.set(TP_REAL, -_bigM);
+                            fact.set(TP_REAL, -bigMForMissingBound(modp, se));
                         }
 
                         CmplValAuto fbvar, nlhs;
@@ -1218,7 +1323,7 @@ namespace cmpl
      */
     size_t LinearLogCon::CondToBinCacheKeyHash::operator() (CondToBinCacheKey const& p) const noexcept
     {
-        return ((p.alsoNeg ? 1 : 0) ^ (p.frm.valFormula()->formulahash() << 1));
+        return ((p.alsoNeg ? 1 : 0) ^ (p.hashval << 1));
     }
 
     /**
@@ -1287,6 +1392,9 @@ namespace cmpl
         ValFormula *lhs = lhsv->valFormula();
         CmplVal *rhsv = frm->getPart(1);
 
+        // hold an additional reference, so that the arithmetic operations below don't change the left side in place
+        CmplValAuto lhsHold(lhsv);
+
         ValFormulaLinearCombBase *lhslk = dynamic_cast<ValFormulaLinearCombBase *>(lhs);
         if (!lhslk || !rhsv->isScalarNumber())
             throw invalid_argument("formula has invalid type");
@@ -1338,15 +1446,6 @@ namespace cmpl
         CmplVal valnull(TP_INT, (intType)0);
         CmplVal valone(TP_INT, (intType)1);
 
-        CmplVal ubrng(TP_INFINITE, (intType)1);
-        if (ub && ub.t != TP_INFINITE && lb && lb.t != TP_INFINITE) {
-            ubrng.copyFrom(ub);
-            ubrng.numAdd(lb, true);
-        }
-
-        CmplVal bigrng(TP_REAL, _bigM);
-        if (ubrng.t != TP_INFINITE)
-            bigrng.copyFrom(ubrng);
 
         // linearize case: rhs == lb(lhs) || rhs == ub(lhs)
         if (cmpLb == 0 || cmpUb == 0) {
@@ -1358,10 +1457,6 @@ namespace cmpl
                 bvar2.dispUnset();
             }
 
-            CmplValAuto vardiff;
-            if (lin2 && ((cmpLb == 0 && !lb.isNumNull()) || (cmpUb == 0 && !ub.isNumNull()) || lhslk->termCnt() != 1))
-                vardiff.set(TP_OPT_VAR, newOptVar(modp, om, se, modp->realTypeVar(), &valnull, &ubrng));
-
             binval = (relNeg ? 1 : 0);
 
             // (cmpLb == 0 ? (lhs - lb(lhs)) : (ub(lhs) - lhs))
@@ -1371,40 +1466,30 @@ namespace cmpl
             else
                 OperationBase::minus(modp->baseExecCtx(), &nlhsb, se, &ub, lhsv);
 
-            CmplValAuto fvardiff;
-            if (vardiff)
-                fvardiff.set(TP_FORMULA, new ValFormulaVarOp(se, vardiff.optVar()));
-
-            CmplValAuto fbvar1(TP_FORMULA, new ValFormulaVarOp(se, bvar1.optVar()));
-
             if (lin1) {
-                // (vardiff ? vd : (cmpLb == 0 ? (lhs - lb(lhs)) : (ub(lhs) - lhs))) <= bigrng * bvar
-                CmplVal *nlhs = (vardiff ? &fvardiff : &nlhsb);
-                CmplValAuto nrhs(TP_FORMULA, new ValFormulaVarOp(se, bvar1.optVar(), bigrng));
+                // (cmpLb == 0 ? (lhs - lb(lhs)) : (ub(lhs) - lhs)) <= (ub(lhs) - lb(lhs)) * bvar;       (bigM if a bound is unknown)
+                CmplValAuto rng;
+                if (ub && ub.t != TP_INFINITE && lb && lb.t != TP_INFINITE) {
+                    rng.copyFrom(ub);
+                    rng.numAdd(lb, true);
+                }
+                else {
+                    rng.set(TP_REAL, bigMForMissingBound(modp, se));
+                }
 
-                CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, nlhs, &nrhs, false, true, false, true));
+                CmplValAuto nrhs(TP_FORMULA, new ValFormulaVarOp(se, bvar1.optVar(), rng));
+                CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhsb, &nrhs, false, true, false, true));
                 newOptCon(modp, om, NULL, se, nc);
             }
 
             if (lin2) {
-                if (vardiff) {
-                    // (cmpLb == 0 ? (lhs - lb(lhs)) : (ub(lhs) - lhs)) = vardiff;
-                    CmplValAuto nc1(TP_FORMULA, new ValFormulaCompareOp(se, &nlhsb, &fvardiff, true, true, false, true));
-                    newOptCon(modp, om, NULL, se, nc1);
+                // (cmpLb == 0 ? (lhs - lb(lhs)) : (ub(lhs) - lhs)) >= dist * bvar;
+                CmplValAuto dist;
+                strictDistance(om, *lhsv, *rhsv, (cmpLb == 0), dist);
 
-                    // bigM * vardiff >= bvar;
-                    CmplValAuto nlhs(TP_FORMULA, new ValFormulaVarOp(se, vardiff.optVar(), _bigM));
-                    CmplValAuto nc2(TP_FORMULA, new ValFormulaCompareOp(se, &nlhs, &fbvar1, true, false, false, true));
-                    newOptCon(modp, om, NULL, se, nc2);
-                }
-                else {
-                    // (cmpLb == 0 ? bigM : -bigM) * lhs >= bvar;
-                    CmplValAuto nlhs(TP_REAL, (cmpLb == 0 ? _bigM : -_bigM));
-                    OperationBase::multTo(modp->baseExecCtx(), &nlhs, se, lhsv);
-
-                    CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhs, &fbvar1, true, false, false, true));
-                    newOptCon(modp, om, NULL, se, nc);
-                }
+                CmplValAuto nrhs(TP_FORMULA, new ValFormulaVarOp(se, bvar1.optVar(), dist));
+                CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhsb, &nrhs, true, false, false, true));
+                newOptCon(modp, om, NULL, se, nc);
             }
         }
 
@@ -1423,19 +1508,27 @@ namespace cmpl
 
             binval = (relNeg ? 1 : 0);
 
-            // rhs - lb(lhs); or bigM if lb unknown
-            CmplValAuto rhs_lb(rhsv);
-            if (lb && lb.t != TP_INFINITE)
-                rhs_lb.numAdd(lb, true);
-            else
-                rhs_lb.set(TP_REAL, _bigM);
-
-            // ub(lhs) – rhs; or bigM if ub unknown
-            CmplValAuto ub_rhs(ub);
-            if (ub && ub.t != TP_INFINITE)
-                ub_rhs.numAdd(rhsv, true);
-            else
-                ub_rhs.set(TP_REAL, _bigM);
+            // needed for (lin1 && side 0) || (lin2 && side 1): ub(lhs) - rhs; or bigM if ub unknown
+            // needed for (lin1 && side 1) || (lin2 && side 0): rhs - lb(lhs); or bigM if lb unknown
+            CmplValAuto rhs_lb, ub_rhs;
+            if ((lin1 && relLe) || (lin2 && relGe)) {
+                if (ub && ub.t != TP_INFINITE) {
+                    ub_rhs.copyFrom(ub);
+                    ub_rhs.numAdd(rhsv, true);
+                }
+                else {
+                    ub_rhs.set(TP_REAL, bigMForMissingBound(modp, se));
+                }
+            }
+            if ((lin1 && relGe) || (lin2 && relLe)) {
+                if (lb && lb.t != TP_INFINITE) {
+                    rhs_lb.copyFrom(rhsv);
+                    rhs_lb.numAdd(lb, true);
+                }
+                else {
+                    rhs_lb.set(TP_REAL, bigMForMissingBound(modp, se));
+                }
+            }
 
             for (unsigned side = (relLe ? 0 : 1); side <= (relGe ? 1 : 0); side++)
             {
@@ -1455,43 +1548,22 @@ namespace cmpl
                 }
 
                 if (lin2) {
-                    CmplValAuto vardiff(TP_OPT_VAR, newOptVar(modp, om, se, modp->realTypeVar(), &valnull, (side == 0 ? &ub_rhs : &rhs_lb)));
+                    // side 0: lhs - rhs >= dist * bvar - (rhs - lb(lhs)) * (1 - bvar)     ->  lhs - rhs - (dist + (rhs - lb(lhs))) * bvar >= -(rhs - lb(lhs))
+                    // side 1: rhs - lhs >= dist * bvar - (ub(lhs) - rhs) * (1 - bvar)     ->  rhs - lhs - (dist + (ub(lhs) - rhs)) * bvar >= -(ub(lhs) - rhs)
+                    CmplVal& rng = (side == 0 ? rhs_lb : ub_rhs);
 
-                    if ((side == 0 && (!lb || lb.t == TP_INFINITE)) || (side == 1 && (!ub || ub.t == TP_INFINITE))) {
-                        // bnvar = 1 - bvar
-                        CmplValAuto bnvar(TP_OPT_VAR, newOptVar(modp, om, se, modp->realTypeVar(), &valnull, &valone));
-                        CmplValAuto bnlhs(TP_FORMULA, new ValFormulaVarOp(se, bnvar.optVar()));
-                        CmplValAuto bnrhs;
-                        OperationBase::minus(modp->baseExecCtx(), &bnrhs, se, &valone, &bvar);
-                        CmplValAuto ncbn(TP_FORMULA, new ValFormulaCompareOp(se, &bnlhs, &bnrhs, true, true, false, true));
-                        newOptCon(modp, om, NULL, se, ncbn);
+                    CmplValAuto fact;
+                    strictDistance(om, *lhsv, *rhsv, (side == 0), fact);
+                    fact.numAdd(rng);
 
-                        // side 0: lhs – rhs + bigM * bnvar = vardiff
-                        // side 1: rhs – lhs + bigM * bnvar = vardiff
-                        CmplValAuto facbnvar(TP_FORMULA, new ValFormulaVarOp(se, bnvar.optVar(), _bigM));
-                        CmplValAuto nlhs;
-                        OperationBase::plus(modp->baseExecCtx(), &nlhs, se, &lhsrhs, &facbnvar);
-                        CmplValAuto nrhs(TP_FORMULA, new ValFormulaVarOp(se, vardiff.optVar()));
-                        CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhs, &nrhs, true, true, false, true));
-                        newOptCon(modp, om, NULL, se, nc);
-                    }
-                    else {
-                        // side 0: lhs – rhs + (rhs + 1 – lb(lhs)) * (1 - bvar) = vardiff
-                        // side 1: rhs – lhs + (ub(lhs) + 1 - rhs) * (1 - bvar) = vardiff
-                        CmplValAuto fact(side == 0 ? rhs_lb : ub_rhs);
-                        fact.numAdd(valone);
-                        CmplValAuto facbvar(TP_FORMULA, new ValFormulaVarOp(se, bvar.optVar(), fact));
-                        CmplValAuto nlhs;
-                        OperationBase::minus(modp->baseExecCtx(), &nlhs, se, &lhsrhs, &facbvar);
-                        OperationBase::addTo(modp->baseExecCtx(), &nlhs, se, &fact);
-                        CmplValAuto nrhs(TP_FORMULA, new ValFormulaVarOp(se, vardiff.optVar()));
-                        CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhs, &nrhs, true, true, false, true));
-                        newOptCon(modp, om, NULL, se, nc);
-                    }
+                    CmplValAuto facbvar(TP_FORMULA, new ValFormulaVarOp(se, bvar.optVar(), fact));
+                    CmplValAuto nlhs;
+                    OperationBase::minus(modp->baseExecCtx(), &nlhs, se, &lhsrhs, &facbvar);
 
-                    // bigM * vardiff >= 1
-                    CmplValAuto facvardiff(TP_FORMULA, new ValFormulaVarOp(se, vardiff.optVar(), _bigM));
-                    CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &facvardiff, &valone, true, false, false, true));
+                    CmplValAuto nrhs(TP_INT, (intType)0);
+                    nrhs.numAdd(rng, true);
+
+                    CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhs, &nrhs, true, false, false, true));
                     newOptCon(modp, om, NULL, se, nc);
                 }
             }
@@ -1602,12 +1674,11 @@ namespace cmpl
             }
             else {
                 if (lin1) {
-                    // bv1 + bv2 + … + bvn - cnt + 1 <= bvres;
-                    CmplValAuto lhs(TP_INT, 1 - cnt);
-                    OperationBase::addTo(modp->baseExecCtx(), &lhs, se, &frmsum);
-
+                    // bv1 + bv2 + … + bvn <= bvres + cnt - 1;          (frmsum is also used for lin2, so it must not be changed here)
                     CmplValAuto rhs(TP_FORMULA, new ValFormulaVarOp(se, bvres.optVar()));
-                    CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &lhs, &rhs, false, true, false, true));
+                    CmplVal cm(TP_INT, cnt - 1);
+                    OperationBase::addTo(modp->baseExecCtx(), &rhs, se, &cm);
+                    CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &frmsum, &rhs, false, true, false, true));
                     newOptCon(modp, om, NULL, se, nc);
                 }
 

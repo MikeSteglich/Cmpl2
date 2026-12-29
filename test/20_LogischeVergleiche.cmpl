@@ -1,0 +1,27 @@
+# Strict comparisons and conditional values:
+# x > y means x >= y + 1 for integer values, and x >= y + 0.0001 (-strict-dist) for others.
+# The big-M values must come from the bounds of the variables.
+
+variables:
+	x, y: integer[0..10];
+	u: real[0..100];
+	c: binary;
+
+parameters:
+	e := x - 2*y;
+	n := -e;				# e must not be changed by this
+
+objectives:
+	o: x + 2*y + u -> max;
+
+constraints:
+	r1: x > y || x <= 0;
+	r2: x + y <= 10;
+	r3: (c && u <= 20) || (!c && u <= 5.5);
+	r4: x <> 7;
+	r5: u <= { x > 6 && y <> 1: 12 | default: 30 };
+	r6: e <= 5;
+	r7: n <= 8;
+	0 - y <= 3.5;			# always fulfilled, only a bound
+	!(0 - x >= 1);
+	!(x = 9 && y = 1);

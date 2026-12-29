@@ -64,6 +64,8 @@ namespace cmpl
         _attachNameVarOr = data->globStrings()->storeInd("_b");
         _attachNameConDltNeg = data->globStrings()->storeInd("_n");
         _attachNameVarDltNeg = data->globStrings()->storeInd("_d");
+
+        _strictDist = 1e-4;
     }
 
     /**
@@ -84,6 +86,8 @@ namespace cmpl
 
         REG_CMDL_OPTION_EXT( OPTION_EXT_ATTACHNAMECONDLTNEG, "an-con-neg", 1, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
         REG_CMDL_OPTION_EXT( OPTION_EXT_ATTACHNAMEVARDLTNEG, "an-var-neg", 1, 1, CMDL_OPTION_NEG_NO_ARG, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
+
+        REG_CMDL_OPTION_EXT( OPTION_EXT_STRICTDIST, "strict-dist", 1, 1, CMDL_OPTION_NEG_ERROR, true, id, m, EXT_CMDLOPT_INTERPRET_SIMPLE, ext );
     }
 
     /**
@@ -97,8 +101,9 @@ namespace cmpl
         s << "  -an-con-and <string>          string attached to name for part of constraint connected by logical And  (default is '" << data()->globStrings()->at(_attachNameConAnd) << "')" << endl;
         s << "  -an-con-or <string>           string attached to name for part of constraint connected by logical Or  (default is '" << data()->globStrings()->at(_attachNameConOr) << "')" << endl;
         s << "  -an-var-or <string>           string attached to name for variable for linearization of logical Or  (default is '" << data()->globStrings()->at(_attachNameVarOr) << "')" << endl;
-        s << "  -an-con-neg <string>          string attached to name for constraint for linearization of logical negation (default is '" << data()->globStrings()->at(_attachNameConDltNeg) << "')" << endl;
-        s << "  -an-var-neg <string>          string attached to name for variable for linearization of logical negation (default is '" << data()->globStrings()->at(_attachNameVarDltNeg) << "')" << endl;
+        s << "  -strict-dist <number>         minimal distance for > and < between real values within logical and conditional constraints (default is " << _strictDist << "; for integer values always the next integer is used)" << endl;
+        s << "  -an-con-neg <string>          not used anymore" << endl;
+        s << "  -an-var-neg <string>          not used anymore" << endl;
     }
 
 

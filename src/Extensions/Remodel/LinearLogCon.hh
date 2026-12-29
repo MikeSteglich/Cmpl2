@@ -63,6 +63,8 @@ namespace cmpl
     #define OPTION_EXT_ATTACHNAMECONDLTNEG      84
     #define OPTION_EXT_ATTACHNAMEVARDLTNEG      85
 
+    #define OPTION_EXT_STRICTDIST               86
+
 
 
     /**
@@ -80,7 +82,10 @@ namespace cmpl
         unsigned _attachNameConDltNeg;    ///< postfix for delta constraint name for linearization of negated comparison
         unsigned _attachNameVarDltNeg;    ///< postfix for delta variable name for linearization of negated comparison
 
-        RemodelCache<unordered_map<FormulaCacheKey, OptVar *, FormulaCacheKeyHash>> _linOrCache;    ///< cache for linearizations of logical Or
+        realType _strictDist;             ///< minimal distance between both sides of a strict comparison with real values
+        atomic<bool> _warnedBigM;         ///< warning about missing bounds is already given
+
+        RemodelCache<unordered_map<FormulaCacheKey, OptVar *, FormulaCacheKeyHash>> _linOrCache[2];    ///< caches for linearizations of logical Or (index 1: parts to be negated)
 
         const bool _frstReplOC = false;     ///< first generated constraint replace original constraint
 
@@ -217,6 +222,34 @@ namespace cmpl
         void constraintForOrPart(Interpreter *modp, OptModel *om, OptCon *oc, CmplVal& frml, CmplVal& vbv, string& name, CmplVal& tpl);
 
         /**
+         * get distance for a strict comparison: lhs > rhs is linearized as lhs >= rhs + dist, and lhs < rhs as lhs <= rhs - dist
+         * @param om        optimization model
+         * @param lhs       left side of the comparison
+         * @param rhs       right side of the comparison
+         * @param gt        true: lhs > rhs / false: lhs < rhs
+         * @param dist      return of the distance: up to the next integer, if lhs - rhs can only have integer values (apart from a constant), otherwise _strictDist
+         */
+        void strictDistance(OptModel *om, CmplVal& lhs, CmplVal& rhs, bool gt, CmplVal& dist);
+
+        /**
+         * get coefficient for a binary variable, which switches off a comparison
+         * @param modp      intepreter module calling the extension
+         * @param se        syntax element of the constraint
+         * @param lhs       left side of the comparison
+         * @param rhs       right side of the comparison
+         * @param ge        true: lhs + fact * bvar >= rhs / false: lhs - fact * bvar <= rhs
+         * @param fact      return of the coefficient (always positive): from the bounds of the variables, or big-M if there are no bounds
+         */
+        void switchOffFactor(Interpreter *modp, unsigned se, CmplVal& lhs, CmplVal& rhs, bool ge, CmplVal& fact);
+
+        /**
+         * get big-M as replacement for missing bounds, gives a warning (only once) if it isn't set by the user
+         * @param modp      intepreter module calling the extension
+         * @param se        syntax element of the constraint
+         */
+        realType bigMForMissingBound(Interpreter *modp, unsigned se);
+
+        /**
          * linearization of negated comparison formula
          * @param modp      intepreter module calling the extension
          * @param om		optimization model
@@ -282,10 +315,13 @@ namespace cmpl
         struct CondToBinCacheKey {
             CmplValAuto frm;            ///< formula (can only be TP_FORMULA or TP_BIN)
             bool alsoNeg;               ///< also non-fulfillment of the formula is expressed by the value of the binary variable
+            size_t hashval;             ///< hash value of the formula, stored because it must not change while the key is in use (the formula itself can be changed to its canonical form)
 
-            CondToBinCacheKey(CmplVal& vf, bool an): frm(vf), alsoNeg(an)                   { }
-            CondToBinCacheKey(ValFormula *f, bool an): frm(), alsoNeg(an)                   { frm.set(TP_FORMULA, (CmplObjBase *)f); }
-            CondToBinCacheKey(bool fb, bool an): frm(), alsoNeg(an)                         { frm.set(TP_BIN, fb); }
+            CondToBinCacheKey(CmplVal& vf, bool an): frm(vf), alsoNeg(an)                   { setHash(); }
+            CondToBinCacheKey(ValFormula *f, bool an): frm(), alsoNeg(an)                   { frm.set(TP_FORMULA, (CmplObjBase *)f); setHash(); }
+            CondToBinCacheKey(bool fb, bool an): frm(), alsoNeg(an)                         { frm.set(TP_BIN, fb); setHash(); }
+
+            void setHash()              { hashval = (frm.t == TP_FORMULA ? frm.valFormula()->formulahash() : (size_t)frm.v.i); }
 
             bool operator == (const CondToBinCacheKey& p2) const;
         };
