@@ -629,10 +629,11 @@ def assemble_runtime(t, root, cmpl_bin, highs, scip, pycmpl, manuals, args):
 
     if t.is_win:
         shutil.copy2(RESOURCES / "cmpl.bat", root / "cmpl.bat")
+        shutil.copy2(RESOURCES / "cmplShell.bat", bin_ / "cmplShell.bat")
     else:
         for src, dst in ((RESOURCES / "cmpl", root / "cmpl"),
                          (RESOURCES / "manual", bin_ / "manual"),
-                         *([(RESOURCES / "cmplShell", bin_ / "cmplShell")] if t.is_mac else [])):
+                         (RESOURCES / "cmplShell", bin_ / "cmplShell")):
             shutil.copy2(src, dst)
             make_executable(dst)
 
@@ -895,6 +896,7 @@ def smoke_test(t, runtime_root, work, scip):
     log("Test: Modell ueber das cmpl-Startskript mit HiGHS loesen")
     out = run(cmpl + ["smoke.cmpl", "-solver", "highs"], cwd=tdir, capture=True)
     check_smoke_result(out, "lokal")
+    smoke_test_shell(t, runtime_root, tdir)
     if scip:
         log("Test: lineares und quadratisches Modell mit SCIP loesen")
         out = run(cmpl + ["smoke.cmpl", "-solver", "scip"], cwd=tdir, capture=True)
@@ -916,6 +918,26 @@ def smoke_test(t, runtime_root, work, scip):
     out = run(cmpl + ["15a_Excel-Ergebnis.cmpl", "-silent"], cwd=tdir, capture=True)
     if "S2 D1 45" not in out or "OPTIMAL" not in out:
         raise BuildError("Test fehlgeschlagen: Loesung steht nicht in der Excel-Datei\n" + out)
+    print("    ok")
+
+
+def smoke_test_shell(t, runtime_root, tdir):
+    """cmpl und pyCmpl im Terminal, das Cmpl Studio oeffnet: die Eingaben kommen hier aus einer Datei."""
+    log("Test: cmpl und pyCmpl im Terminal mit CMPL")
+    (tdir / "shell.py").write_text("import pyCmpl\n"
+                                   "m = pyCmpl.Cmpl('smoke.cmpl')\n"
+                                   "m.solve()\n"
+                                   "print('pyCmpl:', pyCmpl.cmplBinary(), m.solution.value)\n")
+    env = {k: v for k, v in os.environ.items() if k not in ("CMPLHOME", "PYTHONPATH")}
+    cd = "cd /d" if t.is_win else "cd"
+    commands = f'{cd} "{tdir}"\ncmpl smoke.cmpl -solver highs\n"{sys.executable}" shell.py\nexit\n'
+    shell = ["cmd", "/c", str(runtime_root / "bin/cmplShell.bat")] if t.is_win \
+        else ["/bin/bash", str(runtime_root / "bin/cmplShell")]
+    out = subprocess.run(shell, input=commands, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace").stdout
+    m = re.search(r"^pyCmpl: (.*) 11\.0*\s*$", out, re.M)
+    if not re.search(r"Objective value\s+11\b", out) or not m or not Path(m[1]).samefile(runtime_root / "bin" / ("cmpl" + t.exe)):
+        raise BuildError("Test fehlgeschlagen (Terminal mit CMPL):\n" + out)
     print("    ok")
 
 

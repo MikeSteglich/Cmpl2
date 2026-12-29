@@ -40,7 +40,7 @@ Cmpl2/                         Windows / Linux
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
     cmpl.opt                   Solverpfade, relativ zu bin/ (eigene Solver des Nutzers: ~/.cmpl3/solvers)
-    modules.opt solversel.opt cmplstd.cmpl manual
+    modules.opt solversel.opt cmplstd.cmpl manual cmplShell[.bat]
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
                                (Windows: inkl. VC++-Runtime-DLLs)
@@ -57,7 +57,9 @@ cmpl liest und schreibt Excel-Dateien selbst und loest mit `-onServer` (Standard
 
 Die IDE sucht `cmpl` bzw. `cmpl.bat` im Verzeichnis ueber ihrem Programm, also in `Cmpl2/`.
 
-Unter **macOS** liegt die ganze Laufzeit in der App (`Cmpl Studio.app/Contents/Resources/cmpl/`). So funktioniert sie auch nach App Translocation, also wenn sie direkt aus dem Download-Ordner gestartet wird. `Cmpl2/cmpl` ist ein kleiner Wrapper fuer die Kommandozeile. `bin/cmplShell` gibt es nur hier, die IDE oeffnet damit die CmplShell im Terminal. Nach dem Einbetten wird die App neu signiert: ohne weitere Angabe ad hoc, mit `--sign "Developer ID Application: ..."` oder `$CMPL_CODESIGN_IDENTITY` mit einer Identitaet (dann mit Hardened Runtime).
+`bin/cmplShell` (Windows: `bin/cmplShell.bat`) ist auf allen Systemen gleich: Die IDE oeffnet damit ueber „Terminal mit CMPL öffnen“ ein Terminal, in dem `cmpl` und pyCmpl sofort funktionieren. Python gehoert nicht zur Distribution.
+
+Unter **macOS** liegt die ganze Laufzeit in der App (`Cmpl Studio.app/Contents/Resources/cmpl/`). So funktioniert sie auch nach App Translocation, also wenn sie direkt aus dem Download-Ordner gestartet wird. `Cmpl2/cmpl` ist ein kleiner Wrapper fuer die Kommandozeile. Nach dem Einbetten wird die App neu signiert: ohne weitere Angabe ad hoc, mit `--sign "Developer ID Application: ..."` oder `$CMPL_CODESIGN_IDENTITY` mit einer Identitaet (dann mit Hardened Runtime).
 
 ### macOS: Signieren, Notarisieren, `.dmg`
 
