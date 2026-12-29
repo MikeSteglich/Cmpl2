@@ -81,6 +81,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
     ModuleBase::init(ctrl, data, name);
 
     _solverName="HIGHS";
+    _solverPrio=-1;
     _solverBinName = "";
 
     _solverArgs.clear();
@@ -162,7 +163,9 @@ bool Solver::parseOption(int ref, int prio, CmdLineOptList::SingleOption *opt)
         return true;
 
     case OPTION_SOLVER_SOLVERNAME:
-        if (!opt->neg()) {
+        // -solver on the command line goes before %solver in the cmpl header, with the same priority the last one counts, as also in the extension SolverSelect
+        if (!opt->neg() && prio >= _solverPrio) {
+            _solverPrio = prio;
             string solverName = (*opt)[0];
             _solverName=StringStore::upperCase(solverName);
             if (!isImplemented(_solverName))

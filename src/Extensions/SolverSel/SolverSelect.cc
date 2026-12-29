@@ -48,6 +48,7 @@ namespace cmpl
         _configFile = mod->data()->globStrings()->storeInd(SolverSelectMod::defaultConfigFile());
         _configFileLoc = LocationInfo(PositionInfo(POSITION_TYPE_DESCR, "default for solver selection config file"));
 
+        _solverPrio = -1;
         _export = false;
         _exportNl = false;
         _varProdLinear = false;
@@ -94,6 +95,10 @@ namespace cmpl
                 return true;
 
             case OPTION_EXT_EXEC_SOLVERSEL_SOLVERNAME:
+                // with the same priority the last one counts, as also in the solver modules
+                if (prio < _solverPrio)
+                    return true;
+                _solverPrio = prio;
                 _solver.clear();
                 if (!opt->neg() && opt->size() == 1) {
                     _solver = (*opt)[0];

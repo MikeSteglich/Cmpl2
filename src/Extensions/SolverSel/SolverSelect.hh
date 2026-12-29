@@ -85,6 +85,7 @@ namespace cmpl
         LocationInfo _configFileLoc;			///< location of filename for config file
 
         string _solver;                         ///< explicit selected solver / empty: no one
+        int _solverPrio;                        ///< priority of the option with the solver / -1: not specified
         bool _export;                           ///< model is only exported, no solver is used
         bool _exportNl;                         ///< model is exported in nl format
         bool _varProdLinear;                    ///< linearization of products of variables is explicit requested

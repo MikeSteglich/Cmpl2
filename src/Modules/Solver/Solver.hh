@@ -127,6 +127,7 @@ protected:
 
     string _solverModule;
 
+    int _solverPrio;                    ///< priority of the option with the solver name / -1: not specified
     string _solverName;
     map<string,SolverBin> _solverBins;  ///< binaries of all known solvers (names in upper case)
     vector<string> _userFileProblems;   ///< messages about wrong lines in the solver option file of the user
