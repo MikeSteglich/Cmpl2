@@ -69,6 +69,7 @@ namespace cmpl
             FormatExtensionGurobi,              ///< format used by solver GUROBI
             FormatExtensionScip,                ///< format used by solver SCIP
             FormatExtensionHighs,               ///< format used by solver HiGHS
+            FormatExtensionGlpk,                ///< format used by solver GLPK
         };
 
 		/************** command line options **********/

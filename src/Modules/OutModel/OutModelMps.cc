@@ -313,6 +313,8 @@ namespace cmpl
             return FormatExtensionScip;
         else if (name == "highs")
             return FormatExtensionHighs;
+        else if (name == "glpk")
+            return FormatExtensionGlpk;
 
         return FormatExtensionError;
     }
@@ -634,6 +636,11 @@ namespace cmpl
         fs = true;
         for (unsigned long i = 0; i < rowCnt; i++, rhs++, mode++) {
             if (*mode) {
+                LinearModel::Coefficient rhsv(*rhs);
+
+                // GLPK adds the right hand side of the objective as constant term, all other solvers subtract it
+                if (_formatDefault == FormatExtensionGlpk && objRowNr == i + 1)
+                    rhsv.negate();
 
                // handling of non activated obj functions
                if ( (*mode == '+' || *mode == '-' || *mode == 'N') && i!=om->objIdx() ) {
@@ -658,16 +665,16 @@ namespace cmpl
                     if (fs) {
                         fs = false;
                         if (fm)
-                            ostr << ' ' << left << "RHS" << ' ' << rowNames[i] << ' ' << right << rhs->outString(_realFormat.c_str(), mLenVal);
+                            ostr << ' ' << left << "RHS" << ' ' << rowNames[i] << ' ' << right << rhsv.outString(_realFormat.c_str(), mLenVal);
                         else
-                            ostr << "    " << setw(8) << left << "RHS" << "  " << setw(8) << rowNames[i] << "  " << setw(12) << right << rhs->outString(_realFormat.c_str(), mLenVal);
+                            ostr << "    " << setw(8) << left << "RHS" << "  " << setw(8) << rowNames[i] << "  " << setw(12) << right << rhsv.outString(_realFormat.c_str(), mLenVal);
                     }
                     else {
                         fs = true;
                         if (fm)
-                            ostr << ' ' << left << rowNames[i] << ' ' << right << rhs->outString(_realFormat.c_str(), mLenVal) << endl;
+                            ostr << ' ' << left << rowNames[i] << ' ' << right << rhsv.outString(_realFormat.c_str(), mLenVal) << endl;
                         else
-                            ostr <<  "   " << setw(8) << left << rowNames[i] << "  " << setw(12) << right << rhs->outString(_realFormat.c_str(), mLenVal) << endl;
+                            ostr <<  "   " << setw(8) << left << rowNames[i] << "  " << setw(12) << right << rhsv.outString(_realFormat.c_str(), mLenVal) << endl;
                     }
                 }
             }

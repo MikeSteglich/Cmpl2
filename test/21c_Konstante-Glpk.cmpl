@@ -1,0 +1,8 @@
+# Konstante in der Zielfunktion mit GLPK: Zielwert 13
+var:
+    x: real[0..10];
+obj:
+    f: x + 5 -> max;
+con:
+    c1: x <= 8;
+    c2: x >= 1;

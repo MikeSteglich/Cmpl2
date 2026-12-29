@@ -116,7 +116,7 @@ void SolverGlpk::run()
         setBinFullName();
 
         PROTO_OUTL("SolverGlpk: writing instance file " << moduleName());
-        writeInstanceFile("");
+        writeInstanceFile("-mps-format!!! glpk ");
 
         PROTO_OUTL("SolverGlpk: solving instance" << moduleName());
 
