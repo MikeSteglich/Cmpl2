@@ -1,4 +1,4 @@
-# cmpl on Windows with umlauts in the paths of the temporary folder, the model or cmpl itself
+# cmpl on Windows with umlauts in the paths of the temporary folder (HiGHS, SCIP, CBC, GLPK, Gurobi), of the model or in its name
 name: Umlauts on Windows
 on:
   push:

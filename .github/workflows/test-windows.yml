@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: new, ref: fecddbd818b8f9a8ebb1fc245ae7b0e9c829e8ed}
+          - {name: new, ref: '${{ github.sha }}'}
           - {name: before, ref: 6ef5ea8a4d924252d34c8927a21bedf1d0bf584b}
     defaults:
       run:

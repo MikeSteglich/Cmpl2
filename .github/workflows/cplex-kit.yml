@@ -23,7 +23,7 @@ jobs:
           path: ci
       - uses: actions/checkout@v4
         with:
-          ref: DevCmpl3
+          ref: ${{ github.sha }}
           fetch-depth: 0
           path: Cmpl2
       - name: Syntax of the script
@@ -62,7 +62,7 @@ jobs:
             Write-Output $t
             Write-Output ("::notice title=result $($d.Length)::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))
             # a few cases are only for CPLEX
-            if (-not ("$all" -match '(\d+) von \d+ Tests bestanden') -or [int]$Matches[1] -lt 130) { $bad++ }
+            if (-not ("$all" -match '(\d+) von \d+ Tests bestanden') -or [int]$Matches[1] -lt 145) { $bad++ }
           }
           if ($bad) { Write-Output "::error title=count::too few passed in $bad folders"; exit 1 }
       - name: Without CPLEX the script stops

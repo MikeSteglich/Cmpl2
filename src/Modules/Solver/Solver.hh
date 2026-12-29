@@ -158,9 +158,17 @@ protected:
     string _solverThreadsArg;           ///< argument of option -solver-threads / empty: option not specified
     LocationInfo _solverThreadsLoc;     ///< location of option -solver-threads
 
-    string _solverDir;                  ///< Windows: directory in which the solver is started, empty for the current one
+    string _solverDir;                  ///< Windows: directory in which the solver is started, empty for the current one (see solverFileName)
     vector<string> _solverArgs;         ///< arguments for the program of the solver, which is started without a shell
     bool _solverStdErr;                 ///< read also the error output of the solver
+
+    /**
+     * @brief name of a temporary file for the solver, for solvers which under Windows cannot open files if the path contains
+     *        other characters than ASCII: then only the name, and the solver is started in the directory of the file
+     * @param path      path of the file
+     * @return          name for the solver, always the path if it contains only ASCII characters and under other systems
+     */
+    string solverFileName(const string& path);
 
     /**
      * @brief adds an option specified by the user to the arguments for the solver

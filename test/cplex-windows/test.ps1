@@ -124,6 +124,19 @@ foreach ($c in $cases) {
     }
 }
 Write-Progress -Activity 'CMPL mit CPLEX' -Completed
+if ($Cplex) {
+    # wie CMPL ohne kurzen Pfad: CPLEX startet im Ordner mit Umlaut und bekommt nur die Dateinamen
+    $n++
+    $d = Join-Path $work ('direkt ' + [char]0xFC)
+    [void](New-Item -ItemType Directory -Force -Path $d)
+    [IO.File]::WriteAllText((Join-Path $d 'i.lp'), "Maximize`r`n obj: x`r`nSubject To`r`n c: 2 x <= 7`r`nEnd`r`n")
+    [IO.File]::WriteAllText((Join-Path $d 'i.cmd'), "read i.lp`r`noptimize`r`nwrite i.sol`r`n")
+    $r = Start-Program $Cplex '-f i.cmd' $d @{} 60
+    if (-not (Test-Path -LiteralPath (Join-Path $d 'i.sol'))) {
+        $failed++
+        [void]$details.Add('### CPLEX im Ordner mit Umlaut, ohne CMPL'); [void]$details.Add("  Exit-Code $($r.Code), Ausgabe:"); [void]$details.Add($r.Text.Trim())
+    }
+}
 $sum = "$($n - $failed) von $n Tests bestanden, $failed abweichend ($([int]$watch.Elapsed.TotalSeconds) Sekunden)"
 Out $sum; Out ''
 foreach ($d in $details) { Out $d }

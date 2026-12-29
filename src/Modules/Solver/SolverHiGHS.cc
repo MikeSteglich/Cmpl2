@@ -158,20 +158,6 @@ void SolverHiGHS::checkSolverOutput(const string& line)
 }
 
 /**
- * @brief name of a temporary file for HiGHS
- * @param path      path of the file
- * @return          under Windows only the name if the path contains other characters than ASCII, otherwise the path
- */
-static string highsFileName(const string& path) {
-#if defined(_WIN32) || defined(WIN32)
-    for (char c : path)
-        if ((unsigned char) c > 126)
-            return path.substr(path.find_last_of("/\\") + 1);
-#endif
-    return path;
-}
-
-/**
  * @brief writes the Highs option file
  */
 void SolverHiGHS::writeOptFile(){
@@ -188,7 +174,7 @@ void SolverHiGHS::writeOptFile(){
     try {
         ofstream  optFile( _instanceCmdName.c_str() ) ;
 
-        optFile << "solution_file = \"" << highsFileName(_instanceSolName) <<"\"" << endl;
+        optFile << "solution_file = \"" << solverFileName(_instanceSolName) <<"\"" << endl;
         optFile << "write_solution_style = 2 " << endl;
         optFile << "write_solution_to_file = True " << endl;
         optFile << "threads = " << threads << endl;
@@ -212,14 +198,9 @@ void SolverHiGHS::writeOptFile(){
   * @brief generates the the solver specific command line for the solver
   */
 void SolverHiGHS::generateCmdLine() {
-    // HiGHS for Windows cannot open files if the path contains other characters than ASCII, but it can be started in their directory
-#if defined(_WIN32) || defined(WIN32)
-    if (highsFileName(_instanceFileName) != _instanceFileName)
-        _solverDir = _instanceFileName.substr(0, _instanceFileName.find_last_of("/\\"));
-#endif
     writeOptFile();
 
-    _solverArgs = { "--options_file", highsFileName(_instanceCmdName), highsFileName(_instanceFileName) };
+    _solverArgs = { "--options_file", solverFileName(_instanceCmdName), solverFileName(_instanceFileName) };
     _solverStdErr = false;
 }
 
