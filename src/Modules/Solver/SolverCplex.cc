@@ -318,6 +318,12 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
         quadCon = sol->quadraticConstraints(om, lm);
     }
 
+    // the right hand side of free rows (further objective functions) is -DBL_MAX for Cplex, their activity cannot be calculated from the slack
+    for (unsigned long i=0; !lm && i<sol->nrOfConstraints(); i++) {
+        if (sol->modelConstraint(i)->type()=="N")
+            lm = om->getRowModel(true);
+    }
+
     try {
 
         ifstream  solFile( _instanceSolName, ifstream::binary) ;
@@ -531,10 +537,7 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                     if (slack>0) {
                         activity=solElem.upperBound()-slack;
                     } else if (slack<0) {
-                        if (solElem.type()=="N")
-                            activity=slack * -1;
-                        else
-                            activity=solElem.lowerBound()+slack * -1;
+                        activity=solElem.lowerBound()+slack * -1;
                     } else {
                         if (solElem.upperBound()!=inf) {
                             activity=solElem.upperBound();
@@ -557,8 +560,10 @@ void SolverCplex::readSolFile(Solution* sol,  OptModel* om) {
                         solElem.setMarginal(marginal);
                     }
 
-                    if (lm)
-                        conElems[conIdx]=solElem;
+                    if (lm) {
+                        if (solElem.type()!="N")
+                            conElems[conIdx]=solElem;       // free rows are calculated by completeConstraints
+                    }
                     else
                         solution->setConstraint(solElem);
                     conIdx++;
