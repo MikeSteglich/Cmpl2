@@ -26,6 +26,13 @@ jobs:
           ref: DevCmpl3
           fetch-depth: 0
           path: Cmpl2
+      - name: Syntax of the script
+        shell: powershell
+        run: |
+          $err = $null; $tok = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path ci\test\cplex-windows\test.ps1).Path, [ref]$tok, [ref]$err)
+          foreach ($e in $err) { Write-Output "::error title=syntax::$($e.Extent.StartLineNumber): $($e.Message)" }
+          if ($err) { exit 1 }
       - uses: msys2/setup-msys2@v2
         id: msys2
         with:
@@ -46,7 +53,8 @@ jobs:
         shell: powershell
         run: |
           Copy-Item kit "try Ä ö" -Recurse
-          & "try Ä ö\test.ps1" -Solver highs -NoAsk
+          try { & "try Ä ö\test.ps1" -Solver highs -NoAsk } catch {
+            Write-Output ("::error title=script::" + ("$_ " + $_.InvocationInfo.PositionMessage + $_.ScriptStackTrace).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')); exit 1 }
           Get-Content "try Ä ö\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 200
           $t = (Get-Content "try Ä ö\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 150) -join "`n"
           Write-Output ("::notice title=result::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))
