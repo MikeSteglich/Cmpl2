@@ -1,0 +1,39 @@
+#!/bin/bash
+# Test which solver is used, if it is specified in the cmpl header and on the command line (Linux, macOS)
+# usage: ./test-solverprio [cmpl]          the solvers are only dummies, nothing is solved
+
+CMPL=$(realpath "${1:-../bin/cmpl}")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/cmpl-test-XXXXXX") || exit 1
+export CMPL_SOLVERS="$WORK/solvers"
+printf '#!/bin/sh\nexit 1\n' > "$WORK/dummy"
+chmod +x "$WORK/dummy"
+for s in HIGHS SCIP CBC GLPK; do echo "$s $WORK/dummy"; done > "$WORK/solvers"
+cd "$WORK" || exit 1
+ERG=0
+
+check() {   # expected solvers, header line, objective, further arguments
+	printf '%s\nvar: x: integer[0..5]; y: real[0..5];\nobj: %s->max;\ncon: 2*x+y<=7;\n' "$2" "$3" > m.cmpl
+	OUT=$("$CMPL" m.cmpl "${@:4}" 2>&1)
+	USED=$(sed -n 's/.*Solving instance using \([A-Z]*\).*/\1/p' <<< "$OUT" | tr '\n' ' ')
+	if [ "$USED" = "$1 " ] && ! grep -q "is not supported" <<< "$OUT"; then echo "'$2' ${*:4} : OK"
+	else echo "'$2' ${*:4} : $USED instead of $1"; ERG=1; fi
+}
+
+check HIGHS "" x
+check CBC "%solver cbc" x
+check CBC "%arg -solver cbc" x
+check GLPK "" x -solver glpk
+check GLPK "%solver cbc" x -solver glpk
+check GLPK "%arg -solver cbc" x -solver glpk
+check HIGHS "%solver cbc" x -solver highs
+check GLPK "%solver nosolver" x -solver glpk
+# quadratic and nonlinear objective: SCIP is selected if no solver is specified
+check SCIP "" "x*y"
+check SCIP "" "x*y" -no-solver
+check SCIP "" "sin(y)"
+check CBC "%solver cbc" "x*y"
+check SCIP "%solver cbc" "x*y" -solver scip
+check HIGHS "%solver scip" "x*y" -solver highs
+
+cd / ; rm -r "$WORK"
+exit $ERG
