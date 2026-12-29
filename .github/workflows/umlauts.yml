@@ -1,0 +1,75 @@
+# cmpl on Windows with umlauts in the paths of the temporary folder, the model or cmpl itself
+name: Umlauts on Windows
+on:
+  push:
+    branches: ['claude/project-thread-pj0twb']
+    paths: ['.github/workflows/umlauts.yml']
+permissions:
+  contents: read
+jobs:
+  umlauts:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: DevCmpl3
+          fetch-depth: 0
+          path: Cmpl2
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make make
+          path-type: inherit
+      - name: Build
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          msys=$(cygpath -u "$MSYS2_LOCATION")
+          export PATH="$msys/ucrt64/bin:$PATH:$msys/usr/bin"
+          python Cmpl2/dist/buildDist.py --no-ide --no-archive
+          cp -r Cmpl2/dist/build/*/Cmpl2 stage
+      - name: Try
+        shell: python
+        run: |
+          import os, subprocess, shutil, ctypes
+          root = os.getcwd(); u = 'M\u00fcller'
+          model = 'var: x: integer[0..5]; obj: x -> max; con: 2*x <= 7;\n'
+          model = 'variables:\n x: integer[0..5];\nobjectives:\n x -> max;\nconstraints:\n 2*x <= 7;\n'
+          for d in ('plain', u, 'tmp', 'tmp ' + u): os.makedirs(d, exist_ok=True)
+          for d in ('plain', u): open(os.path.join(d, 'm.cmpl'), 'w').write(model)
+          open('plain/' + u + '.cmpl', 'w', encoding='utf-8').write(model)
+          shutil.copytree('stage', 'stage ' + u)
+          res = ['ANSI code page %d' % ctypes.windll.kernel32.GetACP()]
+          def run(what, stage, cwd, tmp, file='m.cmpl', solver='highs'):
+              env = dict(os.environ, TMP=os.path.join(root, tmp), TEMP=os.path.join(root, tmp))
+              for k in ('CMPLHOME', 'CMPL_SOLVERS'): env.pop(k, None)
+              try:
+                  p = subprocess.run([os.path.join(root, stage, 'bin', 'cmpl.exe'), file, '-solver', solver, '-solution', 'ascii.sol'], cwd=os.path.join(root, cwd), env=env,
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+                  out = p.stdout.decode('cp1252', 'replace').strip().splitlines()
+                  bad = [l for l in out if 'error' in l.lower() or 'cannot' in l.lower() or 'unable' in l.lower()]
+                  res.append('%s, %s: exit %s %s' % (what, solver, p.returncode, ' | '.join(bad or out[-3:])[:700]))
+              except Exception as e: res.append('%s, %s: %r' % (what, solver, e))
+          for s in ('highs', 'scip'):
+              run('nothing', 'stage', 'plain', 'tmp', solver=s)
+              run('temporary folder', 'stage', 'plain', 'tmp ' + u, solver=s)
+              run('folder of the model', 'stage', u, 'tmp', solver=s)
+              run('name of the model', 'stage', 'plain', 'tmp', u + '.cmpl', solver=s)
+              run('folder of cmpl', 'stage ' + u, 'plain', 'tmp', solver=s)
+          # the solver alone, with an instance file in a folder with an umlaut
+          lp = 'Maximize\n obj: x\nSubject To\n c: 2 x <= 7\nBounds\n x <= 5\nGeneral\n x\nEnd\n'
+          open(os.path.join(u, 'i.lp'), 'w').write(lp)
+          h = os.path.join(root, 'stage', 'Thirdparty', 'Highs', 'highs.exe')
+          for enc in ('cp1252', 'utf-8'):
+              open('plain/o.txt', 'wb').write(('solution_file = "%s"\nwrite_solution_to_file = True\n' % os.path.join(root, u, enc + '.sol')).encode(enc))
+              p = subprocess.run([h, '--options_file', 'plain/o.txt', os.path.join(root, u, 'i.lp')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+              res.append('highs alone, options in %s: exit %s, files %s, %s' % (enc, p.returncode, os.listdir(u), ' | '.join(p.stdout.decode('cp1252', 'replace').splitlines()[-4:])[:400]))
+          t = '\n'.join(res)
+          print(t.encode('ascii', 'replace').decode())
+          t = t.replace('%', '%25').replace('\r', '').replace('\n', '%0A').encode('ascii', 'backslashreplace').decode()
+          print('::notice title=result::' + t)
