@@ -1,0 +1,14 @@
+// test for quadratic objective and quadratic constraints (MPS export: QMATRIX with factor 1/2, QCMATRIX without)
+
+var:
+	x: real[0..10];
+	y: real[0..10];
+	i: integer[0..10];
+	z: integer[0..10];		// only used in products
+obj:
+	f: 0.5*x^2 + 1.5*y^2 + x*y + i^2 - 4*x -> min;
+con:
+	c1: x^2 + y^2 <= 8;
+	c2: i^2 + 2*i*z + z^2 <= 12;
+	c3: 0.5*x^2 + 0.25*x*y + 0.75*x*y + 3*x <= 100;
+	c4: x + y + i >= 1;

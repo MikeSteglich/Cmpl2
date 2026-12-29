@@ -1,0 +1,12 @@
+﻿CPLEX-Test für CMPL
+
+1. ZIP entpacken (Rechtsklick, "Alle extrahieren").
+2. "CPLEX-Test starten.bat" doppelklicken.
+   Falls Windows warnt: "Weitere Informationen", dann "Trotzdem ausführen".
+3. Der Test sucht cplex.exe und fragt nach dem Pfad, wenn er sie nicht findet.
+4. Danach liegt hier die Datei Ergebnis.txt. Bitte im Projekt hochladen.
+
+Der Test dauert wenige Minuten, braucht keine Administratorrechte und ändert keine
+Einstellungen. Alles Geschriebene liegt in diesem Ordner, der danach gelöscht werden kann.
+Ergebnis.txt enthält die Version von Windows und CPLEX, den Pfad von cplex.exe (ohne den
+Namen des Benutzers) und bei Abweichungen die Ausgabe von CMPL und CPLEX.

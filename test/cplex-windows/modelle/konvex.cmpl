@@ -1,0 +1,3 @@
+var: x: real[0..10]; y: real[0..10];
+obj: f: x + y + 3 -> max;
+con: c1: x^2 + y^2 <= 8; c2: x <= 9;

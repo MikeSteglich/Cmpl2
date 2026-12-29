@@ -1,0 +1,20 @@
+# The objectives are defined between and after constraints.
+# The rows of the solver must be assigned to the right constraints, although the used objective is not the first row.
+
+variables:
+	x, y: real[0..];
+
+constraints:
+	r1: x + 2*y <= 8;
+
+objectives:
+	o: 2*x + y -> max;
+
+constraints:
+	r2: x + y <= 5;
+
+objectives:
+	p: x + 3*y -> max;
+
+constraints:
+	r3: 3*x + y <= 12;

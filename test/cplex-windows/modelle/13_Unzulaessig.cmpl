@@ -1,0 +1,10 @@
+# infeasible integer model, HiGHS detects this already in the presolve
+# (the objective value in the solution file of HiGHS is then "inf")
+
+var:
+	x: integer[0..5];
+	y: integer[0..5];
+obj:
+	z: x + y -> max;
+con:
+	a: x + y >= 11;

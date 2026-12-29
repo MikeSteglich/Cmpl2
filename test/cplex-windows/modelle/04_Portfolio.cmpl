@@ -1,0 +1,29 @@
+# Portfolioplanung nach Markowitz
+#
+# Gesucht ist die Aufteilung eines Budgets auf vier Anlagen, die eine
+# Mindestrendite mit moeglichst geringem Risiko (Varianz) erreicht.
+# Das Modell ist quadratisch.
+#
+# Die Renditen stehen in Prozent. Mit Werten wie 0.03 waere die Varianz so
+# klein, dass die Rechengenauigkeit des Solvers das Ergebnis sichtbar
+# verfaelscht.
+
+parameters:
+    A := set("Anleihen", "Aktien", "Immobilien", "Rohstoffe");
+    mu[A] := (3, 9, 6, 7);            # erwartete Renditen in %
+    cov[A,A] := (( 10,   5,   4,   0),
+                 (  5, 400, 100,  60),
+                 (  4, 100, 150,  20),
+                 (  0,  60,  20, 300));   # Kovarianzen in %^2
+    Mindestrendite := 6;             # in %
+    Hoechstanteil  := 0.5;
+
+variables:
+    x[A]: real[0..Hoechstanteil];     # Anteile am Budget
+
+objectives:
+    Varianz: sum{ i in A, j in A : cov[i,j] * x[i] * x[j] } -> min;
+
+constraints:
+    Budget:  sum{ i in A : x[i] } = 1;
+    Rendite: sum{ i in A : mu[i] * x[i] } >= Mindestrendite;

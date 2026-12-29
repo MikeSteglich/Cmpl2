@@ -1,0 +1,4 @@
+var: x,y: integer[0..6]; b,c: binary;
+obj: f: -1*x+(4)*y+(0)*b+(4)*c+2 -> max;
+con:
+ 1*x + 1*y <> 6;

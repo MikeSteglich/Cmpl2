@@ -1,0 +1,13 @@
+# Reads its data from an Excel file and writes the solution to it
+
+%xlsdata
+
+var:
+    { i in S, j in D: x[i,j]: real[0..]; }
+
+obj:
+    costs: sum{ i in S, j in D: c[i,j] * x[i,j] } -> min;
+
+con:
+    { i in S: supply[i]: sum{ j in D: x[i,j] } <= a[i]; }
+    { j in D: demand[j]: sum{ i in S: x[i,j] } = b[j]; }

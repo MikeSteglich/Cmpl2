@@ -1,0 +1,64 @@
+# Folder to test cmpl with CPLEX on a Windows PC without further programs (test/cplex-windows).
+# CPLEX itself isn't available here, the script is tried with HiGHS.
+name: CPLEX test folder for Windows
+
+on:
+  push:
+    branches: ['claude/project-thread-pj0twb']
+    paths: ['.github/workflows/cplex-kit.yml', 'test/cplex-windows/**']
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+      - uses: actions/checkout@v4
+        with:
+          ref: DevCmpl3
+          fetch-depth: 0
+          path: Cmpl2
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make make
+          path-type: inherit
+      - name: Build
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          msys=$(cygpath -u "$MSYS2_LOCATION")
+          export PATH="$msys/ucrt64/bin:$PATH:$msys/usr/bin"
+          cp -r ci/test/cplex-windows kit; rm kit/.gitattributes
+          python Cmpl2/dist/buildDist.py --core --no-archive
+          cp -r Cmpl2/dist/build/*/cmpl-core kit/cmpl
+          ls -R kit/cmpl | head -40; du -sh kit
+      - name: Try the script with HiGHS
+        shell: powershell
+        run: |
+          Copy-Item kit "try Ä ö" -Recurse
+          & "try Ä ö\test.ps1" -Solver highs -NoAsk
+          Get-Content "try Ä ö\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 200
+          $t = (Get-Content "try Ä ö\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 150) -join "`n"
+          Write-Output ("::notice title=result::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))
+      - name: Without CPLEX the script stops
+        shell: powershell
+        run: |
+          try { & kit\test.ps1 -NoAsk; throw 'no error' } catch { if ("$_" -notmatch 'nicht gefunden') { throw } }
+          if (Test-Path kit\arbeit) { throw 'folder left' }
+      - uses: actions/upload-artifact@v4
+        id: up
+        with:
+          name: CPLEX-Test-Windows
+          path: kit
+          retention-days: 30
+      - run: echo "::notice title=link::${{ steps.up.outputs.artifact-url }}"

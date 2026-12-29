@@ -1,0 +1,4 @@
+var: x,y: integer[0..6]; b,c: binary;
+obj: f: 4*x+(-4)*y+(-2)*b+(0)*c+2 -> max;
+con:
+ (2*x + 1*y <> 9) || ((2*x + 1*y > 10) && (3*x + 1*y = 3));
