@@ -154,10 +154,10 @@ Assignments can only be used as statements, but not as part of other expressions
 
 ## Comparison operators
 
-- `u = v`: Equal to
+- `u = v`: Equal to. Two sets are equal if they contain the same elements.
 - `u >= v`: Greater than or equal to
 - `u <= v`: Less than or equal to
-- `u <> v`: Unequal
+- `u <> v`: Unequal, also for sets
 - `u > v`: Greater than
 - `u < v`: Less than
 - `u == v`: Total equality. The full operands are checked (not the elements of arrays), result is scalar `bin`.

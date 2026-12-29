@@ -33,6 +33,8 @@ con:
     // definition of the constraints
 ```
 
+A model can contain several objective functions. The first one is used, unless the option [`-obj <name>`](12-command-line.md#solver) selects another one.
+
 A typical LP problem is the production mix problem. The aim is to find an optimal quantity for the products, depending on given capacities. The objective function is defined by the profit contributions per unit `c` and the variable quantity of the products `x`. The constraints consist of the use of the capacities and the ranges for the decision variables. The use of the capacities is given by the product of the coefficient matrix `A` and the vector of the decision variables `x` and restricted by the vector of the available capacities `b`.
 
 A simple example

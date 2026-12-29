@@ -1,6 +1,6 @@
 # CMPL 3 manual
 
-**Draft.** The chapter on the CMPL server is still missing, and the JSON formats in chapter 15 describe a planned change.
+**Draft.**
 
 ## The language
 

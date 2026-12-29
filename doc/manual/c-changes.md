@@ -3,7 +3,8 @@
 ## New in CMPL 3
 
 - **Quadratic and nonlinear models:** Models can contain powers, quotients and mathematical functions of decision variables. SCIP is selected automatically for these models. See [Quadratic and nonlinear models](08-nonlinear.md).
-- **Set operations:** The intersection `*` and the difference `-` are available for sets.
+- **Set operations:** The intersection `*` and the difference `-` are available for sets. `=` and `==` compare sets by their elements.
+- **Several objective functions:** `-obj` selects the objective function also when the model is solved, not only for the export.
 - **CmplData:** The entries no longer have to start with `%`. Files with `%` can still be used. The same applies to `%` and `@` in CmplXlsData.
 - **Excel:** CMPL reads and writes Excel files itself, on all operating systems. Microsoft Excel and Python are not required.
 - **Solvers:** Own solvers are named in the file `~/.cmpl3/solvers`, see [Using your own solvers](13-solvers.md#using-your-own-solvers). The file `cmpl.opt` in the CMPL folder no longer has to be changed. Gurobi is started without Python.
