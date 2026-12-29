@@ -52,11 +52,12 @@ jobs:
       - name: Try the script with HiGHS
         shell: powershell
         run: |
-          Copy-Item kit "try Ä ö" -Recurse
-          try { & "try Ä ö\test.ps1" -Solver highs -NoAsk } catch {
+          $d = "try " + [char]0xC4 + " " + [char]0xF6       # umlauts in the script itself would be read wrongly
+          Copy-Item kit "$d" -Recurse
+          try { & "$d\test.ps1" -Solver highs -NoAsk } catch {
             Write-Output ("::error title=script::" + ("$_ " + $_.InvocationInfo.PositionMessage + $_.ScriptStackTrace).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')); exit 1 }
-          Get-Content "try Ä ö\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 200
-          $t = (Get-Content "try Ä ö\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 150) -join "`n"
+          Get-Content "$d\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 200
+          $t = (Get-Content "$d\Ergebnis.txt" -Encoding UTF8 | Select-Object -First 150) -join "`n"
           Write-Output ("::notice title=result::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))
       - name: Without CPLEX the script stops
         shell: powershell
