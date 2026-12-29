@@ -1170,8 +1170,12 @@ namespace cmpl
                     }
                 }
 
-                if (nt)
+                if (nt) {
+                    // only index values are left, if all sets have been replaced by their single element
+                    if (_indexTuple)
+                        nt.t = TP_ITUPLE;
                     _pat.moveFrom(nt, true);
+                }
             }
             else {
                 // <code>_pat</code> can only be a rank 1 index tuple
