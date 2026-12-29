@@ -1,0 +1,61 @@
+# Schnittmenge (*) und Differenz (-) von Mengen
+par:
+    a := set(1, 3, 5, 7);
+    b := set("x", 3, [1,2]);
+    m := set([1..3, 1..3]);
+    s := set("a", "b", "c");
+
+    echo("Zahlen");
+    echo(a * set(3, 4, 5));
+    echo(a - set(3, 4, 5));
+    echo(10(-3)1 - set(4));
+    echo(set(1..10) * 2(2)20);
+
+    echo("Zeichenketten");
+    echo(s - set("b"));
+    echo(s * set("c", "z"));
+
+    echo("Intervalle");
+    echo((1..5) * (3..9));
+    echo(1..5 - 3..9);
+    echo(1..5 - 2..3);
+    echo(1.. - ..5);
+
+    echo("Leere Mengen");
+    echo(a - set());
+    echo(set() - a);
+    echo(a * set());
+    echo(a - a);
+    echo(len((1..2) * (5..9)));
+
+    echo("Tupel");
+    echo(m - [2,2]);
+    echo(m * [1..2, 2..5]);
+    echo(m * [1,*]);
+    echo(m - [*,2..3]);
+    echo(m * []);
+    echo(m - []);
+    echo(a * m);
+
+    echo("Tupel verschiedener Laenge");
+    echo(a * b);
+    echo(b - a);
+    echo(b * [*]);
+    echo(b * [*,*]);
+    # der erste Vergleich mit [*,2..3] war vom Zufall abhaengig
+    echo(set([1,3], [2,1], [3,"b"], ["a"]) * [*,2..3]);
+    # diese Menge konnte nicht ausgegeben werden
+    echo(set([3], [5], [5,1,0], [5,1,1]) - set(3));
+
+    echo("Zuweisung");
+    t := set(1..5);
+    t -= set(2);
+    echo(t);
+    t *= set(2, 3, 4);
+    echo(t);
+
+    echo("Iteration und Index");
+    {i in set(1..6) * 2(2)6 - set(4): echo(i);}
+    echo(sum{i in set(1..4) - set(2): i});
+    y[set(1..4) - set(2)] := (7, 8, 9);
+    echo(y[3]);

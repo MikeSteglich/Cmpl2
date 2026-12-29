@@ -1076,9 +1076,7 @@ namespace cmpl
         }
         else if ((a1->isSet() || a1->isTuple() || a1->isInterval()) && (a2->isSet() || a2->isTuple() || a2->isInterval())) {
             // "-" is used for set difference
-            //TODO: set difference
-            ctx->valueError("set difference is not implemented yet", *a1, se);
-            res->set(TP_SET_EMPTY);
+            SetUtil::subtractSet(ctx, res, se, a1, a2);
         }
         else {
             CmplVal n1, n2;
@@ -1212,9 +1210,7 @@ namespace cmpl
                     return;
             }
 
-            //TODO: set intersection
-            ctx->valueError("set intersection is not implemented yet", *a1, se);
-            res->set(TP_SET_EMPTY);
+            SetUtil::intersectSet(ctx, res, se, a1, a2);
         }
         else {
             CmplVal n1, n2;
