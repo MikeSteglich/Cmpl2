@@ -1,45 +1,54 @@
 # Quadratic assignment problem
 
-Assignment problems are special types of linear programming problems which assign assignees to tasks or locations. The goal of this quadratic assignment problem is to find the cheapest assignments of `n` machines to `n` locations. The transport costs are influenced by
+Assignment problems are special types of linear programming problems which assign assignees to tasks or locations. The goal of this quadratic assignment problem is to find the cheapest assignments of $n$ machines to $n$ locations. The transport costs are influenced by
 
-- the distance $d_{\mathit{jk}}$between location `j` and location `k` and
-- the quantity $t_{\mathit{hi}}$ between machine `h` and machine `i`, which is to be transported.
+- the distance $d_{\mathit{jk}}$ between location $j$ and location $k$ and
+- the quantity $t_{\mathit{hi}}$ between machine $h$ and machine $i$, which is to be transported.
 
-The assignment of a machine `h` to a location `j` can be formulated with the Boolean variables
+The assignment of a machine $h$ to a location $j$ can be formulated with the Boolean variables
 
 $$
-x_{\mathit{hj}} = \left\{ \begin{array}{ll} 1 & {,\text{if machine}h\text{is assigned to location}j} \\ 0 & {,\text{if not}} \end{array} \right\}
+x_{hj} = \begin{cases} 1, & \text{if machine } h \text{ is assigned to location } j \\ 0, & \text{if not} \end{cases}
 $$
 
 The general model can be formulated as follows:
 
 $$
-\begin{array}{l} {{\sum\limits_{h = 1}^{n}{\sum\limits_{{i = 1}i\neq h}^{n}{\sum\limits_{j = 1}^{n}{\sum\limits_{{k = 1}k\neq j}^{n}{t_{\mathit{hi}}\cdot d_{\mathit{jk}}\cdot x_{\mathit{hj}}\cdot x_{\mathit{ik}}}}}}}\rightarrow\mathit{\min}!} \\ {s.t.} \\ {{{\sum\limits_{j = 1}^{n}x_{\mathit{hj}}} = 1};{h = 1}(1)n} \\ {{{\sum\limits_{h = 1}^{n}x_{\mathit{hj}}} = 1};{j = 1}(1)n} \\ {x_{\mathit{hj}}\in\left\{ 0,1 \right\};{h = 1}(1)n,{j = 1}(1)n} \end{array}
+\begin{aligned}
+\sum_{h=1}^{n} \sum_{\substack{i=1 \\ i \neq h}}^{n} \sum_{j=1}^{n} \sum_{\substack{k=1 \\ k \neq j}}^{n} t_{hi} \cdot d_{jk} \cdot x_{hj} \cdot x_{ik} &\rightarrow \min! \\
+\text{s.t.} \qquad \sum_{j=1}^{n} x_{hj} &= 1; \quad h = 1(1)n \\
+\sum_{h=1}^{n} x_{hj} &= 1; \quad j = 1(1)n \\
+x_{hj} &\in \{0,1\}; \quad h = 1(1)n,\; j = 1(1)n
+\end{aligned}
 $$
 
-Because of the product $x_{\mathit{hj}}\cdot x_{\mathit{ik}}$in the objective function the model is quadratic programming problem (QP). If the solver called does not support QP (CBC, GLPK), then the products of these variables are equivalently transformation into a set of inequations by CMPL. If the solver supports quadratic optimisation (Cplex, Gurobi, Scip), then the linearisation is switched off automatically and the QP algorithm is used.
+Because of the product $x_{\mathit{hj}}\cdot x_{\mathit{ik}}$ in the objective function, this is a quadratic model. CMPL therefore uses SCIP. If the selected solver does not support quadratic models (HiGHS, CBC, GLPK), CMPL transforms the products into an equivalent set of linear constraints.
 
-Consider the following case: There are 5 machines and 5 locations in the given factory. The quantities of goods which are to be transported between the machines are indicated in the figure below.
+Consider the following case: There are 5 machines and 5 locations in the given factory. The quantities of goods which are to be transported between the machines are given in the following table. Pairs of machines that are not listed do not exchange goods.
 
-As shown in the picture below the machines are not fully connected. Therefore it makes sense to formulate the objective function with a sum over a 2-tuple set with the name edges for the valid combinations between the machines.
+| Machines | 1–2 | 1–3 | 1–5 | 2–3 | 3–4 | 3–5 | 4–5 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Quantity | 10 | 3 | 20 | 15 | 5 | 20 | 35 |
+
+Therefore it makes sense to formulate the objective function with a sum over a 2-tuple set with the name `edges` for the valid combinations between the machines.
 
 $$
-\sum\limits_{{({h,i})}\in\mathit{edges}}^{n}{\sum\limits_{j = 1}^{n}{\sum\limits_{{k = 1}k\neq j}^{n}{t_{\mathit{hi}}\cdot d_{\mathit{jk}}\cdot x_{\mathit{hj}}\cdot x_{\mathit{ik}}\rightarrow\mathit{\min}!}}}
+\sum_{(h,i) \in edges} \sum_{j=1}^{n} \sum_{\substack{k=1 \\ k \neq j}}^{n} t_{hi} \cdot d_{jk} \cdot x_{hj} \cdot x_{ik} \rightarrow \min!
 $$
 
 The distances between the locations are given in the following table:
 
 | from/to | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| 1 | M | 1 | 2 | 3 | 4 |
-| 2 | 2 | M | 1 | 2 | 3 |
-| 3 | 3 | 1 | M | 1 | 2 |
-| 4 | 2 | 3 | 1 | M | 1 |
-| 5 | 5 | 3 | 2 | 1 | M |
+| 1 | – | 1 | 2 | 3 | 4 |
+| 2 | 2 | – | 1 | 2 | 3 |
+| 3 | 3 | 1 | – | 1 | 2 |
+| 4 | 2 | 3 | 1 | – | 1 |
+| 5 | 5 | 3 | 1 | 1 | – |
 
 The CMPL model `quadratic-assignment.cmpl` can be formulated as follows:
 
-```cmpl
+```cmpl file=quadratic-assignment.cmpl objective=134
 %display nonZeros
 
 par:
@@ -66,76 +75,15 @@ con:
     machine { j in 1..n: sum{  h in 1..n: x[h,j] } = 1; }
 ```
 
-If this problem CMPL was run with HiGHS
+The command
 
 ```text
-Cmpl quadratic-assignment.cmpl
+cmpl quadratic-assignment.cmpl
 ```
 
-then the following solution are found.
+solves the problem with SCIP:
 
-```text
----------------------------------------------------------------------------------------------------------
-Problem              quadratic-assignment.cmpl
-Nr. of variables     165
-Nr. of constraints   430
-Objective name       costs
-Solver name          HIGHS
-Display variables    nonzero variables (all)
-Display constraints  nonzero constraints (all)
----------------------------------------------------------------------------------------------------------
-
-Objective status     INTEGER OPTIMAL
-Objective value      134 (min!)
-
-Variables
-Name                 Type            Activity         Lower bound         Upper bound            Marginal
----------------------------------------------------------------------------------------------------------
-x[1,4]                  B                   1                   0                   1                   -
-x[2,1]                  B                   1                   0                   1                   -
-x[3,2]                  B                   1                   0                   1                   -
-x[4,5]                  B                   1                   0                   1                   -
-x[5,3]                  B                   1                   0                   1                   -
----------------------------------------------------------------------------------------------------------
-
-Constraints
-Name                 Type            Activity         Lower bound         Upper bound            Marginal
----------------------------------------------------------------------------------------------------------
-location[1]             E                   1                   1                   1                   -
-location[2]             E                   1                   1                   1                   -
-location[3]             E                   1                   1                   1                   -
-location[4]             E                   1                   1                   1                   -
-location[5]             E                   1                   1                   1                   -
-machine[1]              E                   1                   1                   1                   -
-machine[2]              E                   1                   1                   1                   -
-machine[3]              E                   1                   1                   1                   -
-machine[4]              E                   1                   1                   1                   -
-machine[5]              E                   1                   1                   1                   -
----------------------------------------------------------------------------------------------------------
-```
-
-The optimal assignments of machines to locations are given in the table below:
-
-|  |  | locations |  |  |  |  |
-|---|---|---|---|---|---|---|
-|  |  | 1 | 2 | 3 | 4 | 5 |
-| machines | 1 |  |  |  | x |  |
-| 2 | x |  |  |  |  |  |
-| 3 |  | x |  |  |  |  |
-| 4 |  |  |  |  | x |  |
-| 5 |  |  | x |  |  |  |
-
-The problem size is 430 constraints and 165 variables including all auxiliary variables and constraints which are not shown in the solution by default.
-
-If CMPL is run with Scip or Cplex
-
-```text
-%solver scip
-```
-
-then a problem with only 10 constraints and 25 variables are generated and the same solution is found much faster:
-
-```text
+```text output=quadratic-assignment.cmpl
 ---------------------------------------------------------------------------------------------------------
 Problem              quadratic-assignment.cmpl
 Nr. of variables     25
@@ -174,3 +122,23 @@ machine[4]              E                   1                   1               
 machine[5]              E                   1                   1                   1                   -
 ---------------------------------------------------------------------------------------------------------
 ```
+
+The optimal assignment of the machines to the locations is:
+
+| Machine | 1 | 2 | 3 | 4 | 5 |
+|---|---:|---:|---:|---:|---:|
+| Location | 4 | 1 | 2 | 5 | 3 |
+
+With `-solver highs`, CMPL linearises the products and HiGHS finds the same solution. The model then has 165 variables and 430 constraints instead of 25 variables and 10 constraints. The additional variables and constraints are not shown in the solution report. `%display generatedElements` shows them.
+
+## Several solutions
+
+It can be interesting to see all integer solutions that a solver finds during the optimisation. Gurobi and CPLEX store them in a solution pool. With the following header lines, all stored solutions are shown in the report, without the constraints:
+
+```cmpl
+%solver cplex
+%display solutionPool
+%display ignoreCons
+```
+
+The behaviour of the solution pool should be controlled with the options of the solver, for example `%opt gurobi PoolSolutions=20`.

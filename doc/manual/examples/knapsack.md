@@ -1,133 +1,58 @@
 # The knapsack problem
 
-Given a set of items with specified weights and values, the problem is to find a combination of items that fills a knapsack (container, room, ...) to maximize the value of the knapsack subject to its restricted capacity or to minimize the weight of items in the knapsack subject to a predefined minimum value.
+Given a set of items with specified weights and values, the problem is to find a combination of items that fills a knapsack (container, room, ...) to maximise the value of the knapsack subject to its restricted capacity or to minimise the weight of items in the knapsack subject to a predefined minimum value.
 
 In this example there are 10 boxes, which can be sold on the market at a defined price.
 
-```text
-box number
-```
+| Box | Price [€/box] | Weight [pounds] |
+|---:|---:|---:|
+| 1 | 100 | 10 |
+| 2 | 80 | 5 |
+| 3 | 50 | 8 |
+| 4 | 150 | 11 |
+| 5 | 55 | 12 |
+| 6 | 20 | 4 |
+| 7 | 40 | 6 |
+| 8 | 50 | 9 |
+| 9 | 200 | 10 |
+| 10 | 100 | 11 |
 
-price
+- What is the optimal combination of boxes if you are seeking to maximise the total sales and are able to carry a maximum of 60 pounds?
+- What is the optimal combination of boxes if you are seeking to minimise the weight of the transported boxes bearing in mind that the minimum total sales must be at least €600?
 
-[€/box]
-
-weight
-
-[pounds]
-
-```text
-1
-```
-
-100
-
-10
-
-```text
-2
-```
-
-80
-
-5
-
-```text
-3
-```
-
-50
-
-8
-
-```text
-4
-```
-
-150
-
-11
-
-```text
-5
-```
-
-55
-
-12
-
-```text
-6
-```
-
-20
-
-4
-
-```text
-7
-```
-
-40
-
-6
-
-```text
-8
-```
-
-50
-
-9
-
-```text
-9
-```
-
-200
-
-10
-
-```text
-10
-```
-
-100
-
-11
-
-- What is the optimal combination of boxes if you are seeking to maximize the total sales and are able to carry a maximum of 60 pounds?
-- What is the optimal combination of boxes if you are seeking to minimize the weight of the transported boxes bearing in mind that the minimum total sales must be at least €600?
-
-Model 1: maximize the total sales
+## Model 1: maximise the total sales
 
 The mathematical model can be formulated as follows:
 
 $$
-\begin{matrix} \left. {{{{{{{{{{100 \cdot x_{1}} + {80 \cdot x_{2}}} + {50 \cdot x_{3}}} + {150 \cdot x_{4}}} + {55 \cdot x_{5}}} + {20 \cdot x_{6}}} + {40 \cdot x_{7}}} + {50 \cdot x_{8}}} + {200 \cdot x_{9}}} + {100 \cdot x_{10}}}\rightarrow\max! \right. \\ {s.t.} \\ {{{{{{{{{{{10 \cdot x_{1}} + {5 \cdot x_{2}}} + {8 \cdot x_{3}}} + {11 \cdot x_{4}}} + {12 \cdot x_{5}}} + {4 \cdot x_{6}}} + {6 \cdot x_{7}}} + {9 \cdot x_{8}}} + {10 \cdot x_{9}}} + {11 \cdot x_{10}}} \leq 60} \\ {{x_{j} \in \left\{ 0,1 \right\}};{j = 1}(1)10} \end{matrix}
+\begin{aligned}
+100 x_1 + 80 x_2 + 50 x_3 + 150 x_4 + 55 x_5 + 20 x_6 + 40 x_7 + 50 x_8 + 200 x_9 + 100 x_{10} &\rightarrow \max! \\
+\text{s.t.} \qquad 10 x_1 + 5 x_2 + 8 x_3 + 11 x_4 + 12 x_5 + 4 x_6 + 6 x_7 + 9 x_8 + 10 x_9 + 11 x_{10} &\leq 60 \\
+x_{j} &\in \{0,1\}; \quad j = 1(1)10
+\end{aligned}
 $$
 
-The basic data is saved in the CMPL file `knapsack-data.cdat`:
+The data are saved in the CmplData file `knapsack-data.cdat`:
 
-```text
-%boxes set < 1..10 >
+```cdat file=knapsack-data.cdat
+boxes set < 1..10 >
 
 #weight of the boxes
-%w[boxes] < 10 5 8 11 12 4 6 9 10 11 >
+w[boxes] < 10 5 8 11 12 4 6 9 10 11 >
 
 #price per box
-%p[boxes] <100 80 50 150 55 20 40 50 200 100 >
+p[boxes] < 100 80 50 150 55 20 40 50 200 100 >
 
 #max capacity
-%maxWeight <60>
+maxWeight < 60 >
 
 #min sales
-%minSales <600>
+minSales < 600 >
 ```
 
 A simple CMPL model `knapsack-max.cmpl` can be formulated as follows:
 
-```cmpl
+```cmpl file=knapsack-max.cmpl objective=700
 %data knapsack-data.cdat
 #show only activities unequal to zero in the solution
 %display nonZeros
@@ -148,7 +73,7 @@ cmpl knapsack-max.cmpl
 
 Solution:
 
-```text
+```text output=knapsack-max.cmpl
 ---------------------------------------------------------------------------------------------------------
 Problem              knapsack-max.cmpl
 Nr. of variables     10
@@ -181,17 +106,21 @@ weight                  L                  59                -inf               
 ---------------------------------------------------------------------------------------------------------
 ```
 
-Model 2: minimize the weight
+## Model 2: minimise the weight
 
 The mathematical model can be formulated as follows:
 
 $$
-\begin{matrix} \left. {{{{{{{{{{10 \cdot x_{1}} + {5 \cdot x_{2}}} + {8 \cdot x_{3}}} + {11 \cdot x_{4}}} + {12 \cdot x_{5}}} + {4 \cdot x_{6}}} + {6 \cdot x_{7}}} + {9 \cdot x_{8}}} + {10 \cdot x_{9}}} + {11 \cdot x_{10}}}\rightarrow\min! \right. \\ {s.t.} \\ {{{{{{{{{{{100 \cdot x_{1}} + {80 \cdot x_{2}}} + {50 \cdot x_{3}}} + {150 \cdot x_{4}}} + {55 \cdot x_{5}}} + {20 \cdot x_{6}}} + {40 \cdot x_{7}}} + {50 \cdot x_{8}}} + {200 \cdot x_{9}}} + {100 \cdot x_{10}}} \geq 600} \\ {{x_{j} \in \left\{ 0,1 \right\}};{j = 1}(1)10} \end{matrix}
+\begin{aligned}
+10 x_1 + 5 x_2 + 8 x_3 + 11 x_4 + 12 x_5 + 4 x_6 + 6 x_7 + 9 x_8 + 10 x_9 + 11 x_{10} &\rightarrow \min! \\
+\text{s.t.} \qquad 100 x_1 + 80 x_2 + 50 x_3 + 150 x_4 + 55 x_5 + 20 x_6 + 40 x_7 + 50 x_8 + 200 x_9 + 100 x_{10} &\geq 600 \\
+x_{j} &\in \{0,1\}; \quad j = 1(1)10
+\end{aligned}
 $$
 
-A simple CMPL model `knapsack-min-basic.cmpl` can be formulated as follows:
+A simple CMPL model `knapsack-min.cmpl` can be formulated as follows:
 
-```cmpl
+```cmpl file=knapsack-min.cmpl objective=47
 %data knapsack-data.cdat
 #show only activities unequal to zero in the solution
 %display nonZeros
@@ -212,7 +141,7 @@ cmpl  knapsack-min.cmpl
 
 Solution:
 
-```text
+```text output=knapsack-min.cmpl
 ---------------------------------------------------------------------------------------------------------
 Problem              knapsack-min.cmpl
 Nr. of variables     10

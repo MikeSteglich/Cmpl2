@@ -1,48 +1,56 @@
 # The standard transport problem
 
-A transport problem is a special kind of linear programming problem which seeks to minimize the total shipping costs of transporting goods from several supply locations (origins or sources) to several demand locations (destinations).
+A transport problem is a special kind of linear programming problem which seeks to minimise the total shipping costs of transporting goods from several supply locations (origins or sources) to several demand locations (destinations).
 
-The following example is taken from (Anderson et.al. 2011, p. 261ff). This problem involves the transportation of a product from three plants to four distribution centres. Foster Generators operates plants in Cleveland, Ohio; Bedford, Indiana; and York, Pennsylvania. The supplies are defined by the production capacities over the next three-month planning period for one particular type of generator.
+The following example is taken from Anderson et al. (2011, p. 261ff). This problem involves the transportation of a product from three plants to four distribution centres. Foster Generators operates plants in Cleveland, Ohio; Bedford, Indiana; and York, Pennsylvania. The supplies are defined by the production capacities over the next three-month planning period for one particular type of generator.
 
-The company distributes its generators through four regional distribution centres located in Boston, Chicago, St. Louis, and Lexington. It is to decide how much of its products should be shipped from each plant to each distribution centre. The objective is to minimize the transportation costs.
+The company distributes its generators through four regional distribution centres located in Boston, Chicago, St. Louis, and Lexington. It is to decide how much of its products should be shipped from each plant to each distribution centre. The objective is to minimise the transportation costs.
 
-The problem can be formulated in the form of the general linear programme below
-
-$$
-\begin{matrix} {{\sum\limits_{i = 1}^{m}{\sum\limits_{j = 1}^{n}c_{\mathit{ij}}}} \cdot x_{\mathit{ij}}} & {\rightarrow\text{min!}} \\ {s.t.} & \\ {{\sum\limits_{j = 1}^{n}x_{\mathit{ij}}} = s_{i}} & {;{i = 1}{(1)}m} \\ {{\sum\limits_{i = 1}^{m}x_{\mathit{ij}}} = d_{j}} & {;{j = 1}{(1)}n} \\ {x_{\mathit{ij}} \geq 0} & {;{i = 1}{(1)}m,{j = 1}{(1)}n} \end{matrix}
-$$
+The problem can be formulated in the form of the general linear programme:
 
 $$
-\begin{matrix} x_{\mathit{ij}} & {{- \text{number of units shipped from plant}}i\text{to center}j} \\ c_{\mathit{ij}} & {{- \text{cost per unit of shipping from plant}}i\text{to center}j} \\ s_{i} & {{- \text{supply in units at plant}}i} \\ d_{j} & {{- \text{demand in units at desitination}}j} \end{matrix}
+\begin{aligned}
+\sum_{i=1}^{m} \sum_{j=1}^{n} c_{ij} \cdot x_{ij} &\rightarrow \min! \\
+\text{s.t.} \qquad \sum_{j=1}^{n} x_{ij} &= s_{i}; \quad i = 1(1)m \\
+\sum_{i=1}^{m} x_{ij} &= d_{j}; \quad j = 1(1)n \\
+x_{ij} &\geq 0; \quad i = 1(1)m,\; j = 1(1)n
+\end{aligned}
 $$
 
-The CMPL model `transportation.cmpl` can be formulated or by using an additional cmplData file `transportation.cdat` as follows:
+with
 
-```text
-%plants set < 1..3 >
-%centres set < 1..4 >
+- $x_{ij}$: number of units shipped from plant $i$ to centre $j$
+- $c_{ij}$: cost per unit of shipping from plant $i$ to centre $j$
+- $s_{i}$: supply in units at plant $i$
+- $d_{j}$: demand in units at destination $j$
 
-%s[plants] <  5000 6000 2500 >
-%d[centres] < 6000 4000 2000 1500 >
+The CMPL model `transportation.cmpl` uses the CmplData file `transportation.cdat`:
 
-%c[plants, centres]  <    3 2 7 6
-                                        7 5 2 3
-                                        2 5 4 5 >
+```cdat file=transportation.cdat
+plants set < 1..3 >
+centres set < 1..4 >
+
+s[plants] < 5000 6000 2500 >
+d[centres] < 6000 4000 2000 1500 >
+
+c[plants,centres] < 3 2 7 6
+                    7 5 2 3
+                    2 5 4 5 >
 ```
 
-```cmpl
+```cmpl file=transportation.cmpl objective=39500
 %data transportation.cdat
 %display nonZeros
 
 var:
-    x[plants,centers]: integer;
+    x[plants,centres]: integer;
 
 obj:
-    costs: sum{i in plants, j in centers : c[i,j] * x[i,j] } ->min;
+    costs: sum{i in plants, j in centres : c[i,j] * x[i,j] } ->min;
 
 con:
-    supplies {i in plants  : sum{j in centers: x[i,j]} = s[i]; }
-    demands  {j in centers : sum{i in plants : x[i,j]} =  d[j]; }
+    supplies {i in plants  : sum{j in centres: x[i,j]} = s[i]; }
+    demands  {j in centres : sum{i in plants : x[i,j]} =  d[j]; }
 ```
 
 CMPL command:
@@ -53,7 +61,7 @@ cmpl  transportation.cmpl
 
 Solution:
 
-```text
+```text output=transportation.cmpl
 ---------------------------------------------------------------------------------------------------------
 Problem              transportation.cmpl
 Nr. of variables     12

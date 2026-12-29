@@ -1,13 +1,21 @@
-# Solving the knapsack problem
+# Knapsack heuristic
 
-CMPL can be used as a heuristic solver for knapsack problems.
+CMPL code can also contain the whole solution procedure. This example solves the [knapsack problem](knapsack.md) heuristically, without a solver.
 
-The idea of the following models is to evaluate each item using the relation between the value and weight per item. The knapsack will be filled with the items sorted in descending order until the capacity limit or the minimum value is reached. Using the data from the examples in section 2.4.1.5 a CMPL model to maximize the total sales relative to capacity can be formulated as follows.
+The idea of the following models is to evaluate each item using the relation between the value and weight per item. The knapsack will be filled with the items sorted in descending order until the capacity limit or the minimum value is reached. The models use the data file of the knapsack problem:
 
-`Model 1: maximize the total sales knapsack-max-heuristic.cmpl`
+```cdat file=knapsack-data.cdat
+boxes set < 1..10 >
+w[boxes] < 10 5 8 11 12 4 6 9 10 11 >
+p[boxes] < 100 80 50 150 55 20 40 50 200 100 >
+maxWeight < 60 >
+minSales < 600 >
+```
 
-```cmpl
-%include knapsack-data.cmpl
+## Model 1: maximise the total sales
+
+```cmpl file=knapsack-max-heuristic.cmpl
+%data knapsack-data.cdat
 
 #calculating the relative value of each box
 {j in boxes: val[j]:= p[j]/w[j]; }
@@ -33,17 +41,17 @@ x[]:=(0,0,0,0,0,0,0,0,0,0);
 }
 
 echo("Solution found");
-echo("Optimal total sales: ", sumSales);
-echo("Total weight : " ,sumWeight);
+echo("Total sales: " + sumSales);
+echo("Total weight: " + sumWeight);
 {j in boxes: echo( "x_"+ j + ": " + x[j]); }
 ```
 
 Solution:
 
-```text
+```text output=knapsack-max-heuristic.cmpl
 Solution found
-Optimal total sales:  690
-Total weight :  57
+Total sales: 690
+Total weight: 57
 x_1: 1
 x_2: 1
 x_3: 0
@@ -56,12 +64,12 @@ x_9: 1
 x_10: 1
 ```
 
-This solution is of course worse than the optimal solution in section 2.4.1.5 , but it is a feasible solution.
+This solution is feasible, but worse than the optimal solution with total sales of 700.
 
-`Model 2: minimize the total weight knapsack-min-heuristic.cmpl`
+## Model 2: minimise the total weight
 
-```cmpl
-%include knapsack-data.cmpl
+```cmpl file=knapsack-min-heuristic.cmpl
+%data knapsack-data.cdat
 
 #calculating the relative value of each box
 {j in boxes: val[j]:= w[j]/p[j]; }
@@ -88,16 +96,16 @@ x[]:=(0,0,0,0,0,0,0,0,0,0);
     repeat;
 }
 echo( "Solution found");
-echo( "Optimal total weight : " + sumWeight);
+echo( "Total weight: " + sumWeight);
 echo( "Total sales: "+ sumSales);
 {j in boxes: echo( "x_"+ j + ": " + x[j]); }
 ```
 
 Solution:
 
-```text
+```text output=knapsack-min-heuristic.cmpl
 Solution found
-Optimal total weight : 47
+Total weight: 47
 Total sales: 630
 x_1: 1
 x_2: 1
@@ -111,4 +119,4 @@ x_9: 1
 x_10: 1
 ```
 
-This solution is identical to the optimal solution in section 2.4.1.5 .
+This solution is identical to the optimal solution.

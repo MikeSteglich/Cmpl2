@@ -1,8 +1,8 @@
 # Finding the maximum of a concave function using the bisection method
 
-One of the alternative methods for finding the maximum of a negative convex function is the bisection method. (Hillier and Liebermann 2010, p. 554f.) A CMPL programme to find the maximum of $f{{(x)} = 12}{x - 3}{x^{4} - 2}x^{6}$can be formulated as follows (`bisection.cmpl)`:
+The bisection method is one of the methods for finding the maximum of a concave function (Hillier and Lieberman 2010, p. 554f.). The following CMPL programme finds the maximum of $f(x) = 12x - 3x^{4} - 2x^{6}$:
 
-```cmpl
+```cmpl file=bisection.cmpl
 #distance epsilon
 e:=0.00001;
 #initial solution
@@ -32,7 +32,7 @@ echo( "function value: " + (12 * xn -3 * xn^4 - 2 * xn^6));
 
 Solution:
 
-```text
+```text output=bisection.cmpl
 f'(xn): -12 xl: 0 xo: 1 xn: 0.5 f(xn): 5.78125
 f'(xn): 10.125 xl: 0.5 xo: 1 xn: 0.75 f(xn): 7.69482
 f'(xn): 4.08984 xl: 0.75 xo: 1 xn: 0.875 f(xn): 7.84386
@@ -54,4 +54,14 @@ f'(xn): -0.000209385 xl: 0.837616 xo: 0.837624 xn: 0.83762 f(xn): 7.88395
 Solution found
 x: 0.83762
 function value: 7.88395
+```
+
+The same problem can be solved as a [nonlinear model](../08-nonlinear.md):
+
+```cmpl file=bisection-nl.cmpl objective=7.88395
+var:
+    x: real[0..2];
+
+obj:
+    12*x - 3*x^4 - 2*x^6 -> max;
 ```

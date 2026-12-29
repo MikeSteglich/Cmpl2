@@ -128,14 +128,32 @@ The most important operations and functions for sets are:
   `s1 *> [1,*]` Finds all 2-tuples in s1 with the first entry equal to 1 and returns a set only consisting of the second entries of the tuples found.  
   `s1 *> [*1,*]` Finds all 2-tuples in s1 with the first entry equal to 1 and returns this set of tuples. (The first part is included, because `*1` is a set.)  
   `s1 *> [*,/]` Finds all 2-tuples in s1, and returns a set only consisting of the first parts of the tuples found.
-- `s1 + s2`: Union of the two sets.  
-  e.g.: `set(1..3) + set(5)` results in `set(1, 2, 3, 5)`
 - `len(s)`: Returns the count of elements within the set `s`. If `s` is an infinite set, the result is the special value `inf`.
 - `rank(s)`: Returns the rank of set `s`. If all tuples within `s` have the same rank, the result is this rank. Otherwise the result is an interval from the minimum rank to the maximum rank of the tuples.
   
   The result for the empty set is 1.
 
-<!-- open: set intersection (s1 * s2) and set difference (s1 - s2), waiting for the implementation in CMPL -->
+Union, intersection and difference
+
+- `s1 + s2`: Union, all index tuples that are in `s1` or in `s2`
+- `s1 * s2`: Intersection, all index tuples that are in both sets. One of the two sets can be infinite.
+- `s1 - s2`: Difference, all index tuples of `s1` that are not in `s2`. The set `s2` can be infinite.
+
+The assignment operators `+=`, `*=` and `-=` can also be used with sets. A user-defined order of the elements is not preserved in the result. A single element can be written as a tuple, for example `s - [2]`.
+
+Examples for `a := set(1, 3, 5, 7);`, `s := set("a", "b", "c");` and `m := set([1..3, 1..3]);`
+
+| CMPL | Elements of the result |
+|---|---|
+| `a + set(2)` | 1, 2, 3, 5, 7 |
+| `a * set(3, 4, 5)` | 3, 5 |
+| `a - set(3, 4, 5)` | 1, 7 |
+| `a - [3]` | 1, 5, 7 |
+| `s - set("b")` | "a", "c" |
+| `set(1..10) * 2(2)20` | 2, 4, 6, 8, 10 |
+| `m * [1,*]` | [1,1], [1,2], [1,3] |
+| `m - [*,2..3]` | [1,1], [2,1], [3,1] |
+| `m - [2,2]` | all tuples of `m` except [2,2] |
 
 ## Arrays
 

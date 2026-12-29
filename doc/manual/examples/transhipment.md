@@ -1,78 +1,86 @@
 # Transhipment problem
 
-Logistical networks (e.g. distribution networks) often contain so called transhipment nodes beside sources and destination. A transhipment node has to assemble or divide the incoming shipments into the outgoing shipments. That means the incoming quantity has to be equal to the outgoing quantity. A transhipment model is intended to organise an optimal supply of a homogeneous good between a set of sources (origins, suppliers), a set of transhipment nodes and a set of sinks (destinations, customers) in order to minimise the total transportation cost (or distances, times, etc.).
+Logistical networks (e.g. distribution networks) often contain so called transhipment nodes in addition to sources and destinations. A transhipment node has to assemble or divide the incoming shipments into the outgoing shipments. That means the incoming quantity has to be equal to the outgoing quantity. A transhipment model is intended to organise an optimal supply of a homogeneous good between a set of sources (origins, suppliers), a set of transhipment nodes and a set of sinks (destinations, customers) in order to minimise the total transportation cost (or distances, times, etc.).
 
-In this example, a transport plan between three plants, two warehouses and four distribution centres is to determined in order to minimise the total transport costs. The unit transport costs are shown in the picture below as weights at the edges. The capacity of each possible road (edge) is restricted to 500 units due to the vehicle pool.
+In this example, a transport plan between three plants, two warehouses and four distribution centres is to be determined in order to minimise the total transport costs. The unit transport costs are shown in the table. The capacity of each possible road (edge) is restricted to 500 units due to the vehicle pool.
 
-The first step is to determine the data (records and parameters) of the problem in a CmplData file transhipment.cdat. Please note that the transshipment nodes W1 and W2 have to be split (W1a, W1b, W2a, W2b) due to their capacities and the fact that the min-cost flow model does not allow capacities for nodes. Therefore, each transshipment node must be split into two, with a cost-free edge connecting the two. The maximum flow on such an edge equals the capacity of the transhipment node. Consequently, the definition of the 2-tuple set edges also contains these two auxiliary edges W1a to W1b and W2a to W2b in addition to the normal edges.
+| Unit transport costs | W1 | W2 | | D1 | D2 | D3 | D4 |
+|---|---:|---:|---|---:|---:|---:|---:|
+| **P1** | 50 | 60 | **W1** | 20 | 10 | 30 | 40 |
+| **P2** | 40 | 50 | **W2** | 70 | 30 | 30 | 50 |
+| **P3** | 70 | 30 | | | | | |
 
-```text
-%nodes set  < P1 P2 P3 W1a W2a W1b W2b D1 D2 D3 D4 >
+The plants can supply 400, 500 and 600 units, the distribution centres need 350, 450, 500 and 200 units. The warehouses can handle 800 and 750 units.
 
-%edges set[2] <
-P1    W1a
-P1    W2a
-P2    W1a
-P2    W2a
-P3    W1a
-P3    W2a
-W1a    W1b
-W1b    D1
-W1b    D2
-W1b    D3
-W1b    D4
-W2a    W2b
-W2b    D1
-W2b    D2
-W2b    D3
-W2b    D4
+The first step is to define the data of the problem in the CmplData file `transhipment.cdat`. Please note that the transhipment nodes W1 and W2 have to be split (W1a, W1b, W2a, W2b) due to their capacities and the fact that the min-cost flow model does not allow capacities for nodes. Therefore, each transhipment node must be split into two, with a cost-free edge connecting the two. The maximum flow on such an edge equals the capacity of the transhipment node. Consequently, the definition of the 2-tuple set edges also contains these two auxiliary edges W1a to W1b and W2a to W2b in addition to the normal edges.
+
+```cdat file=transhipment.cdat
+nodes set  < P1 P2 P3 W1a W2a W1b W2b D1 D2 D3 D4 >
+
+edges set[2] <
+P1 W1a
+P1 W2a
+P2 W1a
+P2 W2a
+P3 W1a
+P3 W2a
+W1a W1b
+W1b D1
+W1b D2
+W1b D3
+W1b D4
+W2a W2b
+W2b D1
+W2b D2
+W2b D3
+W2b D4
 >
 
 #supplies of the nodes
-%s[nodes] = 0 indices <
-P1    400
-P2    500
-P3    600
+s[nodes] = 0 indices <
+P1 400
+P2 500
+P3 600
 >
 
 #demand of the nodes
-%d[nodes] = 0 indices <
-D1    350
-D2    450
-D3    500
-D4    200
+d[nodes] = 0 indices <
+D1 350
+D2 450
+D3 500
+D4 200
 >
 
 #unit transport costs per edge
-%c[edges] = 0 indices <
-P1    W1a    50
-P1    W2a    60
-P2    W1a    40
-P2    W2a    50
-P3    W1a    70
-P3    W2a    30
-W1b    D1    20
-W1b    D2    10
-W1b    D3    30
-W1b    D4    40
-W2b    D1    70
-W2b    D2    30
-W2b    D3    30
-W2b    D4    50
+c[edges] = 0 indices <
+P1 W1a 50
+P1 W2a 60
+P2 W1a 40
+P2 W2a 50
+P3 W1a 70
+P3 W2a 30
+W1b D1 20
+W1b D2 10
+W1b D3 30
+W1b D4 40
+W2b D1 70
+W2b D2 30
+W2b D3 30
+W2b D4 50
 >
 
 #max flow on the edges
-%maxCap[edges] = 500 indices <
+maxCap[edges] = 500 indices <
 W1a W1b 800.0
 W2a W2b 750.0
 >
 ```
 
-The supply vector s contains a supply greater than zero only for the sources. Therefore, the definition of this vector starts with a default value equal to zero (`%s`[nodes] =0). All other values have to be indicated by their index (keyword indices). Each entry starts with the index of the node followed by its supply. All other arrays are specified in this way. In particular, the default value of the vector maxCap for the maximum flow of all edges is equal to 500, which corresponds to the capacity of the vehicle used. Only the edges between the split transshipment nodes have a different upper bound due to the capacities of the warehouses.
+The supply vector `s` contains a supply greater than zero only for the sources. Therefore, the definition of this vector starts with a default value equal to zero (`s[nodes] = 0`). All other values have to be indicated by their index (keyword `indices`). Each entry starts with the index of the node followed by its supply. All other arrays are specified in this way. In particular, the default value of the vector `maxCap` for the maximum flow of all edges is equal to 500, which corresponds to the capacity of the vehicle used. Only the edges between the split transhipment nodes have a different upper bound due to the capacities of the warehouses.
 
-This CmplData file have to be read into the Cmpl file transhipment.cmpl by using the Cmpl header entry `%data` in the first line of the following listing:
+The CMPL file `transhipment.cmpl` reads this CmplData file with the header entry `%data` in the first line of the following listing:
 
-```cmpl
+```cmpl file=transhipment.cmpl objective=100500
 %data : nodes set, s[nodes], d[nodes], edges set[2], c[edges], maxCap[edges]
 
 var:
@@ -88,11 +96,11 @@ con:
     }
 ```
 
-The variables of the model are organised in an array x which is defined by using the 2-tuple set edges. They are all non-negative continuous variables with an upper bound defined in the vector maxCap. These variables are the flows of the uniform good on the edges. An objective function costs to be minimised is defined in the objective section as the sum over all edges of the product of the unit transport costs c[i,j] and the flow x[i,j] on the edge. For all nodes, a flow balance constraint netFlow[i] has to be created in which the difference of the outgoing and incoming flow on the left-hand side must be equal to the difference of the supply s[i] and the demand d[i] of this node on the right-hand side.
+The variables of the model are organised in an array `x` which is defined by using the 2-tuple set `edges`. They are all non-negative continuous variables with an upper bound defined in the vector `maxCap`. These variables are the flows of the uniform good on the edges. An objective function costs to be minimised is defined in the objective section as the sum over all edges of the product of the unit transport costs `c[i,j]` and the flow `x[i,j]` on the edge. For all nodes, a flow balance constraint `netFlow[i]` has to be created in which the difference of the outgoing and incoming flow on the left-hand side must be equal to the difference of the supply `s[i]` and the demand `d[i]` of this node on the right-hand side.
 
 After running this problem, the following solution can be found.
 
-```text
+```text output=transhipment.cmpl
 ---------------------------------------------------------------------------------------------------------
 Problem              transhipment.cmpl
 Nr. of variables     16

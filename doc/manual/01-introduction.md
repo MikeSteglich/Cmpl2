@@ -80,7 +80,7 @@ cmpl first.cmpl
 
 In Cmpl Studio, open the file and run it. CMPL shows messages of the solver and then the solution report:
 
-```text
+```text output=first.cmpl
 ---------------------------------------------------------------------------------------------------------
 Problem              first.cmpl
 Nr. of variables     2
@@ -94,14 +94,14 @@ Display constraints  (all)
 Objective status     OPTIMAL
 Objective value      1800 (max!)
 
-Variables 
+Variables
 Name                 Type            Activity         Lower bound         Upper bound            Marginal
 ---------------------------------------------------------------------------------------------------------
 x[1]                    C                  20                   0                 inf                   0
 x[2]                    C                  60                   0                 inf                   0
 ---------------------------------------------------------------------------------------------------------
 
-Constraints 
+Constraints
 Name                 Type            Activity         Lower bound         Upper bound            Marginal
 ---------------------------------------------------------------------------------------------------------
 machine                 L                 100                -inf                 100                  10
