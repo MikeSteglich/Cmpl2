@@ -86,6 +86,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
     _solverBinName = "";
 
     _solverArgs.clear();
+    _solverDir.clear();
     _solverStdErr = true;
 
     _objName="";
@@ -708,7 +709,7 @@ int Solver::solve() {
         cmdLineBuf.push_back('\0');
 
         BOOL started = CreateProcessA((batch ? NULL : _solverBinName.c_str()), cmdLineBuf.data(), NULL, NULL, TRUE,
-                                       CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+                                       CREATE_NO_WINDOW, NULL, (_solverDir.empty() ? NULL : _solverDir.c_str()), &si, &pi);
 
         CloseHandle(hWritePipe);
 

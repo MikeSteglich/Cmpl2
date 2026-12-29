@@ -158,6 +158,7 @@ protected:
     string _solverThreadsArg;           ///< argument of option -solver-threads / empty: option not specified
     LocationInfo _solverThreadsLoc;     ///< location of option -solver-threads
 
+    string _solverDir;                  ///< Windows: directory in which the solver is started, empty for the current one
     vector<string> _solverArgs;         ///< arguments for the program of the solver, which is started without a shell
     bool _solverStdErr;                 ///< read also the error output of the solver
 
