@@ -241,6 +241,37 @@ namespace cmpl
 			_first->remove();
 	}
 
+#if defined(_WIN32) || defined(WIN32)
+	/**
+	 * get the path for temporary files as short path (8.3), if it contains other characters than ASCII
+	 * @return			empty if this is not necessary or if there is no short path with only ASCII characters
+	 */
+	static string asciiTempPath()
+	{
+		auto isAscii = [](const wchar_t *s) {
+			for (; *s; s++)
+				if (*s > 126)
+					return false;
+			return true;
+		};
+
+		wchar_t tmp[MAX_PATH + 1], shortTmp[MAX_PATH + 1];
+		DWORD n = GetTempPathW(MAX_PATH + 1, tmp);
+		if (!n || n > MAX_PATH || isAscii(tmp))
+			return "";
+		n = GetShortPathNameW(tmp, shortTmp, MAX_PATH + 1);
+		if (!n || n > MAX_PATH || !isAscii(shortTmp))
+			return "";
+
+		string res;
+		for (const wchar_t *s = shortTmp; *s; s++)
+			res += (char) *s;
+		if (res.back() != '\\')
+			res += '\\';
+		return res;
+	}
+#endif
+
 	/**
 	 * create the directory, and delete the directories which were left by processes that do not exist anymore
 	 * @param signals	delete the directory also if a signal ends the process (only for one directory at the same time)
@@ -251,10 +282,14 @@ namespace cmpl
 		remove();
 
 #if defined(_WIN32) || defined(WIN32)
-		char tmp[MAX_PATH + 1];
-		DWORD n = GetTempPathA(sizeof(tmp), tmp);
-		if (!n || n >= sizeof(tmp) || !createIn(tmp))
-			return false;
+		// not every solver can use a path with other characters than ASCII (e.g. the name of the user), the short path avoids them
+		string shortTmp = asciiTempPath();
+		if (shortTmp.empty() || !createIn(shortTmp)) {
+			char tmp[MAX_PATH + 1];
+			DWORD n = GetTempPathA(sizeof(tmp), tmp);
+			if (!n || n >= sizeof(tmp) || !createIn(tmp))
+				return false;
+		}
 #else
 		// the path is part of command lines for the solvers and has to remain valid if the current directory changes
 		const char *t = getenv("TMPDIR");

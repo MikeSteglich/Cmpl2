@@ -174,7 +174,7 @@ void SolverHiGHS::writeOptFile(){
     try {
         ofstream  optFile( _instanceCmdName.c_str() ) ;
 
-        optFile << "solution_file = \"" << _instanceSolName <<"\"" << endl;
+        optFile << "solution_file = \"" << solverFileName(_instanceSolName) <<"\"" << endl;
         optFile << "write_solution_style = 2 " << endl;
         optFile << "write_solution_to_file = True " << endl;
         optFile << "threads = " << threads << endl;
@@ -199,8 +199,8 @@ void SolverHiGHS::writeOptFile(){
   */
 void SolverHiGHS::generateCmdLine() {
     writeOptFile();
-    
-    _solverArgs = { "--options_file", _instanceCmdName, _instanceFileName };
+
+    _solverArgs = { "--options_file", solverFileName(_instanceCmdName), solverFileName(_instanceFileName) };
     _solverStdErr = false;
 }
 

@@ -231,7 +231,7 @@ void SolverCplex::writeCommandFile( OptModel* om){
         // no files clone*.log in the working directory (can be changed by an option of the user)
         cmdFile << "set output clonelog -1" << endl << endl;
 
-        cmdFile << "read " << cmdFileName(_instanceFileName) << endl;
+        cmdFile << "read " << cmdFileName(solverFileName(_instanceFileName)) << endl;
 
         for (size_t i=0; i<_solverOpts.size(); i++) {
             cmdFile << "set ";
@@ -242,7 +242,7 @@ void SolverCplex::writeCommandFile( OptModel* om){
 
         cmdFile << (_populate ? "populate" : "optimize") << endl;
 
-        cmdFile << "write " << cmdFileName(_instanceSolName);
+        cmdFile << "write " << cmdFileName(solverFileName(_instanceSolName));
         cmdFile << ( _solutionPool ? " all" :"");
         cmdFile << endl;
 
@@ -260,7 +260,7 @@ void SolverCplex::writeCommandFile( OptModel* om){
   */
 void SolverCplex::generateCmdLine(OptModel* om ) {
     writeCommandFile(om);
-    _solverArgs = { "-f", _instanceCmdName };
+    _solverArgs = { "-f", solverFileName(_instanceCmdName) };
 }
 
 /**

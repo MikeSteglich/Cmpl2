@@ -86,6 +86,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
     _solverBinName = "";
 
     _solverArgs.clear();
+    _solverDir.clear();
     _solverStdErr = true;
 
     _objName="";
@@ -570,6 +571,25 @@ int Solver::solverThreads() {
 }
 
 /**
+ * @brief name of a temporary file for the solver, for solvers which under Windows cannot open files if the path contains
+ *        other characters than ASCII: then only the name, and the solver is started in the directory of the file
+ * @param path      path of the file
+ * @return          name for the solver, always the path if it contains only ASCII characters and under other systems
+ */
+string Solver::solverFileName(const string& path) {
+#if defined(_WIN32) || defined(WIN32)
+    for (char c : path) {
+        if ((unsigned char) c > 126) {
+            size_t pos = path.find_last_of("/\\");
+            _solverDir = path.substr(0, pos);
+            return path.substr(pos + 1);
+        }
+    }
+#endif
+    return path;
+}
+
+/**
  * @brief adds an option specified by the user to the arguments for the solver
  * @param opt       option, it is split at white spaces outside of quotation marks
  */
@@ -708,7 +728,7 @@ int Solver::solve() {
         cmdLineBuf.push_back('\0');
 
         BOOL started = CreateProcessA((batch ? NULL : _solverBinName.c_str()), cmdLineBuf.data(), NULL, NULL, TRUE,
-                                       CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+                                       CREATE_NO_WINDOW, NULL, (_solverDir.empty() ? NULL : _solverDir.c_str()), &si, &pi);
 
         CloseHandle(hWritePipe);
 
