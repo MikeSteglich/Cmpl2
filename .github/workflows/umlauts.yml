@@ -113,7 +113,7 @@ jobs:
                           if w not in txt: why.append('solution without ' + w)
                           if w.encode('utf-8') not in open(os.path.join(d, 'o.csv'), 'rb').read(): why.append('csv without ' + w)
                           if w.encode('utf-8') not in out: why.append('output without ' + w)
-                      if sol[0].rsplit('.', 1)[0] != file[:-5]: why.append('name of the solution file ' + sol[0])
+                      if sol[0] != file[:-5] + '.solution.json': why.append('name of the solution file ' + sol[0])
                       if os.listdir(t): why.append('left: %s' % os.listdir(t))
                   if why:
                       e = [l for l in out.decode('utf-8', 'backslashreplace').splitlines() if 'error' in l.lower() or 'cannot' in l.lower()]
