@@ -27,6 +27,10 @@ check GLPK "%solver cbc" x -solver glpk
 check GLPK "%arg -solver cbc" x -solver glpk
 check HIGHS "%solver cbc" x -solver highs
 check GLPK "%solver nosolver" x -solver glpk
+# with the same origin the last one counts
+check CBC "" x -solver glpk -solver cbc
+check CBC "%arg -solver glpk -solver cbc" x
+check GLPK "%arg -solver scip -solver cbc" x -solver highs -solver glpk
 # quadratic and nonlinear objective: SCIP is selected if no solver is specified
 check SCIP "" "x*y"
 check SCIP "" "x*y" -no-solver

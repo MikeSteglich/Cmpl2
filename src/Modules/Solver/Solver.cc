@@ -81,6 +81,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
     ModuleBase::init(ctrl, data, name);
 
     _solverName="HIGHS";
+    _solverPrio=-1;
     _solverBinName = "";
 
     _solverArgs.clear();
@@ -121,7 +122,7 @@ void Solver::regModOptions(vector<CmdLineOptList::RegOption> &modOptReg)
 
 
 
-    REG_CMDL_OPTION( OPTION_SOLVER_SOLVERNAME, "solver", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
+    REG_CMDL_OPTION( OPTION_SOLVER_SOLVERNAME, "solver", 1, 1, CMDL_OPTION_NEG_NO_ARG, false );
 
     REG_CMDL_OPTION( OPTION_SOLVER_OPTION, "opt", 2, 200, CMDL_OPTION_NEG_NO_ARG, false );
 
@@ -162,13 +163,9 @@ bool Solver::parseOption(int ref, int prio, CmdLineOptList::SingleOption *opt)
         return true;
 
     case OPTION_SOLVER_SOLVERNAME:
-        // only delivered if its priority is higher: -solver on the command line goes before %solver in the cmpl header, as also in the extension SolverSelect
-        if (opt->neg()) {
-            // no solver is specified, so that the priority must not block the solver selected by SolverSelect
-            opt->markUsed();
-            return false;
-        }
-        else {
+        // -solver on the command line goes before %solver in the cmpl header, with the same priority the last one counts, as also in the extension SolverSelect
+        if (!opt->neg() && prio >= _solverPrio) {
+            _solverPrio = prio;
             string solverName = (*opt)[0];
             _solverName=StringStore::upperCase(solverName);
             if (!isImplemented(_solverName))
