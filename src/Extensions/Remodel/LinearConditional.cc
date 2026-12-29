@@ -91,7 +91,7 @@ namespace cmpl
 	{
         // write instance variables
         (*si.ostr) << ';' << _maxThreads << ';' << _bigM << ';' << _namePref << ';' << _nameSep << ';' << _nameCondVar << ';' << _nameCondCon
-                    << ';' << _attachNameConAnd << ';' << _attachNameConOr << ';' << _attachNameVarOr << ';' << _attachNameConDltNeg << ';' << _attachNameVarDltNeg << endl;
+                    << ';' << _attachNameConAnd << ';' << _attachNameConOr << ';' << _attachNameVarOr << ';' << _attachNameConDltNeg << ';' << _attachNameVarDltNeg << ';' << _strictDist << endl;
     }
 
 	/**
@@ -116,6 +116,7 @@ namespace cmpl
         _attachNameVarOr = MainData::getNextLong(rline, si.pos);
         _attachNameConDltNeg = MainData::getNextLong(rline, si.pos);
         _attachNameVarDltNeg = MainData::getNextLong(rline, si.pos);
+        _strictDist = MainData::getNextDouble(rline, si.pos);
 
         si.pos->addLines();
     }
@@ -129,6 +130,10 @@ namespace cmpl
      */
     void LinearConditional::remodelAll(Interpreter *modp, OptModel *om, unsigned long size)
     {
+        // model properties are unknown if another remodeling (e.g. of rows to bounds) has changed the model before
+        if (!om->modelProp().init)
+            om->setModelProperties(modp);
+
         if (om->modelProp().hasCondDepVal())
             RemodelBase::remodelAll(modp, om, size);
     }

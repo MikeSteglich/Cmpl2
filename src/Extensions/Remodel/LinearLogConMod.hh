@@ -65,6 +65,8 @@ namespace cmpl
         unsigned _attachNameConDltNeg;    ///< postfix for delta constraint name for linearization of negated comparison
         unsigned _attachNameVarDltNeg;    ///< postfix for delta variable name for linearization of negated comparison
 
+        realType _strictDist;             ///< minimal distance between both sides of a strict comparison with real values
+
 
         /************** overwritten methods of <code>ModuleBase</code> **********/
 
