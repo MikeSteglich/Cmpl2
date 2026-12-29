@@ -15,10 +15,11 @@ The general model can be formulated as follows:
 
 $$
 \begin{aligned}
-\sum_{h=1}^{n} \sum_{\substack{i=1 \\ i \neq h}}^{n} \sum_{j=1}^{n} \sum_{\substack{k=1 \\ k \neq j}}^{n} t_{hi} \cdot d_{jk} \cdot x_{hj} \cdot x_{ik} &\rightarrow \min! \\
-\text{s.t.} \qquad \sum_{j=1}^{n} x_{hj} &= 1; \quad h = 1(1)n \\
-\sum_{h=1}^{n} x_{hj} &= 1; \quad j = 1(1)n \\
-x_{hj} &\in \{0,1\}; \quad h = 1(1)n,\; j = 1(1)n
+& \sum_{h=1}^{n} \sum_{\substack{i=1 \\ i \neq h}}^{n} \sum_{j=1}^{n} \sum_{\substack{k=1 \\ k \neq j}}^{n} t_{hi} \cdot d_{jk} \cdot x_{hj} \cdot x_{ik} && \rightarrow \min! \\
+& \text{s.t.} \\
+& \sum_{j=1}^{n} x_{hj} && = 1; \quad h = 1(1)n \\
+& \sum_{h=1}^{n} x_{hj} && = 1; \quad j = 1(1)n \\
+& x_{hj} && \in \{0,1\}; \quad h = 1(1)n,\; j = 1(1)n
 \end{aligned}
 $$
 

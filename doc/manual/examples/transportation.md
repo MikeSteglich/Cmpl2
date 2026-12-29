@@ -10,10 +10,11 @@ The problem can be formulated in the form of the general linear programme:
 
 $$
 \begin{aligned}
-\sum_{i=1}^{m} \sum_{j=1}^{n} c_{ij} \cdot x_{ij} &\rightarrow \min! \\
-\text{s.t.} \qquad \sum_{j=1}^{n} x_{ij} &= s_{i}; \quad i = 1(1)m \\
-\sum_{i=1}^{m} x_{ij} &= d_{j}; \quad j = 1(1)n \\
-x_{ij} &\geq 0; \quad i = 1(1)m,\; j = 1(1)n
+& \sum_{i=1}^{m} \sum_{j=1}^{n} c_{ij} \cdot x_{ij} && \rightarrow \min! \\
+& \text{s.t.} \\
+& \sum_{j=1}^{n} x_{ij} && = s_{i}; \quad i = 1(1)m \\
+& \sum_{i=1}^{m} x_{ij} && = d_{j}; \quad j = 1(1)n \\
+& x_{ij} && \geq 0; \quad i = 1(1)m,\; j = 1(1)n
 \end{aligned}
 $$
 

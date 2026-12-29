@@ -26,9 +26,10 @@ The mathematical model can be formulated as follows:
 
 $$
 \begin{aligned}
-100 x_1 + 80 x_2 + 50 x_3 + 150 x_4 + 55 x_5 + 20 x_6 + 40 x_7 + 50 x_8 + 200 x_9 + 100 x_{10} &\rightarrow \max! \\
-\text{s.t.} \qquad 10 x_1 + 5 x_2 + 8 x_3 + 11 x_4 + 12 x_5 + 4 x_6 + 6 x_7 + 9 x_8 + 10 x_9 + 11 x_{10} &\leq 60 \\
-x_{j} &\in \{0,1\}; \quad j = 1(1)10
+& 100 x_1 + 80 x_2 + 50 x_3 + 150 x_4 + 55 x_5 + 20 x_6 + 40 x_7 + 50 x_8 + 200 x_9 + 100 x_{10} && \rightarrow \max! \\
+& \text{s.t.} \\
+& 10 x_1 + 5 x_2 + 8 x_3 + 11 x_4 + 12 x_5 + 4 x_6 + 6 x_7 + 9 x_8 + 10 x_9 + 11 x_{10} && \leq 60 \\
+& x_{j} && \in \{0,1\}; \quad j = 1(1)10
 \end{aligned}
 $$
 
@@ -112,9 +113,10 @@ The mathematical model can be formulated as follows:
 
 $$
 \begin{aligned}
-10 x_1 + 5 x_2 + 8 x_3 + 11 x_4 + 12 x_5 + 4 x_6 + 6 x_7 + 9 x_8 + 10 x_9 + 11 x_{10} &\rightarrow \min! \\
-\text{s.t.} \qquad 100 x_1 + 80 x_2 + 50 x_3 + 150 x_4 + 55 x_5 + 20 x_6 + 40 x_7 + 50 x_8 + 200 x_9 + 100 x_{10} &\geq 600 \\
-x_{j} &\in \{0,1\}; \quad j = 1(1)10
+& 10 x_1 + 5 x_2 + 8 x_3 + 11 x_4 + 12 x_5 + 4 x_6 + 6 x_7 + 9 x_8 + 10 x_9 + 11 x_{10} && \rightarrow \min! \\
+& \text{s.t.} \\
+& 100 x_1 + 80 x_2 + 50 x_3 + 150 x_4 + 55 x_5 + 20 x_6 + 40 x_7 + 50 x_8 + 200 x_9 + 100 x_{10} && \geq 600 \\
+& x_{j} && \in \{0,1\}; \quad j = 1(1)10
 \end{aligned}
 $$
 

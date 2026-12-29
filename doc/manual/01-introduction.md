@@ -46,10 +46,11 @@ Which quantities maximise the profit contribution? The mathematical model is
 
 $$
 \begin{aligned}
-30 \cdot x_1 + 20 \cdot x_2 &\rightarrow \max! \\
-\text{s.t.} \qquad 2 \cdot x_1 + x_2 &\leq 100 \\
-x_1 + x_2 &\leq 80 \\
-x_1, x_2 &\geq 0
+& 30 \cdot x_1 + 20 \cdot x_2 && \rightarrow \max! \\
+& \text{s.t.} \\
+& 2 \cdot x_1 + x_2 && \leq 100 \\
+& x_1 + x_2 && \leq 80 \\
+& x_1, x_2 && \geq 0
 \end{aligned}
 $$
 

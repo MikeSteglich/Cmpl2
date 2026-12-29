@@ -19,13 +19,13 @@ The mathematical model:
 
 $$
 \begin{aligned}
-75\,x_1 + 80\,x_2 + 50\,x_3 &\rightarrow \max! \\
-\text{s.t.} \qquad\qquad\qquad\qquad & \\
-8\,x_1 + 15\,x_2 + 12\,x_3 &\le 1000 \\
-15\,x_1 + 10\,x_2 + 8\,x_3 &\le 1000 \\
-x_1 &\in \{0, 1, \ldots, 250\} \\
-x_2 &\in \{0, 1, \ldots, 240\} \\
-x_3 &\in \{0, 1, \ldots, 250\}
+& 75\,x_1 + 80\,x_2 + 50\,x_3 && \rightarrow \max! \\
+& \text{s.t.} \\
+& 8\,x_1 + 15\,x_2 + 12\,x_3 && \le 1000 \\
+& 15\,x_1 + 10\,x_2 + 8\,x_3 && \le 1000 \\
+& x_1 && \in \{0, 1, \ldots, 250\} \\
+& x_2 && \in \{0, 1, \ldots, 240\} \\
+& x_3 && \in \{0, 1, \ldots, 250\}
 \end{aligned}
 $$
 
@@ -138,14 +138,14 @@ A binary variable $y_j$ is 1 if product $j$ is produced:
 
 $$
 \begin{aligned}
-75\,x_1 + 80\,x_2 + 50\,x_3 - 500\,y_1 - 400\,y_2 - 500\,y_3 &\rightarrow \max! \\
-\text{s.t.} \qquad\qquad\qquad\qquad & \\
-8\,x_1 + 15\,x_2 + 12\,x_3 &\le 1000 \\
-15\,x_1 + 10\,x_2 + 8\,x_3 &\le 1000 \\
-x_1 &\ge 45\,y_1, \quad x_1 \le 250\,y_1 \\
-x_2 &\ge 45\,y_2, \quad x_2 \le 240\,y_2 \\
-x_3 &\ge 45\,y_3, \quad x_3 \le 250\,y_3 \\
-x_j &\in \{0, 1, 2, \ldots\}, \quad y_j \in \{0, 1\} \qquad (j = 1, 2, 3)
+& 75\,x_1 + 80\,x_2 + 50\,x_3 - 500\,y_1 - 400\,y_2 - 500\,y_3 && \rightarrow \max! \\
+& \text{s.t.} \\
+& 8\,x_1 + 15\,x_2 + 12\,x_3 && \le 1000 \\
+& 15\,x_1 + 10\,x_2 + 8\,x_3 && \le 1000 \\
+& x_1 && \ge 45\,y_1, \quad x_1 \le 250\,y_1 \\
+& x_2 && \ge 45\,y_2, \quad x_2 \le 240\,y_2 \\
+& x_3 && \ge 45\,y_3, \quad x_3 \le 250\,y_3 \\
+& x_j && \in \{0, 1, 2, \ldots\}, \quad y_j \in \{0, 1\} \qquad (j = 1, 2, 3)
 \end{aligned}
 $$
 

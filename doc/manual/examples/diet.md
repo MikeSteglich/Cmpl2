@@ -21,12 +21,13 @@ The mathematical model can be formulated as follows:
 
 $$
 \begin{aligned}
-3.19 x_{BEEF} + 2.59 x_{CHK} + 2.29 x_{FISH} + 2.89 x_{HAM} + 1.89 x_{MCH} + 1.99 x_{MTL} + 1.99 x_{SPG} + 2.49 x_{TUR} &\rightarrow \min! \\
-\text{s.t.} \qquad 60 x_{BEEF} + 8 x_{CHK} + 8 x_{FISH} + 40 x_{HAM} + 15 x_{MCH} + 70 x_{MTL} + 25 x_{SPG} + 60 x_{TUR} &\geq 700 \\
-20 x_{BEEF} + 0 x_{CHK} + 10 x_{FISH} + 40 x_{HAM} + 35 x_{MCH} + 30 x_{MTL} + 50 x_{SPG} + 20 x_{TUR} &\geq 700 \\
-10 x_{BEEF} + 20 x_{CHK} + 15 x_{FISH} + 35 x_{HAM} + 15 x_{MCH} + 15 x_{MTL} + 25 x_{SPG} + 15 x_{TUR} &\geq 700 \\
-15 x_{BEEF} + 20 x_{CHK} + 10 x_{FISH} + 10 x_{HAM} + 15 x_{MCH} + 15 x_{MTL} + 15 x_{SPG} + 10 x_{TUR} &\geq 700 \\
-x_{j} \in \{2, 3, \ldots, 10\}; \quad j \in \{BEEF, CHK, FISH, HAM, MCH, MTL, SPG, TUR\} &
+& 3.19 x_{BEEF} + 2.59 x_{CHK} + 2.29 x_{FISH} + 2.89 x_{HAM} + 1.89 x_{MCH} + 1.99 x_{MTL} + 1.99 x_{SPG} + 2.49 x_{TUR} && \rightarrow \min! \\
+& \text{s.t.} \\
+& 60 x_{BEEF} + 8 x_{CHK} + 8 x_{FISH} + 40 x_{HAM} + 15 x_{MCH} + 70 x_{MTL} + 25 x_{SPG} + 60 x_{TUR} && \geq 700 \\
+& 20 x_{BEEF} + 0 x_{CHK} + 10 x_{FISH} + 40 x_{HAM} + 35 x_{MCH} + 30 x_{MTL} + 50 x_{SPG} + 20 x_{TUR} && \geq 700 \\
+& 10 x_{BEEF} + 20 x_{CHK} + 15 x_{FISH} + 35 x_{HAM} + 15 x_{MCH} + 15 x_{MTL} + 25 x_{SPG} + 15 x_{TUR} && \geq 700 \\
+& 15 x_{BEEF} + 20 x_{CHK} + 10 x_{FISH} + 10 x_{HAM} + 15 x_{MCH} + 15 x_{MTL} + 15 x_{SPG} + 10 x_{TUR} && \geq 700 \\
+& x_{j} \in \{2, 3, \ldots, 10\}; \quad j \in \{BEEF, CHK, FISH, HAM, MCH, MTL, SPG, TUR\} && 
 \end{aligned}
 $$
 

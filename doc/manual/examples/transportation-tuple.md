@@ -6,10 +6,11 @@ The mathematical model is based on the 2-tuple set `edges` that contains only th
 
 $$
 \begin{aligned}
-\sum_{(i,j) \in edges} c_{ij} \cdot x_{ij} &\rightarrow \min! \\
-\text{s.t.} \qquad \sum_{(k,j) \in edges,\; k=i} x_{kj} &= s_{i}; \quad i = 1(1)m \\
-\sum_{(i,l) \in edges,\; l=j} x_{il} &\leq d_{j}; \quad j = 1(1)n \\
-x_{ij} &\geq 0; \quad (i,j) \in edges
+& \sum_{(i,j) \in edges} c_{ij} \cdot x_{ij} && \rightarrow \min! \\
+& \text{s.t.} \\
+& \sum_{(k,j) \in edges,\; k=i} x_{kj} && = s_{i}; \quad i = 1(1)m \\
+& \sum_{(i,l) \in edges,\; l=j} x_{il} && \leq d_{j}; \quad j = 1(1)n \\
+& x_{ij} && \geq 0; \quad (i,j) \in edges
 \end{aligned}
 $$
 

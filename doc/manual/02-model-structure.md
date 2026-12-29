@@ -6,9 +6,10 @@ The structure of a CMPL model follows the standard model of linear programming (
 
 $$
 \begin{aligned}
-c^{T} \cdot x &\rightarrow \max! \\
-\text{s.t.} \qquad A \cdot x &\leq b \\
-x &\geq 0
+& c^{T} \cdot x && \rightarrow \max! \\
+& \text{s.t.} \\
+& A \cdot x && \leq b \\
+& x && \geq 0
 \end{aligned}
 $$
 
@@ -38,10 +39,11 @@ A simple example
 
 $$
 \begin{aligned}
-1 \cdot x_1 + 2 \cdot x_2 + 3 \cdot x_3 &\rightarrow \max! \\
-\text{s.t.} \qquad 5.6 \cdot x_1 + 7.7 \cdot x_2 + 10.5 \cdot x_3 &\leq 15 \\
-9.8 \cdot x_1 + 4.2 \cdot x_2 + 11.1 \cdot x_3 &\leq 20 \\
-x_n &\geq 0; \quad n \in \{1,2,3\}
+& 1 \cdot x_1 + 2 \cdot x_2 + 3 \cdot x_3 && \rightarrow \max! \\
+& \text{s.t.} \\
+& 5.6 \cdot x_1 + 7.7 \cdot x_2 + 10.5 \cdot x_3 && \leq 15 \\
+& 9.8 \cdot x_1 + 4.2 \cdot x_2 + 11.1 \cdot x_3 && \leq 20 \\
+& x_n && \geq 0; \quad n \in \{1,2,3\}
 \end{aligned}
 $$
 

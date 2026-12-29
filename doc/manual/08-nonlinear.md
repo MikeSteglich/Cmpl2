@@ -57,10 +57,11 @@ A budget is to be allocated to four assets. The portfolio has to reach a minimum
 
 $$
 \begin{aligned}
-\sum_{i} \sum_{j} \sigma_{ij} \cdot x_i \cdot x_j &\rightarrow \min! \\
-\text{s.t.} \qquad \sum_{i} x_i &= 1 \\
-\sum_{i} \mu_i \cdot x_i &\geq 6 \\
-0 \leq x_i &\leq 0.5
+& \sum_{i} \sum_{j} \sigma_{ij} \cdot x_i \cdot x_j && \rightarrow \min! \\
+& \text{s.t.} \\
+& \sum_{i} x_i && = 1 \\
+& \sum_{i} \mu_i \cdot x_i && \geq 6 \\
+& 0 \leq x_i && \leq 0.5
 \end{aligned}
 $$
 
@@ -105,9 +106,10 @@ A minimum output of 100 units is to be produced with three factors at minimum co
 
 $$
 \begin{aligned}
-25 \cdot r_1 + 40 \cdot r_2 + 10 \cdot r_3 &\rightarrow \min! \\
-\text{s.t.} \qquad 2 \cdot r_1^{0.3} \cdot r_2^{0.2} \cdot r_3^{0.4} &\geq 100 \\
-r_1, r_2, r_3 &\geq 0
+& 25 \cdot r_1 + 40 \cdot r_2 + 10 \cdot r_3 && \rightarrow \min! \\
+& \text{s.t.} \\
+& 2 \cdot r_1^{0.3} \cdot r_2^{0.2} \cdot r_3^{0.4} && \geq 100 \\
+& r_1, r_2, r_3 && \geq 0
 \end{aligned}
 $$
 
@@ -135,9 +137,10 @@ A warehouse is to be located in the plane so that the sum of the transport quant
 
 $$
 \begin{aligned}
-\sum_{i=1}^{5} m_i \cdot \sqrt{(u - a_i)^2 + (v - b_i)^2} &\rightarrow \min! \\
-\text{s.t.} \qquad (u - 50)^2 + (v - 45)^2 &\geq 15^2 \\
-0 \leq u, v &\leq 100
+& \sum_{i=1}^{5} m_i \cdot \sqrt{(u - a_i)^2 + (v - b_i)^2} && \rightarrow \min! \\
+& \text{s.t.} \\
+& (u - 50)^2 + (v - 45)^2 && \geq 15^2 \\
+& 0 \leq u, v && \leq 100
 \end{aligned}
 $$
 
