@@ -3,7 +3,11 @@
 ## Authors
 
 - **CMPL:** Thomas Schleiff, Halle (Saale), Germany, and Mike Steglich, Technical University of Applied Sciences Wildau, Germany
-- **Cmpl Studio, pyCMPL and CmplServer:** Mike Steglich
+- **Cmpl Studio:** Mike Steglich, co-author: Claude (Anthropic)
+- **pyCMPL:** Mike Steglich
+- **CmplServer:** Mike Steglich, co-author: Claude (Anthropic)
+
+The source code is available on GitHub: [CMPL](https://github.com/MikeSteglich/Cmpl2), [Cmpl Studio](https://github.com/MikeSteglich/CmplIde), [pyCMPL](https://github.com/MikeSteglich/pyCmpl) and [CmplServer](https://github.com/MikeSteglich/CmplServer).
 
 ## Licence
 
