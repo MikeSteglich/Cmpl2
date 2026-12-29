@@ -27,37 +27,11 @@
 #
 # **********************************************************************
 
-progPath="`dirname \"$0\"`"
-if [[ $progPath = "." ]] ; then
-	progPath="" 
+# opens the manual of CMPL in the browser
+manFile="$(cd "$(dirname "$0")/../doc" && pwd)/cmpl-manual.html"
+
+if [[ $OSTYPE == darwin* ]] ; then
+	open "$manFile"
 else
-	progPath=$progPath/
+	xdg-open "$manFile"
 fi
-
-manFile="$progPath"../doc/CMPL.pdf
-
-if [[ $OSTYPE == *darwin* ]] ; then
-	help="/usr/bin/open"
-elif [[ $OSTYPE == *linux* ]]; then
-  
-	FE=1
-	type -p evince &>/dev/null || FE=0
-	FO=1
-	type -p okular &>/dev/null || FO=0
-	FX=1
-	type -p xpdf &>/dev/null || FX=0
-
-
-	help=""
-
-	if  [ "$FE" = 1 ]; then
-    	help="evince"
-	elif  [ "$FO" = 1 ]; then
-    	help="okular" 
-	elif  [ "$FX" = 1 ]; then
-    	help="xpdf"      
-	fi
-fi
-
-
-$help  "$manFile" & 

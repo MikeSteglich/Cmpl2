@@ -3,11 +3,13 @@
 
 usage: build_manual.py [--pdf <chrome>] [--source <folder>] [--title <title>] [<folder for the result>]     (default folder: build)
 
+Needs pandoc: the program or the Python package pypandoc_binary (pip install pypandoc_binary).
 --source and --title are used for the manual of pyCMPL, which has the same structure. The name of the files comes from the title.
 """
 from html import unescape
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -28,6 +30,17 @@ table { border-collapse: collapse; margin: 1em 0 } tr { break-inside: avoid }
 th, td { border-bottom: 1px solid #d5dbe1; padding: 3px 10px; vertical-align: top } th { border-bottom: 2px solid #2b5c8a; text-align: left }
 math[display=block] { margin: 1em 0 }
 .toc { list-style: none; padding: 0; columns: 2; column-gap: 8mm; font-size: .92em } .toc li { margin: .25em 0 } .toc ul { list-style: none; padding-left: 2.2em; margin: 0; font-size: .92em }
+@media screen {
+  h1.title { margin-top: 1.5em }
+  pre.wide { font-size: 8.4pt; white-space: pre }
+  :target { scroll-margin-top: 1em }
+}
+@media screen and (max-width: 48em) { table { display: block; overflow-x: auto } .toc { columns: 1 } }
+@media screen and (min-width: 78em) {
+  body { margin-left: 24em; margin-right: 2em }
+  nav { position: fixed; left: 0; top: 0; bottom: 0; width: 20em; overflow-y: auto; padding: 0 1em 2em; background: #f4f6f8; border-right: 1px solid #dde3e9 }
+  nav h1 { font-size: 14pt } nav .toc { columns: 1 }
+}
 @media print { body { max-width: none; padding: 0 } }
 '''
 
@@ -42,6 +55,17 @@ def files():
             names = re.findall(r'^\| \[[^\]]*\]\((examples/[\w-]+\.md)\)', (ROOT / name).read_text(encoding='utf-8'), re.M)
             result += [('%s.%d' % (number, i + 1), n) for i, n in enumerate(names)]
     return result
+
+
+def find_pandoc():
+    program = shutil.which('pandoc')
+    if not program:
+        try:
+            import pypandoc
+            program = pypandoc.get_pandoc_path()
+        except (ImportError, OSError):
+            sys.exit('pandoc not found - install it, or: pip install pypandoc_binary')
+    return program
 
 
 def anchor(name):
@@ -68,6 +92,7 @@ def main():
     folder = pathlib.Path(args[0] if args else 'build')
     folder.mkdir(parents=True, exist_ok=True)
 
+    pandoc = find_pandoc()
     chapters = files()
     known = {anchor(n) for _, n in chapters}
     body, toc, ids, links = [], [], set(known), []
@@ -76,8 +101,8 @@ def main():
         text = (ROOT / name).read_text(encoding='utf-8')
         # attributes for check_examples.py are not shown
         text = re.sub(r'^```(\w+) [^\n]*$', r'```\1', text, flags=re.M)
-        html = subprocess.run(['pandoc', '-f', 'gfm+tex_math_dollars', '-t', 'html5', '--mathml', '--no-highlight', '--wrap=none',
-                               '--id-prefix', key + '--'], input=text, capture_output=True, text=True, check=True).stdout
+        html = subprocess.run([pandoc, '-f', 'gfm+tex_math_dollars', '-t', 'html5', '--mathml', '--no-highlight', '--wrap=none',
+                               '--id-prefix', key + '--'], input=text, capture_output=True, encoding='utf-8', check=True).stdout
         title = re.search(r'<h1[^>]*>(.*?)</h1>', html, re.S)[1]
         html = re.sub(r'<h1[^>]*>', '<h1 id="%s">%s ' % (key, number), html, count=1)
 
@@ -93,6 +118,11 @@ def main():
 
         html = re.sub(r'href="((?!https?:|mailto:|files/)[^"]*)"', link, html)
         html = re.sub(r'href="files/[^"]*"', '', html)
+        # links between the manuals of CMPL and pyCMPL: the HTML file beside it
+        if not chrome:
+            html = re.sub(r'href="https://github\.com/MikeSteglich/pyCmpl/blob/\w+/doc/manual/README\.md"', 'href="pycmpl-manual.html"', html)
+            html = re.sub(r'href="https://github\.com/MikeSteglich/Cmpl2/blob/\w+/doc/manual/(?:examples/)?([\w-]+)\.md(?:#([\w-]+))?"',
+                          lambda m: 'href="cmpl-manual.html%s"' % ('' if m[1] == 'README' else '#' + m[1] + ('--' + m[2] if m[2] else '')), html)
 
         def pre(m):
             lines = unescape(m[1]).split('\n')
@@ -109,8 +139,8 @@ def main():
         if target not in ids:
             print('missing target in', name, target)
 
-    page = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>%s</title><style>%s</style></head><body>' \
-           '<h1 class="title">%s</h1><p>Draft</p><h1>Contents</h1><ul class="toc">%s</ul>\n%s</body></html>\n' \
+    page = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title><style>%s</style></head><body>' \
+           '<h1 class="title">%s</h1><p>Draft</p><nav><h1>Contents</h1><ul class="toc">%s</ul></nav>\n%s</body></html>\n' \
            % (title_text, STYLE, title_text, '\n'.join(toc), '\n'.join(body))
     html_file = (folder / (re.sub(r' \d+', '', title_text).lower().replace(' ', '-') + '.html')).resolve()
     html_file.write_text(page, encoding='utf-8')

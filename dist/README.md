@@ -30,7 +30,7 @@ Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` 
 |---|---|---|---|---|
 | cmpl | `make`, C++17-Compiler, `cmake`, `git` (Excel-Dateien, der erste Lauf laedt OpenXLSX) | MSYS2 mit MinGW-w64 (`g++`, `make`, `cmake` im PATH) | `g++`, `make`, `cmake` | Xcode Command Line Tools, `cmake` |
 | Cmpl Studio | Flutter, IDE-Quellen unter `../CmplIde` | Visual Studio mit C++-Workload | GTK-3-Entwicklungspakete, `clang`, `cmake`, `ninja` | Xcode |
-| sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP) | | | |
+| sonst | `git` (pyCmpl-Tag klonen), Internet (Download von HiGHS und SCIP), fuer die Handbuecher `pandoc` oder `pip install pypandoc_binary` | | | |
 
 ## Inhalt der Distribution
 
@@ -47,7 +47,7 @@ Cmpl2/                         Windows / Linux
   pyCmpl/lib3/                 pyCmpl (Quellen)
   Cmpl Studio/                 Cmpl Studio[.exe] mit Flutter-Bibliotheken
                                (Windows: inkl. VC++-Runtime-DLLs)
-  doc/CMPL.pdf                 nur mit --manual
+  doc/                         Handbuecher von CMPL und pyCmpl (HTML)
   README.md LICENSE AUTHORS
 ```
 
@@ -83,7 +83,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 | SCIP | Release 10.1.0 (`scipoptsuite-…`), unveraendert, nur `scip` und die Bibliotheken, die es laedt | `--scip-version`, `--scip DIR` (mit `bin/scip`), `--no-scip` |
 | pyCmpl | Branch `devCmpl3` (pyCmpl 4 fuer CMPL 3) aus github.com/MikeSteglich/pyCmpl | `--pycmpl TAG` bzw. `--pycmpl BRANCH` oder `--pycmpl ../pyCmpl` (lokal) |
 | Cmpl Studio | `../CmplIde` | `--ide-src DIR`, `--ide-bundle PATH`, `--no-ide` |
-| Handbuch | keins | `--manual CMPL.pdf` |
+| Handbuecher | aus `doc/manual` von Cmpl2 und pyCmpl erzeugt | `--manual DIR` (fertige HTML-Dateien), `--no-manual` |
 
 ### SCIP
 
