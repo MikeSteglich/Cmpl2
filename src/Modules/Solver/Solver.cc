@@ -35,6 +35,7 @@
 #include "../../Control/MainData.hh"
 #include "../../CommonData/OptModel.hh"
 
+#include <algorithm>
 #include <cstdlib>
 #include <iomanip>
 #include <cstdio>
@@ -186,6 +187,13 @@ bool Solver::parseOption(int ref, int prio, CmdLineOptList::SingleOption *opt)
 
                 for (size_t i=1; i<opt->size();i++) {
                     string option=(*opt)[i];
+
+                    // the options are written line by line to files with commands or options of the solver
+                    if (any_of(option.begin(), option.end(), [](unsigned char c) { return (c < ' ' && c != '\t') || c == 0x7f; })) {
+                        _ctrl->errHandler().error(ERROR_LVL_NORMAL, _ctrl->printBuffer("option for solver '%s' contains control characters", solverName.c_str()), opt->loc(true));
+                        continue;
+                    }
+
                     vector <string> optList;
                     StringStore::split(option,optList,"=");
                     solverOption solOpt;

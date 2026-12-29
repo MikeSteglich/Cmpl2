@@ -155,6 +155,13 @@ namespace cmpl
         FormatExtension parseFormatExtName(CmdLineOptList::SingleOption *opt);
 
         /**
+         * check format for real number output: exactly one printf specifier for a real number
+         * @param f             format
+         * @return              true if valid
+         */
+        static bool validRealFormat(const string& f);
+
+        /**
          * initialize use of MPS format extensions
          */
         void initFormatExtFromDefault();

@@ -767,8 +767,11 @@ namespace cmpl
 			(dynamic_cast<OperationBase *>(a1->valFormula()))->posF(ctx, res, se);
         }
         else if (a1->t == TP_OPT_VAR) {
-            ValFormulaVarOp v(se, a1->optVar());
-            v.posF(ctx, res, se);
+            // not on the stack, because it can become part of the result
+            ValFormulaVarOp *f = new ValFormulaVarOp(se, a1->optVar());
+            f->posF(ctx, res, se);
+            if (!f->refCnt())
+                delete f;
         }
         else if (a1->isScalarNumber()) {
             posN(ctx, res, se, a1);

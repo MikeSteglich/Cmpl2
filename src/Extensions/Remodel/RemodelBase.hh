@@ -342,7 +342,7 @@ namespace cmpl
 
         private:
             RemodelCache<CacheMap> *_mapp;
-            const typename CacheMap::key_type& _key;
+            const typename CacheMap::key_type _key;         // copy, because the key of the caller can be a temporary value
 
             GuardInfo(RemodelCache<CacheMap> *m, const typename CacheMap::key_type& k): _mapp(m), _key(k)     { }
         };

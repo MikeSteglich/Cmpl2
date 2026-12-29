@@ -30,6 +30,7 @@
 
 
 #include <iomanip>
+#include <regex>
 
 #include "OutModelMps.hh"
 #include "OutModelExtData.hh"
@@ -195,8 +196,10 @@ namespace cmpl
         case OPTION_OUT_MODEL_MPS_REALFORMAT:
             if (opt->neg())
                 _realFormat.clear();
-            else
+            else if (validRealFormat((*opt)[0]))
                 _realFormat = (*opt)[0];
+            else
+                _ctrl->errHandler().error(ERROR_LVL_NORMAL, "invalid format for real number output, only one format specifier for a real number is allowed, e.g. %.8f", opt->loc(true));
             return true;
 
         case OPTION_OUT_MODEL_MPS_OBJNAME:
@@ -288,6 +291,17 @@ namespace cmpl
         s << "  -int-relax                    integer or binary variables are used as continues variables" << endl;
 
         //TODO: more format extensions
+    }
+
+    /**
+     * check format for real number output: exactly one printf specifier for a real number, because the format is used directly in printf
+     * @param f             format
+     * @return              true if valid
+     */
+    bool OutModelMps::validRealFormat(const string& f)
+    {
+        static const regex rx("%[-+ #0]*[0-9]{0,2}(\\.[0-9]{0,2})?l?[fFeEgGaA]");
+        return regex_match(f, rx);
     }
 
     /**

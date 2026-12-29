@@ -1,0 +1,69 @@
+#!/bin/bash
+# Test of contents of a cmpl file that could be misused: number formats, control characters, names in CSV files (Linux, macOS)
+# usage: ./test-content [cmpl]                the solvers are replaced by a script
+
+CMPL=$(realpath "${1:-../bin/cmpl}")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/cmpl-test-XXXXXX") || exit 1
+export HOME="$WORK/home"
+unset CMPL_SOLVERS
+mkdir -p "$HOME/.cmpl3"
+printf '#!/bin/sh\ncat "$2"\n' > "$HOME/solver"
+chmod +x "$HOME/solver"
+for s in cplex highs; do echo "$s $HOME/solver"; done > "$HOME/.cmpl3/solvers"
+cd "$WORK" || exit 1
+ERG=0
+
+result() {  # name, 0 if passed
+	if [ "$2" = 0 ]; then echo "$1 : OK"; else echo "$1 : failed"; ERG=1; fi
+}
+# killed after 20 seconds, exit code of cmpl in RC, output in OUT
+run() {
+	OUT=$(perl -e 'alarm 20; exec @ARGV' "$CMPL" "$@" 2>&1); RC=$?
+}
+body='var: x: real[0..5];
+obj: 1.5*x->max;
+con: 2.25*x<=7;'
+
+# format for real numbers in MPS files
+for f in '%n' '%s' '%5$n' '%f%n' '%*f' '%d' '%999f' 'x' '%'; do
+	printf '%%arg -f%% "%s"\n%s\n' "$f" "$body" > m.cmpl
+	run m.cmpl -m o.mps
+	grep -q "invalid format for real number output" <<< "$OUT"; result "-f% $f" $?
+done
+for f in '%f' '%.3f' '%12.6g' '%-+.2e' '%lf'; do
+	printf '%%arg -f%% "%s"\n%s\n' "$f" "$body" > m.cmpl
+	run m.cmpl -m o.mps
+	grep -q "error" <<< "$OUT"; result "-f% $f" $((! $?))
+done
+
+# function format()
+for f in '%5$s' '%1$d' '%9$n' '%n' '%hhhd' '%5%s' '%*1$d'; do
+	echo "echo(format(\"$f\",1));" > m.cmpl
+	run m.cmpl
+	[ $RC -lt 128 ] && grep -q "invalid format specifier" <<< "$OUT"; result "format $f" $?
+done
+echo 'echo(format("%d|%5.2f|%-4s|%c|%*d|%.*f|%ld|%05d|%%", 3, 2.5, "ab", "z", 4, 7, 1, 2.25, 8, 42));' > m.cmpl
+run m.cmpl
+grep -qxF '3| 2.50|ab  |z|   7|2.2|8|00042|%%' <<< "$OUT"; result "format valid" $?
+echo 'echo(format());' > m.cmpl
+run m.cmpl
+[ $RC -lt 128 ] && grep -q "first argument" <<< "$OUT"; result "format without argument" $?
+
+# plus sign before a variable, square of a variable
+printf 'var: x: real[0..5]; y: real[0..5];\nobj: x+y->max;\ncon: +x + y <= 5;\n' > m.cmpl
+run m.cmpl -fm o.mps
+[ $RC = 0 ] && [ "$(grep -c '^ [xy] ' o.mps)" = 2 ]; result "+x + y" $?
+printf 'var: x: real[0..5];\nobj: x->max;\ncon: x^2 <= 9;\n' > m.cmpl
+run m.cmpl -fm o.mps
+[ $RC = 0 ] && grep -q ENDATA o.mps; result "x^2" $?
+
+# control characters in options for a solver
+printf '%%opt cplex "threads=1\r\rxecute touch PWN"\n%s\n' "$body" > m.cmpl
+run m.cmpl -solver cplex
+grep -q "contains control characters" <<< "$OUT" && ! grep -q "xecute" <<< "$OUT"; result "control characters" $?
+printf '%%opt cplex threads=1\n%s\n' "$body" > m.cmpl
+run m.cmpl -solver cplex
+grep -qxF "set threads 1" <<< "$OUT"; result "option without control characters" $?
+
+cd / ; rm -r "$WORK"
+exit $ERG

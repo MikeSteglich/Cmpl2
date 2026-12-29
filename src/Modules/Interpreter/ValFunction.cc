@@ -1083,7 +1083,7 @@ namespace cmpl
         Info inf(rp);
         callForArrayAggr(ctx, ctx->opResult(), arg, &inf);
 
-        if (inf.formattp != TP_EMPTY || inf.nxtformat < strlen(inf.fullformat)) {
+        if (inf.fullformat && (inf.formattp != TP_EMPTY || inf.nxtformat < strlen(inf.fullformat))) {
             ctx->valueError(ctx->modp()->ctrl()->printBuffer("too less arguments for function '%s'", funcName()), arg);
             rp->append(inf.formatbuf);
             if (inf.fullformat)
@@ -1154,6 +1154,32 @@ namespace cmpl
 	}
 
     /**
+     * check a format specifier, which is used directly in printf: only flags, width, precision and length are allowed,
+     * especially no argument numbers like %5$s, because they read values that are not given
+     * @param s             format specifier, from % up to the type
+     * @return              true if valid
+     */
+    static bool validFormatSpec(const char *s)
+    {
+        s += 1 + strspn(s + 1, "-+ #0'");
+        if (*s == '*')
+            s++;
+        else
+            s += strspn(s, "0123456789");
+
+        if (*s == '.') {
+            s++;
+            if (*s == '*')
+                s++;
+            else
+                s += strspn(s, "0123456789");
+        }
+
+        size_t l = strspn(s, "hlLqjzt");
+        return l <= 2 && s[l] && !s[l + 1];
+    }
+
+    /**
      * get next format specifier and set info for it
      * @param ctx           execution context
      * @param inf           info object
@@ -1199,7 +1225,7 @@ namespace cmpl
 
         inf->formatbuf[i] = '\0';
 
-        if (!ff[p] || i >= 100 || inf->cntadd > 2) {
+        if (!ff[p] || i >= 100 || inf->cntadd > 2 || !validFormatSpec(inf->formatbuf)) {
             CmplValAuto f(TP_STRINGP, new string(ff + inf->nxtformat));
             ctx->valueError(ctx->modp()->ctrl()->printBuffer("invalid format specifier in function '%s'", funcName()), f, inf->formatse);
 
@@ -1363,7 +1389,7 @@ namespace cmpl
                 break;
 
             inf->buflen = res + 1;
-            delete inf->buf;
+            delete[] inf->buf;
             inf->buf = new char[inf->buflen];
         }
 
