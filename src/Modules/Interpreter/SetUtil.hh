@@ -232,6 +232,71 @@ namespace cmpl
          */
         static unsigned long addTupleToSet(ExecContext *ctx, CmplVal &res, const CmplVal &seta, const CmplVal &tup, bool ord, bool tcr, unsigned tps = 0);
 
+
+        /************** intersection and difference of sets **********/
+
+        /**
+         * intersection of two set or tuple values (result set has no user order)
+         * @param ctx			execution context
+         * @param res			return of result set
+         * @param se			syntax element id of operation
+         * @param a1			argument one value
+         * @param a2			argument two value
+         */
+        static void intersectSet(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2);
+
+        /**
+         * difference of two set or tuple values: all elements of the first set which are not in the second set (result set has no user order)
+         * @param ctx			execution context
+         * @param res			return of result set
+         * @param se			syntax element id of operation
+         * @param a1			argument one value
+         * @param a2			argument two value
+         */
+        static void subtractSet(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2);
+
+    private:
+        /**
+         * convert the arguments of a set operation to sets without user order
+         * @param ctx			execution context
+         * @param res			return of result set (only set if error)
+         * @param se			syntax element id of operation
+         * @param a1			argument one value
+         * @param a2			argument two value
+         * @param s1			return of argument one as set
+         * @param s2			return of argument two as set
+         * @param opName		name of operation for error message
+         * @return				false if error
+         */
+        static bool setOperands(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2, CmplVal& s1, CmplVal& s2, const char *opName);
+
+        /**
+         * get all elements of a finite set which are contained or not contained in another set
+         * @param ctx			execution context
+         * @param res			return of result set
+         * @param src			source set (must be finite and without user order)
+         * @param cmp			set to search the elements in (can be infinite)
+         * @param in			true: elements contained in cmp / false: elements not contained in cmp
+         */
+        static void filterSet(ExecContext *ctx, CmplVal& res, const CmplVal& src, const CmplVal& cmp, bool in);
+
+        /**
+         * get bounds if the set consists of all integers between two bounds (every bound can be missing)
+         * @param set			set (without user order)
+         * @param low			return of lower bound (TP_INT or TP_INFINITE)
+         * @param upp			return of upper bound (TP_INT or TP_INFINITE)
+         * @return				false if it is another set
+         */
+        static bool intRangeBounds(const CmplVal& set, CmplVal& low, CmplVal& upp);
+
+        /**
+         * construct set of all integers between two bounds
+         * @param res			return of result set
+         * @param low			lower bound (TP_INT or TP_INFINITE)
+         * @param upp			upper bound (TP_INT or TP_INFINITE)
+         */
+        static void constructIntRange(CmplVal& res, const CmplVal& low, const CmplVal& upp);
+
     private:
         /**
          * create a new SetFinite as copy of another set, with reduced base and/or added base element

@@ -66,6 +66,7 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
     ./test-cmpl 14_Datenfehler.cmpl -silent
     ./test-cmpl 16_DatenOhneProzent.cmpl -silent
     ./test-cmpl 16a_FehlendeKlammer.cmpl -silent
+    ./test-cmpl 17_Mengen.cmpl -silent
     cp 15_Excel.orig.xlsx 15_Excel.xlsx
     ./test-cmpl 15_Excel.cmpl -solver highs -silent -solutionAscii
     ./test-cmpl 15a_Excel-Ergebnis.cmpl -silent

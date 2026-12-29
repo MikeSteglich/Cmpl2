@@ -245,7 +245,7 @@ namespace cmpl
 
         if (_partCnt == 1) {
             unsigned long dummy;
-            return (SetUtil::tupleInSet(ctx, _parts[0], tup, dummy, tps, tr, true) == tr);
+            return (SetUtil::tupleInSet(ctx, _parts[0], tup, dummy, tps, tr, true) == tr + 1);
         }
 
         // check by tuple matching
@@ -282,7 +282,7 @@ namespace cmpl
         }
 
         CmplVal s(TP_SET_INF_TPL, const_cast<SetInfiniteTpl *>(this), false);		// CmplVal constructor with inc=false doesn't change this, so removing const is save here
-        TupleMatching tm(ctx, TupleMatching::matchIn, s, (ntpl ? tpl : tup), false);
+        TupleMatching tm(ctx, TupleMatching::matchIn, (ntpl ? tpl : tup), s, false);
 
         CmplValAuto res;
         return tm.match(res);

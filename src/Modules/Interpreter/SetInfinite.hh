@@ -106,6 +106,12 @@ namespace cmpl
 
     public:
         /**
+         * constructor
+         * (count of elements is not used for infinite sets, but it must not be 0, because then the set would be treated as empty)
+         */
+        SetInfinite(): _partCnt(0), _parts(NULL), _minRank(0), _maxRank(0)      { _cnt = ULONG_MAX; _markNF = false; _isCanonical = false; }
+
+        /**
          * destructor
          */
         ~SetInfinite()                                  { for (unsigned i = 0; i < _partCnt; i++) { _parts[i].dispose(); } delete[] _parts; }

@@ -1277,6 +1277,241 @@ namespace cmpl
 
 
     /**
+     * convert the arguments of a set operation to sets without user order
+     * @param ctx			execution context
+     * @param res			return of result set (only set if error)
+     * @param se			syntax element id of operation
+     * @param a1			argument one value
+     * @param a2			argument two value
+     * @param s1			return of argument one as set
+     * @param s2			return of argument two as set
+     * @param opName		name of operation for error message
+     * @return				false if error
+     */
+    bool SetUtil::setOperands(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2, CmplVal& s1, CmplVal& s2, const char *opName)
+    {
+        CmplValAuto t1, t2;
+        bool cv1 = convertToSetOrTuple(ctx, t1, *a1, typeConversionValue, false);
+        bool cv2 = convertToSetOrTuple(ctx, t2, *a2, typeConversionValue, false);
+
+        if (!cv1 || !cv2) {
+            string msg = string("illegal operand type for set ") + opName + " operation";
+            ctx->valueError(msg.c_str(), (!cv1 ? *a1 : *a2), se);
+            res->set(TP_SET_EMPTY);
+            return false;
+        }
+
+        SetBase::stripOrder(t1, s1);
+        SetBase::stripOrder(t2, s2);
+
+        CmplVal c;
+        if (SetBase::finite(s1) && canonicalSet(c, s1))
+            s1.moveFrom(c, true);
+        if (SetBase::finite(s2) && canonicalSet(c, s2))
+            s2.moveFrom(c, true);
+
+        return true;
+    }
+
+
+    /**
+     * intersection of two set or tuple values (result set has no user order)
+     * @param ctx			execution context
+     * @param res			return of result set
+     * @param se			syntax element id of operation
+     * @param a1			argument one value
+     * @param a2			argument two value
+     */
+    void SetUtil::intersectSet(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2)
+    {
+        CmplValAuto s1, s2;
+        if (!setOperands(ctx, res, se, a1, a2, s1, s2, "intersection"))
+            return;
+
+        bool all1 = (s1.t == TP_SET_ALL || s1.t == TP_SET_ALL_MNF);
+        bool all2 = (s2.t == TP_SET_ALL || s2.t == TP_SET_ALL_MNF);
+        bool ar1 = (s1.t == TP_SET_R1A || s1.t == TP_SET_R1A_MNF);
+        bool ar2 = (s2.t == TP_SET_R1A || s2.t == TP_SET_R1A_MNF);
+        CmplVal l1, u1, l2, u2;
+
+        if (SetBase::empty(s1) || SetBase::empty(s2)) {
+            res->set(TP_SET_EMPTY);
+        }
+        else if (all2 || (ar2 && SetBase::rank1(s1))) {
+            res->copyFrom(s1);
+        }
+        else if (all1 || (ar1 && SetBase::rank1(s2))) {
+            res->copyFrom(s2);
+        }
+        else if (intRangeBounds(s1, l1, u1) && intRangeBounds(s2, l2, u2)) {
+            bool lf = (l1.t == TP_INFINITE || (l2.t != TP_INFINITE && l2.v.i > l1.v.i));
+            bool uf = (u1.t == TP_INFINITE || (u2.t != TP_INFINITE && u2.v.i < u1.v.i));
+            constructIntRange(*res, (lf ? l2 : l1), (uf ? u2 : u1));
+        }
+        else {
+            bool f1 = SetBase::finite(s1);
+            bool f2 = SetBase::finite(s2);
+
+            if (!f1 && !f2) {
+                //TODO: infinite sets
+                ctx->valueError("set intersection operation not implemented for two infinite sets", s1, se);
+                res->set(TP_SET_EMPTY);
+            }
+            else if (f1 && (!f2 || SetBase::cnt(s1) <= SetBase::cnt(s2))) {
+                filterSet(ctx, *res, s1, s2, true);
+            }
+            else {
+                filterSet(ctx, *res, s2, s1, true);
+            }
+        }
+    }
+
+
+    /**
+     * difference of two set or tuple values: all elements of the first set which are not in the second set (result set has no user order)
+     * @param ctx			execution context
+     * @param res			return of result set
+     * @param se			syntax element id of operation
+     * @param a1			argument one value
+     * @param a2			argument two value
+     */
+    void SetUtil::subtractSet(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2)
+    {
+        CmplValAuto s1, s2;
+        if (!setOperands(ctx, res, se, a1, a2, s1, s2, "difference"))
+            return;
+
+        if (SetBase::empty(s1) || s2.t == TP_SET_ALL || s2.t == TP_SET_ALL_MNF) {
+            res->set(TP_SET_EMPTY);
+            return;
+        }
+        else if (SetBase::empty(s2)) {
+            res->copyFrom(s1);
+            return;
+        }
+
+        CmplVal l1, u1, l2, u2;
+        if (intRangeBounds(s1, l1, u1) && intRangeBounds(s2, l2, u2)) {
+            // remaining parts of the first set below and above the second set
+            bool below = (l2.t != TP_INFINITE && (l1.t == TP_INFINITE || l1.v.i < l2.v.i));
+            bool above = (u2.t != TP_INFINITE && (u1.t == TP_INFINITE || u1.v.i > u2.v.i));
+
+            if (!below && !above) {
+                res->set(TP_SET_EMPTY);
+                return;
+            }
+            else if (!below || !above) {
+                if (below && (u1.t == TP_INFINITE || u1.v.i >= l2.v.i))
+                    u1.set(TP_INT, l2.v.i - 1);
+                else if (above && (l1.t == TP_INFINITE || l1.v.i <= u2.v.i))
+                    l1.set(TP_INT, u2.v.i + 1);
+
+                constructIntRange(*res, l1, u1);
+                return;
+            }
+        }
+
+        if (!SetBase::finite(s1)) {
+            //TODO: infinite sets
+            ctx->valueError("set difference operation not implemented for infinite set as first operand", s1, se);
+            res->set(TP_SET_EMPTY);
+        }
+        else {
+            filterSet(ctx, *res, s1, s2, false);
+        }
+    }
+
+
+    /**
+     * get all elements of a finite set which are contained or not contained in another set
+     * @param ctx			execution context
+     * @param res			return of result set
+     * @param src			source set (must be finite and without user order)
+     * @param cmp			set to search the elements in (can be infinite)
+     * @param in			true: elements contained in cmp / false: elements not contained in cmp
+     */
+    void SetUtil::filterSet(ExecContext *ctx, CmplVal& res, const CmplVal& src, const CmplVal& cmp, bool in)
+    {
+        bool rank1 = SetBase::rank1(src);
+        SetConstructHelper sch(ctx->modp(), false);
+        CmplValAuto rs(TP_SET_EMPTY);
+
+        unsigned long cnt = 0;
+        unsigned long num;
+
+        // elements are iterated in standard order
+        SetIterator it(src, SetIterator::iteratorTupleVal, false);
+        for (it.begin(); it; it++) {
+            if ((tupleInSet(ctx, cmp, *it, num) != 0) == in) {
+                cnt++;
+
+                if (rank1) {
+                    CmplVal e;
+                    e.copyFrom(*it, false, false);
+                    sch.add(e);
+                }
+                else {
+                    CmplVal rn;
+                    addTupleToSet(ctx, rn, rs, *it, false, false);
+                    rs.moveFrom(rn, true);
+                }
+            }
+        }
+
+        if (cnt == 0) {
+            res.set(TP_SET_EMPTY);
+        }
+        else if (cnt == SetBase::cnt(src)) {
+            res.copyFrom(src);
+        }
+        else {
+            if (rank1)
+                sch.construct(rs);
+
+            if (!canonicalSet(res, rs))
+                res.moveFrom(rs);
+        }
+    }
+
+
+    /**
+     * get bounds if the set consists of all integers between two bounds (every bound can be missing)
+     * @param set			set (without user order)
+     * @param low			return of lower bound (TP_INT or TP_INFINITE)
+     * @param upp			return of upper bound (TP_INT or TP_INFINITE)
+     * @return				false if it is another set
+     */
+    bool SetUtil::intRangeBounds(const CmplVal& set, CmplVal& low, CmplVal& upp)
+    {
+        if (set.t == TP_SET_EMPTY || set.t == TP_SET_R1_ENUM || set.t == TP_SET_R1A || set.t == TP_SET_R1A_MNF || (set.t == TP_SET_R1_ALG && set.setAlg()->step() != 1))
+            return false;
+
+        return rank1IntBounds(low, upp, set);
+    }
+
+
+    /**
+     * construct set of all integers between two bounds
+     * @param res			return of result set
+     * @param low			lower bound (TP_INT or TP_INFINITE)
+     * @param upp			upper bound (TP_INT or TP_INFINITE)
+     */
+    void SetUtil::constructIntRange(CmplVal& res, const CmplVal& low, const CmplVal& upp)
+    {
+        if (low.t == TP_INFINITE && upp.t == TP_INFINITE)
+            res.set(TP_SET_R1_IINF);
+        else if (low.t == TP_INFINITE)
+            res.set(TP_SET_R1_INF_UB, upp.v.i);
+        else if (upp.t != TP_INFINITE)
+            constructAlg(res, low.v.i, upp.v.i, 1, false);
+        else if (low.v.i == 0)
+            res.set(TP_SET_R1A_INT);
+        else
+            res.set(TP_SET_R1_LB_INF, low.v.i);
+    }
+
+
+    /**
      * create a new SetFinite as copy of another set, with reduced base and/or added base element
      * @param ctx			execution context
      * @param set			source set (must be a finite set)
@@ -1518,6 +1753,23 @@ namespace cmpl
 
                         checkBaseSplitFinSet(res, false);
                     }
+                }
+            }
+
+            // if no element has a remaining part and the null tuple is not contained, then the base set itself is the result
+            if ((res ? res.t : set.t) == TP_SET_FIN) {
+                SetFinite *sf = (res ? res.setFinite() : set.setFinite());
+                bool onlyBase = (sf->baseCnt() > 0 && sf->minRank() > 0);
+
+                for (unsigned long i = 0; onlyBase && i < sf->baseCnt(true); i++) {
+                    CmplVal *ss = sf->subSet(i);
+                    onlyBase = (ss->t == TP_EMPTY || ss->t == TP_SET_NULL);
+                }
+
+                if (onlyBase) {
+                    CmplVal b;
+                    b.copyFrom(sf->baseSet());
+                    res.moveFrom(b, true);
                 }
             }
 
