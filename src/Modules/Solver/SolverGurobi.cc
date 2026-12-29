@@ -169,12 +169,12 @@ void SolverGurobi::checkSolverOutput(const string& line) {
   */
 void SolverGurobi::generateCmdLine() {
     // without a log file, Gurobi would write gurobi.log into the working directory
-    _solverCmdLine="\""+_solverBinName+"\" LogFile= JSONSolDetail=1 \"ResultFile=" + _instanceSolName + "\"";
+    _solverArgs = { "LogFile=", "JSONSolDetail=1", "ResultFile=" + _instanceSolName };
 
     for (size_t i=0; i<_solverOpts.size(); i++)
-        _solverCmdLine+= " " + _solverOpts[i].key + "=" + _solverOpts[i].value;
+        addSolverArgs(_solverOpts[i].key + "=" + _solverOpts[i].value);
 
-    _solverCmdLine+= " \"" + _instanceFileName + "\" 2>&1";
+    _solverArgs.push_back(_instanceFileName);
 }
 
 

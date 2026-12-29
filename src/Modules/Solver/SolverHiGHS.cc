@@ -187,10 +187,8 @@ void SolverHiGHS::writeOptFile(){
 void SolverHiGHS::generateCmdLine() {
     writeOptFile();
     
-    //_solverCmdLine=_solverBinName+" -c \"set load " + _instanceCmdName + "\" ";
-    _solverCmdLine="\""+_solverBinName+"\"";
-    _solverCmdLine+=" --options_file \"" + _instanceCmdName + "\"";
-    _solverCmdLine+=" \"" + _instanceFileName +"\"";
+    _solverArgs = { "--options_file", _instanceCmdName, _instanceFileName };
+    _solverStdErr = false;
 }
 
 

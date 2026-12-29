@@ -55,6 +55,8 @@ namespace cmpl
 	 */
 	class CmdLineOptList
 	{
+		friend class HeaderOpts;
+
 		friend class MainControl;
 		friend class ModuleBase;
 

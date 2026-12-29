@@ -149,12 +149,13 @@ void SolverCbc::run()
       */
 
 void SolverCbc::generateCmdLine(Solution* sol) {
-    _solverCmdLine="\""+_solverBinName+"\" \""+ _instanceFileName + "\"";
+    _solverArgs = { _instanceFileName };
 
     for (size_t i=0; i<_solverOpts.size(); i++)
-        _solverCmdLine+= " -" + _solverOpts[i].key + " " + _solverOpts[i].value;
+        addSolverArgs("-" + _solverOpts[i].key + " " + _solverOpts[i].value);
 
-    _solverCmdLine+= " -" + sol->objSense() + " -solve -gsolu \""+ _instanceSolName + "\" 2>&1";
+    for (const string& a : { "-" + sol->objSense(), string("-solve"), string("-gsolu"), _instanceSolName })
+        _solverArgs.push_back(a);
 }
 
 

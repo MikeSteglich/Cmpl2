@@ -1,0 +1,39 @@
+#!/bin/bash
+# Test of the start of the solvers: options in a cmpl file cannot run commands, valid options arrive unchanged (Linux, macOS)
+# usage: ./test-solverstart [cmpl]                the solvers are replaced by a script that shows its arguments
+
+CMPL=$(realpath "${1:-../bin/cmpl}")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/cmpl-test-XXXXXX") || exit 1
+export HOME="$WORK/my home"
+unset CMPL_SOLVERS
+mkdir -p "$HOME/.cmpl3"
+printf '#!/bin/sh\nfor a in "$@"; do echo "[$a]"; done\necho "[stderr]" >&2\n' > "$HOME/solver"
+chmod +x "$HOME/solver"
+for s in cbc glpk gurobi; do echo "$s $HOME/solver"; done > "$HOME/.cmpl3/solvers"
+cd "$WORK" || exit 1
+ERG=0
+
+check() {   # solver, arguments of %opt, expected lines
+	printf '%%opt %s %s\nvar: x: integer[0..5];\nobj: x->max;\ncon: 2*x<=7;\n' "$1" "$2" > m.cmpl
+	OUT=$("$CMPL" m.cmpl -solver "$1" 2>/dev/null)
+	OK=1
+	for e in "${@:3}" "[stderr]"; do grep -qxF -- "$e" <<< "$OUT" || { echo "$1 $2 : $e is missing"; OK=0; ERG=1; }; done
+	if [ -e PWN ]; then echo "$1 $2 : command executed"; OK=0; ERG=1; rm PWN; fi
+	[ $OK = 0 ] || echo "$1 $2 : OK"
+}
+
+for s in cbc glpk gurobi; do
+	for c in '$(touch PWN)' '`touch PWN`' '; touch PWN' '| touch PWN' '& touch PWN' '> PWN'; do
+		check $s "\"a=$c\""
+		check $s "\"a$c\""
+	done
+done
+check cbc "threads=8 ratio=0.02" "[-threads]" "[8]" "[-ratio]" "[0.02]"
+check cbc '"ratio 0.02"' "[-ratio]" "[0.02]"
+check cbc "\"a='b c'\"" "[-a]" "[b c]"
+check cbc 'a=$HOME' "[-a]" '[$HOME]'
+check glpk "tmlim=5 cuts" "[--tmlim]" "[5]" "[--cuts]"
+check gurobi "TimeLimit=5" "[TimeLimit=5]"
+
+cd / ; rm -r "$WORK"
+exit $ERG

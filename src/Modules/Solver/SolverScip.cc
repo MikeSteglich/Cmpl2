@@ -177,20 +177,19 @@ void SolverScip::writeOptFile(){
   * @brief generates the the solver specific command line for the solver
   */
 void SolverScip::generateCmdLine() {
-    // file name within a command of Scip, the whole command is quoted for the shell
-    auto quoted = [](const string& name) { return (name.find(' ') == string::npos ? name : "\\\"" + name + "\\\""); };
+    // file name within a command of Scip
+    auto quoted = [](const string& name) { return (name.find(' ') == string::npos ? name : "\"" + name + "\""); };
 
     _threads = max(1, solverThreads());
     _concurrentError = "";
     writeOptFile();
     
-    //_solverCmdLine=_solverBinName+" -c \"set load " + _instanceCmdName + "\" ";
-    _solverCmdLine="\""+_solverBinName+"\"";
-    _solverCmdLine+=" -c \"set load " + quoted(_instanceCmdName) + "\"";
-    _solverCmdLine+=" -c \"read "+quoted(_instanceFileName)+"\"";
-    _solverCmdLine+=(_threads>1 ? " -c concurrentopt" : " -c optimize");
-    _solverCmdLine+=" -c \"write solu "+quoted(_instanceSolName)+"\"";
-    _solverCmdLine+=" -c quit  2>&1";
+    _solverArgs.clear();
+    for (const string& c : { "set load " + quoted(_instanceCmdName), "read " + quoted(_instanceFileName),
+            string(_threads>1 ? "concurrentopt" : "optimize"), "write solu " + quoted(_instanceSolName), string("quit") }) {
+        _solverArgs.push_back("-c");
+        _solverArgs.push_back(c);
+    }
 
 }
 

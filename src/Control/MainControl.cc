@@ -35,6 +35,7 @@
 #include "ModuleBase.hh"
 #include "MainData.hh"
 #include "FileBase.hh"
+#include "HeaderOpts.hh"
 #include "ExtensionModule.hh"
 
 #include <iostream>
@@ -661,6 +662,10 @@ namespace cmpl
 	 */
 	void MainControl::appendCmdLineOpts(CmdLineOptList *opts, int step, bool curMod, bool ctrlMod)
 	{
+		// a cmpl file can come from somebody else
+		if (step == CMDLINE_OPT_PARSE_HEADER)
+			HeaderOpts::check(this, *opts);
+
 		// use for current running modules
 		if (curMod) {
 			for (map<ModuleBase*, Module*>::iterator it = _runningMod.begin(); it != _runningMod.end(); it++) {

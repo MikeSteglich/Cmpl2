@@ -1,0 +1,76 @@
+#!/bin/bash
+# Test of the options in the header of a cmpl file: files are only written in the folder of the model, no -url (Linux, macOS)
+# usage: ./test-header [cmpl]
+
+CMPL=$(realpath "${1:-../bin/cmpl}")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/cmpl-test-XXXXXX") || exit 1
+mkdir -p "$WORK/model/sub" "$WORK/other" "$WORK/model2"
+ln -s "$WORK/other" "$WORK/model/link"
+ln -s "$WORK/other/new" "$WORK/model/linkfile"
+cd "$WORK/model" || exit 1
+ERG=0
+
+run() {     # header line, further arguments
+	printf '%s\nvar: x: integer[0..5];\nobj: x->max;\ncon: 2*x<=7;\n' "$1" > "$WORK/model/m.cmpl"
+	shift
+	"$CMPL" "$@" 2>&1
+}
+denied() {  # header line, further arguments
+	OUT=$(run "$1" "${@:2}")
+	if ! grep -q "in the cmpl header" <<< "$OUT"; then echo "$* : no error"; ERG=1
+	elif [ -n "$(find "$WORK/other" "$WORK/model2" -type f)" ]; then echo "$* : file written"; ERG=1; rm -f "$WORK"/other/* "$WORK"/model2/*
+	else echo "$1 : OK"; fi
+}
+allowed() { # header line, written file, further arguments
+	OUT=$(run "$1" "${@:3}")
+	if grep -q "in the cmpl header" <<< "$OUT"; then echo "$1 : not allowed"; ERG=1
+	elif [ -n "$2" ] && [ ! -s "$2" ]; then echo "$1 : $2 is missing"; ERG=1
+	else echo "$1 : OK"; fi
+	[ -z "$2" ] || rm -f "$2"
+}
+
+for o in o-pre o-extern e cmsg p m fm nl mps-nl matrix solution solutionAscii solutionCsv; do
+	denied "%arg -$o ../other/x" m.cmpl
+done
+denied "%arg -o-pre $WORK/other/x" m.cmpl
+denied "%arg -o-pre=$WORK/other/x" m.cmpl
+denied "%arg -precompile.o-pre ../other/x" m.cmpl
+denied "%arg -o-pre!!! ../other/x" m.cmpl
+denied "%o-pre ../other/x" m.cmpl
+denied "%arg -o-pre ../other/x" m.cmpl -modules check-only
+denied "%arg -o-pre ../model2/x" m.cmpl
+denied "%arg -o-pre link/x" m.cmpl
+denied "%arg -o-pre linkfile" m.cmpl
+denied "%arg -o-pre sub/../../other/x" m.cmpl
+denied "%opt highs \"log_file=../other/x\"" m.cmpl
+denied "%opt highs \"log_file = $WORK/other/x\"" m.cmpl
+denied "%opt highs \"log_file=~/x\"" m.cmpl
+denied "%opt cbc \"solution ../other/x\"" m.cmpl
+denied "%opt cbc solution ../other/x" m.cmpl
+denied "%opt glpk log=../other/x" m.cmpl
+denied "%opt gurobi LogFile=../other/x" m.cmpl
+denied "%arg -url http://127.0.0.1:1" m.cmpl
+denied "%url http://127.0.0.1:1" m.cmpl
+
+allowed "%arg -o-pre x" x m.cmpl
+allowed "%arg -o-pre $WORK/model/x" x m.cmpl
+allowed "%arg -o-pre ./sub/x" sub/x m.cmpl
+allowed "%arg -m" m.mps m.cmpl
+allowed "%arg -solutionCsv" m.csv m.cmpl
+allowed "%arg -m 1" "" m.cmpl
+allowed "%opt highs log_file=x.log" x.log m.cmpl
+allowed "%opt highs mip_rel_gap=.02 threads=1" "" m.cmpl
+allowed "%opt scip limits/gap=0.02 limits/time=1e+10" "" m.cmpl
+allowed "%opt cbc threads 8 ratio 0.02" "" m.cmpl
+allowed "%display var=x*" "" m.cmpl
+allowed "" "$WORK/other/x" m.cmpl -o-pre "$WORK/other/x"
+allowed "" "$WORK/other/x" m.cmpl -opt highs "log_file=$WORK/other/x"
+
+cd "$WORK/other" || exit 1
+allowed "%arg -m" ../model/m.mps ../model/m.cmpl
+allowed "%arg -m ../model/x" ../model/x ../model/m.cmpl
+denied "%arg -m x" ../model/m.cmpl
+denied "%opt highs log_file=x" ../model/m.cmpl
+
+cd / ; rm -r "$WORK"
+exit $ERG

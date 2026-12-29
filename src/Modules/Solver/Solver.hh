@@ -157,7 +157,14 @@ protected:
     string _solverThreadsArg;           ///< argument of option -solver-threads / empty: option not specified
     LocationInfo _solverThreadsLoc;     ///< location of option -solver-threads
 
-    string _solverCmdLine;
+    vector<string> _solverArgs;         ///< arguments for the program of the solver, which is started without a shell
+    bool _solverStdErr;                 ///< read also the error output of the solver
+
+    /**
+     * @brief adds an option specified by the user to the arguments for the solver
+     * @param opt       option, it is split at white spaces outside of quotation marks
+     */
+    void addSolverArgs(const string& opt);
 
     bool _integerRelaxation;
 

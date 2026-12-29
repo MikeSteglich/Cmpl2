@@ -39,6 +39,8 @@
 #include <iomanip>
 #include <cstdio>
 #include <vector>
+#include <cerrno>
+#include <cctype>
 
 #include <sys/stat.h>
 
@@ -81,7 +83,8 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
     _solverName="HIGHS";
     _solverBinName = "";
 
-    _solverCmdLine="";
+    _solverArgs.clear();
+    _solverStdErr = true;
 
     _objName="";
     _objSense="";
@@ -540,6 +543,75 @@ int Solver::solverThreads() {
 }
 
 /**
+ * @brief adds an option specified by the user to the arguments for the solver
+ * @param opt       option, it is split at white spaces outside of quotation marks
+ */
+void Solver::addSolverArgs(const string& opt) {
+    string arg;
+    bool inArg = false;
+    char quote = '\0';
+
+    auto add = [&]() {
+#if !defined(_WIN32) && !defined(WIN32)
+        const char *home = getenv("HOME");
+        if (home && (arg == "~" || StringStore::startsWith(arg, "~/")))
+            arg.replace(0, 1, home);
+#endif
+        _solverArgs.push_back(arg);
+        arg.clear();
+        inArg = false;
+    };
+
+    for (char c : opt) {
+        if (quote) {
+            if (c == quote)
+                quote = '\0';
+            else
+                arg += c;
+        }
+        else if (c == '"' || c == '\'') {
+            quote = c;
+            inArg = true;
+        }
+        else if (isspace((unsigned char) c)) {
+            if (inArg)
+                add();
+        }
+        else {
+            arg += c;
+            inArg = true;
+        }
+    }
+    if (inArg)
+        add();
+}
+
+#if defined(_WIN32) || defined(WIN32)
+/**
+ * @brief quotes an argument for the command line of a program, as programs under Windows split it (CommandLineToArgvW)
+ */
+static string quotedArg(const string& arg) {
+    if (!arg.empty() && arg.find_first_of(" \t\n\v\"") == string::npos)
+        return arg;
+
+    string res = "\"";
+    size_t bs = 0;
+    for (char c : arg) {
+        if (c == '\\') {
+            bs++;
+            continue;
+        }
+        // backslashes are only special before a quotation mark
+        res.append(c == '"' ? 2 * bs + 1 : bs, '\\');
+        bs = 0;
+        res += c;
+    }
+    res.append(2 * bs, '\\');
+    return res + "\"";
+}
+#endif
+
+/**
  * @brief starts the solver as external process
  * @return          status of the solver
  */
@@ -549,7 +621,7 @@ int Solver::solve() {
     char buffer[buffSize];
     int ret;
 
-    if (_solverCmdLine.empty()) {
+    if (_solverArgs.empty()) {
         _ctrl->errHandler().internalError(_ctrl->printBuffer("Internal error, no cmd line for solver '%s' specified", _solverName.c_str())  );
     }
 
@@ -558,10 +630,6 @@ int Solver::solve() {
         solverThreads();
 
     CmplOutput(cout, "Solving instance using " + _solverName   );
-
-#if defined(_WIN32) || defined(WIN32)
-    _solverCmdLine="\""+_solverCmdLine+"\"";
-#endif
 
     try {
 
@@ -599,11 +667,20 @@ int Solver::solve() {
             SetInformationJobObject(hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli));
         }
 
-        string winCmdLine = "cmd.exe /c " + _solverCmdLine;
+        // Windows runs a batch file with cmd.exe, for which these characters have a special meaning also in quotation marks
+        string ext = StringStore::lowerCase(_solverBinName.substr(_solverBinName.size() < 4 ? 0 : _solverBinName.size() - 4));
+        bool batch = (ext == ".bat" || ext == ".cmd");
+
+        string winCmdLine = "\"" + _solverBinName + "\"";
+        for (const string& a : _solverArgs) {
+            if (batch && a.find_first_of("%!^&|<>\"\r\n") != string::npos)
+                _ctrl->errHandler().internalError(_ctrl->printBuffer("Argument for solver %s contains a character that is not possible for a batch file: '%s'", _solverName.c_str(), a.c_str()));
+            winCmdLine += " " + quotedArg(a);
+        }
         vector<char> cmdLineBuf(winCmdLine.begin(), winCmdLine.end());
         cmdLineBuf.push_back('\0');
 
-        BOOL started = CreateProcessA(NULL, cmdLineBuf.data(), NULL, NULL, TRUE,
+        BOOL started = CreateProcessA((batch ? NULL : _solverBinName.c_str()), cmdLineBuf.data(), NULL, NULL, TRUE,
                                        CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
 
         CloseHandle(hWritePipe);
@@ -651,7 +728,14 @@ int Solver::solve() {
 #else
 
         // run the solver in its own process group, so that a signal hitting this cmpl process
-        // can be forwarded to the whole group (the shell and anything it may have spawned)
+        // can be forwarded to the whole group (the solver and anything it may have spawned)
+
+        // without a shell, so that options in a cmpl file cannot contain commands
+        vector<char *> argv;
+        argv.push_back((char *) _solverBinName.c_str());
+        for (string& a : _solverArgs)
+            argv.push_back((char *) a.c_str());
+        argv.push_back(NULL);
 
         int pipeFd[2];
         if (pipe(pipeFd) == -1) {
@@ -676,11 +760,13 @@ int Solver::solve() {
 
             close(pipeFd[0]);
             dup2(pipeFd[1], STDOUT_FILENO);
+            if (_solverStdErr)
+                dup2(pipeFd[1], STDERR_FILENO);
             close(pipeFd[1]);
 
-            // the solver replaces the shell, so it is a direct child whose end can be awaited after a signal
-            execl("/bin/sh", "sh", "-c", ("exec " + _solverCmdLine).c_str(), (char*) NULL);
-            _exit(127);
+            // the solver is a direct child, so its end can be awaited after a signal
+            execv(_solverBinName.c_str(), argv.data());
+            _exit(errno == ENOENT ? 127 : 126);     // like a shell
         }
 
         setpgid(pid, pid); // also called by parent to avoid a race with the child's own setpgid()
