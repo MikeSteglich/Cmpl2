@@ -5,7 +5,7 @@ R=Path(__file__).resolve().parent.parent; C=os.environ.get('CMPL_BIN') or R/'Cmp
 S=os.environ.get('CMPL_TEST_SOLVERS','highs,scip,cplex,gurobi').split(',')
 def run(d,model,solver,*args,to=60):
     s=Path(d)/f'{solver}.json'
-    try: r=subprocess.run([str(C),model,'-solver',solver,'-solution',str(s),'-silent',*args],cwd=d,capture_output=True,text=True,errors='replace',timeout=to)
+    try: r=subprocess.run([str(C),model,'-solver',solver,'-solution',str(s),'-silent',*args],cwd=d,stdin=subprocess.DEVNULL,capture_output=True,text=True,errors='replace',timeout=to)
     except subprocess.TimeoutExpired: return 'timeout',None
     if not s.exists(): return 'rc%d: %s'%(r.returncode,(r.stderr+r.stdout).strip()[:260]),None
     j=json.loads(s.read_text(),parse_constant=lambda c:1/0)

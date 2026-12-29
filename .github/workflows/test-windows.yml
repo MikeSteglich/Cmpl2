@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: new, ref: aa9e8b2834dac2423a9ddda1a9f463e2a756ffaa}
+          - {name: new, ref: fecddbd818b8f9a8ebb1fc245ae7b0e9c829e8ed}
           - {name: before, ref: 6ef5ea8a4d924252d34c8927a21bedf1d0bf584b}
     defaults:
       run:
@@ -55,11 +55,28 @@ jobs:
           export PATH="$msys/ucrt64/bin:$PATH:$msys/usr/bin"
           python Cmpl2/dist/buildDist.py --no-ide --no-archive
           cp -r Cmpl2/dist/build/*/Cmpl2 stage
+      # CBC and GLPK from conda-forge, Gurobi from its own channel with the license for small models that is part of it
+      - name: Further solvers
+        run: |
+          "$CONDA/Scripts/conda.exe" create -y -q -p "$(cygpath -w "$PWD/solvers")" --override-channels -c conda-forge coin-or-cbc glpk &
+          "$CONDA/Scripts/conda.exe" search --override-channels -c gurobi gurobi=14 > /dev/null
+          wait
+          "$CONDA/Scripts/conda.exe" create -y -q -p "$(cygpath -w "$PWD/gurobi")" --override-channels -c gurobi -c conda-forge gurobi=14
+          stage=$(cygpath -m "$PWD/stage")
+          { echo "HIGHS $stage/Thirdparty/Highs/highs.exe"; echo "SCIP $stage/Thirdparty/Scip/bin/scip.exe"
+            for s in "CBC solvers cbc.exe" "GLPK solvers glpsol.exe" "GUROBI gurobi gurobi_cl.exe"; do
+              set -- $s; f=$(find $2 -name $3 -not -path '*/pkgs/*' | head -1); [ -n "$f" ] || { echo "::error::$3 is missing"; continue; }
+              echo "$1 $(cygpath -m "$PWD/$f")"; done; } | tee solvers.txt
+          echo "CMPL_SOLVERS=$(cygpath -w "$PWD/solvers.txt")" >> "$GITHUB_ENV"
+          echo "$(cygpath -w "$PWD/solvers/Library/bin")" >> "$GITHUB_PATH"
       - name: test-all
-        run: PYTHONUTF8=1 python ci/test/ci/run_tests.py Cmpl2 stage/bin/cmpl.exe results --jobs 4 --solvers HIGHS,SCIP | tee test-all.txt; mv test-all.txt results/
+        run: PYTHONUTF8=1 python ci/test/ci/run_tests.py Cmpl2 stage/bin/cmpl.exe results --jobs 4 --solvers HIGHS,SCIP,CBC,GLPK,GUROBI | tee test-all.txt; mv test-all.txt results/
       - name: random models with logical constraints
         if: matrix.name == 'new'
-        run: CMPL_BIN="$(cygpath -m "$PWD/stage/bin/cmpl.exe")" CMPL_TEST_SOLVERS=highs,scip PYTHONUTF8=1 python ci/test/ci/logic.py 100 | tee results/logic.txt
+        run: CMPL_BIN="$(cygpath -m "$PWD/stage/bin/cmpl.exe")" CMPL_TEST_SOLVERS=highs,scip,cbc,glpk,gurobi PYTHONUTF8=1 python ci/test/ci/logic.py 100 | tee results/logic.txt
+      - name: all models with all solvers
+        if: matrix.name == 'new'
+        run: CMPL_SRC=Cmpl2 CMPL_BIN="$(cygpath -m "$PWD/stage/bin/cmpl.exe")" CMPL_TEST_SOLVERS=highs,scip,cbc,glpk,gurobi PYTHONUTF8=1 python ci/test/ci/models.py | tee results/models.txt
       - name: test-json
         if: ${{ !cancelled() && matrix.name == 'new' }}
         run: PYTHONUTF8=1 python Cmpl2/test/test-json stage/bin/cmpl.exe 2>&1 | tee results/test-json.txt
@@ -104,7 +121,7 @@ jobs:
         run: |
           import subprocess
           def show(title, text):
-              text = text.strip()[-3500:] or '-'
+              text = text.strip()[-9000:] or '-'
               print('::notice title=%s::%s' % (title, text.replace('%', '%25').replace('\r', '').replace('\n', '%0A')))
           def lines(f, drop=()):
               try: return [l for l in open(f, encoding='utf-8', errors='replace').read().splitlines() if not any(d in l for d in drop)]
@@ -114,6 +131,8 @@ jobs:
           for v in 'before', 'new':
               show('test-all ' + v, '\n'.join(lines(f'results-{v}/test-all.txt', [' OK '])))
           show('logic', '\n'.join(lines('results-new/logic.txt')))
+          m = lines('results-new/models.txt')
+          show('models', '%d ok\n' % sum(l.startswith('ok') for l in m) + '\n'.join(l[:110] for l in m if not l.startswith('ok') and 'cannot' not in l))
           j = lines('results-new/test-json.txt')
           show('test-json', '%d OK\n' % sum(' : OK' in l for l in j) + '\n'.join(l for l in j if ' : OK' not in l))
           for t in 'header', 'content':
