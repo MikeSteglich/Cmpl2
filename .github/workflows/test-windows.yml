@@ -4,6 +4,7 @@ name: Tests on Windows
 on:
   push:
     branches: ['claude/project-thread-pj0twb']
+    paths: ['.github/workflows/test-windows.yml']
 
 permissions:
   contents: read
@@ -17,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: new, ref: eb8a5869c32ef3293820b782a8040c293951711e}
+          - {name: new, ref: aa9e8b2834dac2423a9ddda1a9f463e2a756ffaa}
           - {name: before, ref: 6ef5ea8a4d924252d34c8927a21bedf1d0bf584b}
     defaults:
       run:
@@ -55,7 +56,10 @@ jobs:
           python Cmpl2/dist/buildDist.py --no-ide --no-archive
           cp -r Cmpl2/dist/build/*/Cmpl2 stage
       - name: test-all
-        run: PYTHONUTF8=1 python ci/test/run_tests.py Cmpl2 stage/bin/cmpl.exe results --jobs 4 --solvers HIGHS,SCIP
+        run: PYTHONUTF8=1 python ci/test/ci/run_tests.py Cmpl2 stage/bin/cmpl.exe results --jobs 4 --solvers HIGHS,SCIP | tee test-all.txt; mv test-all.txt results/
+      - name: random models with logical constraints
+        if: matrix.name == 'new'
+        run: CMPL_BIN="$(cygpath -m "$PWD/stage/bin/cmpl.exe")" CMPL_TEST_SOLVERS=highs,scip PYTHONUTF8=1 python ci/test/ci/logic.py 100 | tee results/logic.txt
       - name: test-json
         if: ${{ !cancelled() && matrix.name == 'new' }}
         run: PYTHONUTF8=1 python Cmpl2/test/test-json stage/bin/cmpl.exe 2>&1 | tee results/test-json.txt
@@ -86,3 +90,33 @@ jobs:
           name: stage-${{ matrix.name }}
           path: stage
           retention-days: 3
+
+  # differences between the outputs of both versions, readable beside the run without opening the log
+  compare:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+      - shell: python3 {0}
+        run: |
+          import subprocess
+          def show(title, text):
+              text = text.strip()[-3500:] or '-'
+              print('::notice title=%s::%s' % (title, text.replace('%', '%25').replace('\r', '').replace('\n', '%0A')))
+          def lines(f, drop=()):
+              try: return [l for l in open(f, encoding='utf-8', errors='replace').read().splitlines() if not any(d in l for d in drop)]
+              except OSError as e: return [str(e)]
+          d = subprocess.run(['diff', '-rb', '-x', '*.txt', '-x', 'result.json', 'results-before', 'results-new'], capture_output=True, text=True, errors='replace').stdout
+          show('outputs before and new', d)
+          for v in 'before', 'new':
+              show('test-all ' + v, '\n'.join(lines(f'results-{v}/test-all.txt', [' OK '])))
+          show('logic', '\n'.join(lines('results-new/logic.txt')))
+          j = lines('results-new/test-json.txt')
+          show('test-json', '%d OK\n' % sum(' : OK' in l for l in j) + '\n'.join(l for l in j if ' : OK' not in l))
+          for t in 'header', 'content':
+              j = lines(f'results-new/test-{t}.txt')
+              show('test-' + t, '%d OK\n' % sum(' : OK' in l for l in j) + '\n'.join([l for l in j if ' : OK' not in l][:25]))
+          show('pyCmpl', '\n'.join(lines('results-new/pycmpl.txt')[-25:]))
