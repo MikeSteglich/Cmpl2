@@ -1,0 +1,88 @@
+# Builds cmpl with HiGHS and SCIP on Windows and runs the tests of test/test-all, for this version and an older one to compare
+name: Tests on Windows
+
+on:
+  push:
+    branches: ['claude/project-thread-pj0twb']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: new, ref: eb8a5869c32ef3293820b782a8040c293951711e}
+          - {name: before, ref: 6ef5ea8a4d924252d34c8927a21bedf1d0bf584b}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+          path: Cmpl2
+      - uses: actions/checkout@v4
+        if: matrix.name == 'new'
+        with:
+          repository: MikeSteglich/pyCmpl
+          ref: devCmpl3
+          path: pyCmpl
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make make
+          path-type: inherit
+      - name: Build
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          msys=$(cygpath -u "$MSYS2_LOCATION")
+          export PATH="$msys/ucrt64/bin:$PATH:$msys/usr/bin"
+          python Cmpl2/dist/buildDist.py --no-ide --no-archive
+          cp -r Cmpl2/dist/build/*/Cmpl2 stage
+      - name: test-all
+        run: PYTHONUTF8=1 python ci/test/run_tests.py Cmpl2 stage/bin/cmpl.exe results --jobs 4 --solvers HIGHS,SCIP
+      - name: test-json
+        if: ${{ !cancelled() && matrix.name == 'new' }}
+        run: PYTHONUTF8=1 python Cmpl2/test/test-json stage/bin/cmpl.exe 2>&1 | tee results/test-json.txt
+      # written for Linux and macOS, on Windows only to look at the output
+      - name: test-header, test-content
+        if: ${{ !cancelled() && matrix.name == 'new' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          bash Cmpl2/test/test-header "$PWD/stage/bin/cmpl.exe" > results/test-header.txt 2>&1 &
+          bash Cmpl2/test/test-content "$PWD/stage/bin/cmpl.exe" > results/test-content.txt 2>&1 &
+          wait
+          cat results/test-header.txt results/test-content.txt
+      - name: pyCmpl
+        if: ${{ !cancelled() && matrix.name == 'new' }}
+        run: |
+          python -m pip install -q pytest openpyxl numpy
+          CMPLHOME="$(cygpath -m "$PWD/stage")/" python -m pytest -q pyCmpl/tests 2>&1 | tee results/pycmpl.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.name }}
+          path: results
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-${{ matrix.name }}
+          path: stage
+          retention-days: 3
