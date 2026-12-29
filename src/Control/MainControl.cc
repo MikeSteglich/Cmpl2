@@ -183,10 +183,12 @@ namespace cmpl
 			exitCode = e.exitCode();
 		}
 		catch (ModuleException) {
+			_errHandler.writeCmplMsg(true, "error in a module");
 			exitCode = -2;
 		}
         catch (exception& e) {
 			cerr << "internal cmpl error: " << e.what() << endl;
+			_errHandler.writeCmplMsg(true, string("internal cmpl error: ") + e.what());
 			exitCode = -1;
 		}
 

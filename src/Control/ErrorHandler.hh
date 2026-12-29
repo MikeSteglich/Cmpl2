@@ -75,6 +75,7 @@ namespace cmpl
 
         FileOutput *_cmplMsgOut;		///< info for messages as JSON / NULL: not wanted
         FileOutput *_cmplMsgXmlOut;		///< info for messages in the former XML format / NULL: not wanted
+        bool _cmplMsgWritten;			///< messages are already written
 
 		const char *_curModule;			///< name of current executed module
 		const char *_execStep;			///< current step of execution within the module
@@ -136,7 +137,7 @@ namespace cmpl
          * write error messages to cmplMsg file
          * @param fatal         after a fatal error: only as JSON, the former XML format has never been written then
          */
-        void writeCmplMsg(bool fatal = false);
+        void writeCmplMsg(bool fatal = false, const string& failure = "");
 
 
 		/**
@@ -248,7 +249,7 @@ namespace cmpl
         /**
          * write error messages as JSON
          */
-        void writeCmplMsgJson(ostream& ostr);
+        void writeCmplMsgJson(ostream& ostr, const string& failure);
 
         /**
          * write error messages in the former XML format

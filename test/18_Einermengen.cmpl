@@ -1,0 +1,12 @@
+# indexation of arrays with sets with only one element: the result remains an array
+
+parameters:
+	a[1..2, 1..2] := ((1, 2), (3, 4));
+	d[set("p", "r"), set("q", "s")] := ((1, 2), (3, 4));
+	f[set([1, 2], [2, 1])] := (7, 8);
+
+	b := a[*2, *1];   {i in defset(b): echo("a[*2,*1]: " + i + " " + b[i]);}
+	b1 := a[*2, 1];   {i in defset(b1): echo("a[*2,1]: " + i + " " + b1[i]);}
+	b2 := a[2, *1];   {i in defset(b2): echo("a[2,*1]: " + i + " " + b2[i]);}
+	b3 := d[*"r", *"q"];   {i in defset(b3): echo("d[*r,*q]: " + i + " " + b3[i]);}
+	b4 := f[*2, *1];   {i in defset(b4): echo("f[*2,*1]: " + i + " " + b4[i]);}

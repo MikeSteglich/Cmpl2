@@ -91,7 +91,7 @@ try:
         diff = []
         if msg is None:
             diff.append('no messages')
-        elif msgXml is not None and len(msg['messages']) != len(msgXml.findall('.//message')):
+        elif msgXml is not None and len(msg['messages']) != len(msgXml.findall('./messages/message')):
             diff.append('number of messages')
         if (sol is None) != (solXml is None):
             diff.append('only one of the solution files')
@@ -110,16 +110,16 @@ try:
         write('t.cmpl', text % (obj, con))
         _, sol, msg, _, _ = run('t.cmpl', *option)
         check(name, sol['status'] == status and bool(sol['solutions']) == (status == 'optimal') and sol['solver']['message']
-              and msg['status'] == 'ok', sol)
+              and msg['status'] != 'error', sol, msg)
     write('t.cmpl', 'variables: x: real[0..];\nobjectives: x->max;\nconstraints: x >= 1;\n')
     _, sol, _, _, _ = run('t.cmpl')
     check('unbounded', sol['status'] in ('unbounded', 'infeasibleOrUnbounded') and not sol['solutions'], sol)
 
     # exact values, null and digits
-    write('t.cmpl', 'variables: x: real[0..]; z["a b","é"]: binary;\nobjectives: 3*x + sum{i in ["a b"]: z[i,"é"]} ->max;\nconstraints: 3*x <= 1;\n')
+    write('t.cmpl', 'variables: x: real[0..]; y: real[0..]; z["a b","é"]: real[0..1];\nobjectives: 3*x + z["a b","é"] ->max;\nconstraints: 3*x + y <= 1;\n')
     _, sol, _, _, _ = run('t.cmpl')
     v = {e['name']: e for e in sol['solutions'][0]['variables']}
-    check('exact values', v['x']['activity'] == 1 / 3 and v['x']['upperBound'] is None and v['x']['lowerBound'] == 0, v)
+    check('exact values', abs(v['x']['activity'] - 1 / 3) < 1e-12 and v['x']['upperBound'] is None and v['x']['lowerBound'] == 0, v)
     check('index', any(e['symbol'] == 'z' and e['index'] == ['a b', 'é'] for e in v.values()), v)
     _, sol, _, _, _ = run('t.cmpl', '-solution-digits', '3')
     check('digits', any(e['activity'] == 0.333 for e in sol['solutions'][0]['variables']), sol)

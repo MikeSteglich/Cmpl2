@@ -271,6 +271,7 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
     const char *mode;
 
     unsigned long conIdx=0;
+    bool hasObj=false;
 
     StringStore *sstore = mb->modp()->data()->globStrings();
     string *colNames = om->colNames(sstore, 0, '_', 100);
@@ -343,6 +344,10 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
                 _rowIdxMap[i]=conIdx;
                 conIdx++;
             }
+            else {
+                _objRowPos=conIdx;
+                hasObj=true;
+            }
         }
     }
 
@@ -385,6 +390,8 @@ void Solution::prepareSolutionData(string probName, string solver,  bool intRela
     }
 
     _nrOfConstraints=conIdx;
+    if (!hasObj)
+        _objRowPos=conIdx;
 
     bool hasInt = false;
     unsigned long mpsIdx=0;
@@ -552,6 +559,8 @@ void Solution::readFromJson(const JsonValue& doc)
     _nrOfVariables = (unsigned long) doc["model"]["variables"].num();
     _nrOfConstraints = (unsigned long) doc["model"]["constraints"].num();
     _nrOfIntegerVariables = 0;
+    _objRowPos = 0;
+    _hasMarginal = true;
     _objName = doc["objective"]["name"].str();
     _objSense = doc["objective"]["sense"].str();
     _solver = doc["solver"]["name"].str();

@@ -49,6 +49,7 @@ namespace cmpl
 	{
 		_errOut = NULL;
         _cmplMsgOut = _cmplMsgXmlOut = NULL;
+        _cmplMsgWritten = false;
 
 		_curModule = NULL;
 		_execStep = NULL;
@@ -280,8 +281,13 @@ namespace cmpl
      * write error messages to cmplMsg file
      * @param fatal         after a fatal error: only as JSON, the former XML format has never been written then
      */
-    void ErrorHandler::writeCmplMsg(bool fatal)
+    void ErrorHandler::writeCmplMsg(bool fatal, const string& failure)
     {
+        // not a second time, if the error comes after the messages have been written
+        if (_cmplMsgWritten)
+            return;
+        _cmplMsgWritten = true;
+
         for (int xml = 0; xml < (fatal ? 1 : 2); xml++) {
             FileOutput *out = (xml ? _cmplMsgXmlOut : _cmplMsgOut);
             if (!out)
@@ -292,7 +298,7 @@ namespace cmpl
                 if (xml)
                     writeCmplMsgXml(*out->open());
                 else
-                    writeCmplMsgJson(*out->open());
+                    writeCmplMsgJson(*out->open(), failure);
                 out->close();
             }
             catch (exception& e) {
@@ -304,13 +310,14 @@ namespace cmpl
     /**
      * write error messages as JSON. The first and the last line contain only a brace, as in the CmplSolution document
      */
-    void ErrorHandler::writeCmplMsgJson(ostream& ostr)
+    void ErrorHandler::writeCmplMsgJson(ostream& ostr, const string& failure)
     {
         MainData *data = _ctrl->data();
+        bool onlyFailure = (!failure.empty() && data->errorCnt() == 0);
         ostr << "{\n  \"format\": \"CmplMessages\",\n  \"formatVersion\": " << CMPL_JSON_FORMAT_VERSION
              << ",\n  \"cmplVersion\": " << JsonValue::quote(CMPL_VERSION) << ",\n  \"cmplBuild\": " << JsonValue::quote(MainControl::build())
              << ",\n  \"model\": " << JsonValue::quote(string(data->cmplFileBase()) + ".cmpl")
-             << ",\n  \"status\": \"" << (data->errorCnt() > 0 ? "error" : data->warnCnt() > 0 ? "warning" : "ok") << "\""
+             << ",\n  \"status\": \"" << (data->errorCnt() > 0 || onlyFailure ? "error" : data->warnCnt() > 0 ? "warning" : "ok") << "\""
              << ",\n  \"messages\": [";
 
         bool first = true, related = false;
@@ -333,6 +340,13 @@ namespace cmpl
                      << "\", \"module\": " << JsonValue::quote(e.module) << ",\n     " << place;
                 first = related = false;
             }
+        }
+        if (onlyFailure) {
+            if (!first)
+                ostr << (related ? "]}," : "},");
+            ostr << "\n    {\"type\": \"fatal\", \"module\": " << JsonValue::quote(_curModule ? _curModule : "")
+                 << ",\n     \"text\": " << JsonValue::quote(failure) << ", \"location\": null, \"locationText\": \"\"";
+            first = related = false;
         }
         ostr << (first ? "]" : related ? "]}\n  ]" : "}\n  ]") << "\n}\n";
     }
