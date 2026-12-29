@@ -111,6 +111,12 @@ namespace cmpl
         virtual bool equals(ValFormula *f2)         { return (this == f2); }
 
         /**
+         * get number for calculating the hash of a value within a formula (0 for a value without content, because its data are not initialized)
+         * @param v     value
+         */
+        static unsigned long hashNumber(const CmplVal& v)   { return (v.useNothing() ? 0 : (unsigned long)v.v.i); }
+
+        /**
          * get hash for formula
          */
         virtual size_t formulahash()                { return hash<uintptr_t>{}((uintptr_t)this); }
@@ -463,7 +469,7 @@ namespace cmpl
         /**
          * get hash for formula
          */
-        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_optVar.optVar()->id())) ^ (hash<unsigned long>{}((unsigned long)(_factor.v.i)) << 16)); }
+        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_optVar.optVar()->id())) ^ (hash<unsigned long>{}((unsigned long)(hashNumber(_factor))) << 16)); }
 
         /**
          * write contents of the object to a stream
@@ -589,7 +595,7 @@ namespace cmpl
         /**
          * get hash for formula
          */
-        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_optVars[0].optVar()->id())) ^ (_optVars.size() > 1 ? hash<unsigned long>{}((unsigned long)(_optVars[1].optVar()->id())) << 8 : 0) ^ (hash<unsigned long>{}((unsigned long)(_factor.v.i + _optVars.size())) << 16)); }
+        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_optVars[0].optVar()->id())) ^ (_optVars.size() > 1 ? hash<unsigned long>{}((unsigned long)(_optVars[1].optVar()->id())) << 8 : 0) ^ (hash<unsigned long>{}((unsigned long)(hashNumber(_factor) + _optVars.size())) << 16)); }
 
         /**
          * write contents of the object to a stream
@@ -769,7 +775,7 @@ namespace cmpl
         /**
          * get hash for formula
          */
-        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_terms[1].optVar()->id())) ^ (hash<unsigned long>{}((unsigned long)(_terms[_terms.size()-1].optVar()->id())) << 8) ^ (hash<unsigned long>{}((unsigned long)(_terms[0].v.i + _constTerm.v.i + _terms.size())) << 16)); }
+        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_terms[1].optVar()->id())) ^ (hash<unsigned long>{}((unsigned long)(_terms[_terms.size()-1].optVar()->id())) << 8) ^ (hash<unsigned long>{}((unsigned long)(hashNumber(_terms[0]) + hashNumber(_constTerm) + _terms.size())) << 16)); }
 
         /**
          * write contents of the object to a stream
@@ -1073,7 +1079,7 @@ namespace cmpl
         /**
          * get hash for formula
          */
-        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_compLe ? 1 : 0) + (_compGe ? 2 : 0) + (_compNeg ? 4 : 0)) ^ ((_leftSide.t == TP_FORMULA ? _leftSide.valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_leftSide.v.i)) << 4) ^ ((_rightSide.t == TP_FORMULA ? _rightSide.valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_rightSide.v.i)) << 8)); }
+        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_compLe ? 1 : 0) + (_compGe ? 2 : 0) + (_compNeg ? 4 : 0)) ^ ((_leftSide.t == TP_FORMULA ? _leftSide.valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_leftSide))) << 4) ^ ((_rightSide.t == TP_FORMULA ? _rightSide.valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_rightSide))) << 8)); }
 
         /**
          * write contents of the object to a stream
@@ -1229,7 +1235,7 @@ namespace cmpl
         /**
          * get hash for formula
          */
-        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_maximize ? 1 : 0)) ^ ((_formula.t == TP_FORMULA ? _formula.valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_formula.v.i)) << 1)); }
+        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_maximize ? 1 : 0)) ^ ((_formula.t == TP_FORMULA ? _formula.valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_formula))) << 1)); }
 
         /**
          * write contents of the object to a stream
@@ -1398,7 +1404,7 @@ namespace cmpl
         /**
          * get hash for formula
          */
-        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_logNeg ? 1 : 0) + (_logOr ? 2 : 0) + (_formulas.size() << 2)) ^ ((_formulas[0].t == TP_FORMULA ? _formulas[0].valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_formulas[0].v.i)) << 4) ^ ((_formulas[_formulas.size()-1].t == TP_FORMULA ? _formulas[_formulas.size()-1].valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_formulas[_formulas.size()-1].v.i)) << 8)); }
+        size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)(_logNeg ? 1 : 0) + (_logOr ? 2 : 0) + (_formulas.size() << 2)) ^ ((_formulas[0].t == TP_FORMULA ? _formulas[0].valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_formulas[0]))) << 4) ^ ((_formulas[_formulas.size()-1].t == TP_FORMULA ? _formulas[_formulas.size()-1].valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_formulas[_formulas.size()-1]))) << 8)); }
 
         /**
          * write contents of the object to a stream
@@ -1471,7 +1477,7 @@ namespace cmpl
             /**
              * get hash for formula
              */
-            size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)_negConds.size()) ^ ((_posCond.t == TP_FORMULA ? _posCond.valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_posCond.v.i)) << 4) ^ ((_val.t == TP_FORMULA ? _val.valFormula()->formulahash() : hash<unsigned long>{}((unsigned long)_val.v.i)) << 8)); }
+            size_t formulahash() override                   { return (hash<unsigned long>{}((unsigned long)_negConds.size()) ^ ((_posCond.t == TP_FORMULA ? _posCond.valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_posCond))) << 4) ^ ((_val.t == TP_FORMULA ? _val.valFormula()->formulahash() : hash<unsigned long>{}(hashNumber(_val))) << 8)); }
         };
 
     protected:

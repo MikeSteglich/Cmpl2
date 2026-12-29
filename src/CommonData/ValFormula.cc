@@ -847,7 +847,7 @@ namespace cmpl
     {
         size_t res = hash<unsigned long>{}((unsigned long)_oper + (_args.size() << 8));
         for (CmplVal& a : _args)
-            res = res * 31 + (a.t == TP_FORMULA ? a.valFormula()->formulahash() : (a.t == TP_OPT_VAR ? hash<unsigned long>{}(a.optVar()->id()) : hash<unsigned long>{}((unsigned long)a.v.i)));
+            res = res * 31 + (a.t == TP_FORMULA ? a.valFormula()->formulahash() : (a.t == TP_OPT_VAR ? hash<unsigned long>{}(a.optVar()->id()) : hash<unsigned long>{}(hashNumber(a))));
         return res;
     }
 

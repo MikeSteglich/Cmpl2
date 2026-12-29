@@ -558,40 +558,37 @@ namespace cmpl
             }
         }
 
-        frm = stat.top().first;
-        unsigned p = stat.top().second;
+        // the stack contains the formulas from the outermost to the current one, each with the number of the next part to visit
+        while (!stat.empty()) {
+            frm = stat.top().first;
+            unsigned p = stat.top().second;
 
-        OptVar *res = NULL;
-        if (frm == NULL) {
-            // special handling if fv itself is optimization variable
-            stat.top().second = p + 1;
-            if (p == 0 && fv.t == TP_OPT_VAR)
-                res = fv.optVar();
-        }
-
-        else {
-            unsigned pc = frm->partCount();
-            while (p < pc && !res) {
-                CmplVal *pv = frm->getPart(p++);
-                stat.top().second = p;
-
-                if (pv->t == TP_OPT_VAR) {
-                    res = pv->optVar();
+            if (frm == NULL) {
+                // special handling if fv itself is optimization variable
+                if (p == 0 && fv.t == TP_OPT_VAR) {
+                    stat.top().second = 1;
+                    return fv.optVar();
                 }
-                else if (pv->t == TP_FORMULA) {
+
+                stat.pop();
+            }
+
+            else if (p >= frm->partCount()) {
+                stat.pop();
+            }
+
+            else {
+                stat.top().second = p + 1;
+
+                CmplVal *pv = frm->getPart(p);
+                if (pv && pv->t == TP_OPT_VAR)
+                    return pv->optVar();
+                else if (pv && pv->t == TP_FORMULA)
                     stat.emplace(pv->valFormula(), 0);
-                    res = iterInFormula(fv, stat);
-                }
             }
         }
 
-        if (!res) {
-            stat.pop();
-            if (!stat.empty())
-                res = iterInFormula(fv, stat);
-        }
-
-        return res;
+        return NULL;
     }
 
 

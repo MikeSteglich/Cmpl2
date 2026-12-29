@@ -2462,8 +2462,8 @@ namespace cmpl
                 f->_constTerm.v.r = -f->_constTerm.v.r;
         }
 
-        for (unsigned i = 0; i < _terms.size(); i += 2) {
-            CmplVal& v = _terms[i];
+        for (unsigned i = 0; i < f->_terms.size(); i += 2) {
+            CmplVal& v = f->_terms[i];
             if (v) {
                 if (v.useInt())
                     v.v.i = -v.v.i;
@@ -3080,6 +3080,10 @@ namespace cmpl
                 _leftSide.dispSet(TP_FORMULA, llc = new ValFormulaLinearCombOp(lf->syntaxElem()));
                 llc->addTermFacVar(tfac, tvar);
             }
+            else if (llc->refCnt() > 1 && (rf || *(llc->constTerm()))) {
+                // don't change a formula in place which is also used elsewhere
+                _leftSide.dispSet(TP_FORMULA, llc = new ValFormulaLinearCombOp(llc));
+            }
 
             // right side: move all but a scalar value to left side
             if (rf) {
@@ -3090,7 +3094,7 @@ namespace cmpl
                 ValFormulaLinearCombOp *rlc = dynamic_cast<ValFormulaLinearCombOp *>(rf);
                 if (rlc) {
                     for (unsigned i = 0; i < rlc->termCnt(); i++) {
-                        ValFormulaLinearCombOp::getTermFacVar(rlc, 0, tfac, tvar, tlin);
+                        ValFormulaLinearCombOp::getTermFacVar(rlc, i, tfac, tvar, tlin);
                         llc->addTermFacVar(tfac, tvar, true);
                     }
 

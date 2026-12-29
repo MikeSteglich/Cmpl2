@@ -29,6 +29,8 @@
  ***********************************************************************/
 
 
+#include <cmath>
+
 #include "BoundRow.hh"
 #include "BoundRowMod.hh"
 #include "../../Control/MainControl.hh"
@@ -217,6 +219,10 @@ namespace cmpl
 
                                 CmplVal div(bnd);
                                 OperationBase::divN(modp->baseExecCtx(), &bnd, fc->syntaxElem(), &div, fact);
+
+                                // division by a negative factor reverses the comparison
+                                if (fact->numCmp(0) < 0)
+                                    swap(le, ge);
                             }
 
                             CmplVal *vov = lc->termVar(0);
@@ -308,6 +314,18 @@ namespace cmpl
                 invalid = true;
 
             return -1;
+        }
+
+        // use only integer bounds for an integer variable (some solvers give wrong results for fractional bounds)
+        CmplVal ibnd;
+        if (ov->intVar() && bnd->t == TP_REAL) {
+            realType r = (upp ? ::floor(bnd->v.r + 1e-9) : ::ceil(bnd->v.r - 1e-9));
+            if (::fabs(r) < 1e9)
+                ibnd.set(TP_INT, (intType)r);
+            else
+                ibnd.set(TP_REAL, r);
+
+            bnd = &ibnd;
         }
 
         CmplVal& lb = ov->lowBound();
