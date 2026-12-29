@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Creates the manual as one HTML file and optionally as a PDF file.
 
-usage: build_manual.py [--pdf <chrome>] [<folder for the result>]     (default folder: build)
+usage: build_manual.py [--pdf <chrome>] [--source <folder>] [--title <title>] [<folder for the result>]     (default folder: build)
+
+--source and --title are used for the manual of pyCMPL, which has the same structure. The name of the files comes from the title.
 """
+from html import unescape
 import pathlib
 import re
 import subprocess
@@ -52,6 +55,16 @@ def main():
         i = args.index('--pdf')
         chrome = args[i + 1]
         del args[i:i + 2]
+    title_text = 'CMPL 3 manual'
+    if '--title' in args:
+        i = args.index('--title')
+        title_text = args[i + 1]
+        del args[i:i + 2]
+    if '--source' in args:
+        global ROOT
+        i = args.index('--source')
+        ROOT = pathlib.Path(args[i + 1]).resolve()
+        del args[i:i + 2]
     folder = pathlib.Path(args[0] if args else 'build')
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -70,6 +83,8 @@ def main():
 
         def link(m):
             path, _, part = m[1].partition('#')
+            if not path:        # pandoc has already added the prefix
+                part = part.removeprefix(key + '--')
             target = anchor(path) if path else key
             if target not in known:
                 print('unknown link in', name, m[1])
@@ -80,7 +95,7 @@ def main():
         html = re.sub(r'href="files/[^"]*"', '', html)
 
         def pre(m):
-            lines = m[1].split('\n')
+            lines = unescape(m[1]).split('\n')
             css = [c for c, on in (('wide', max(map(len, lines)) > 90), ('long', len(lines) > 45)) if on]
             return '<pre class="%s"><code>%s</code></pre>' % (' '.join(css), m[1])
 
@@ -94,10 +109,10 @@ def main():
         if target not in ids:
             print('missing target in', name, target)
 
-    page = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>CMPL 3 manual</title><style>%s</style></head><body>' \
-           '<h1 class="title">CMPL 3 manual</h1><p>Draft</p><h1>Contents</h1><ul class="toc">%s</ul>\n%s</body></html>\n' \
-           % (STYLE, '\n'.join(toc), '\n'.join(body))
-    html_file = (folder / 'cmpl-manual.html').resolve()
+    page = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>%s</title><style>%s</style></head><body>' \
+           '<h1 class="title">%s</h1><p>Draft</p><h1>Contents</h1><ul class="toc">%s</ul>\n%s</body></html>\n' \
+           % (title_text, STYLE, title_text, '\n'.join(toc), '\n'.join(body))
+    html_file = (folder / (re.sub(r' \d+', '', title_text).lower().replace(' ', '-') + '.html')).resolve()
     html_file.write_text(page, encoding='utf-8')
     print(html_file)
     if chrome:
