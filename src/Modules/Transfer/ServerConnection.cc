@@ -47,6 +47,7 @@
 #endif
 
 #include "ServerConnection.hh"
+#include "../../Control/MainControl.hh"
 #include "../../Control/StringStore.hh"
 
 
@@ -490,6 +491,8 @@ namespace cmpl
 			+ "proto = \"=http,https\"\nsilent\nshow-error\ncompressed\nconnect-timeout = 15\nmax-time = " + to_string(maxTime) + "\n";
 		if (!_key.empty())
 			config += "header = " + curlQuote("X-API-Key: " + _key);
+		// a header, because servers reject unknown fields of a request
+		config += "header = " + curlQuote("X-CMPL-Client: cmpl/" + MainControl::versionText());
 
 		if (body) {
 			string b;

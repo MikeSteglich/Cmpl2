@@ -70,6 +70,8 @@ namespace cmpl
 		map<string,unsigned> _fileAliasPrio;	///< priorities for entries in _fileAlias
 		bool _solutionPool;						///< all solutions are wanted (option -display solutionPool)
 
+		string _versionDiff;					///< older or other version of cmpl on the server / empty: same or newer
+
 		map<string,string> _resultFiles;		///< files written by the server: file name on the server -> file name here
 
 
@@ -129,6 +131,18 @@ namespace cmpl
 		string readDataFile(const string& name);
 
 		/**
+		 * check whether this cmpl and the server fit together
+		 * @param con			connection to the server; throws ServerException if not
+		 */
+		void checkVersions(ServerConnection& con);
+
+		/**
+		 * after an error on the server: tell that it has another version of cmpl, this can be the cause
+		 * @param loc			location of the option for the server
+		 */
+		void reportVersionDiff(LocationInfo& loc);
+
+		/**
 		 * submit the problem and wait for the results
 		 * @param con			connection to the server
 		 * @param problem		problem for the server
@@ -145,8 +159,9 @@ namespace cmpl
 		/**
 		 * insert the results of the server in the local data and write result files
 		 * @param res			results
+		 * @param loc			location of the option for the server
 		 */
-		void insertResults(const JsonValue& res);
+		void insertResults(const JsonValue& res, LocationInfo& loc);
 	};
 }
 

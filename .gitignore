@@ -33,3 +33,6 @@ dist/out/
 
 # XlsData library
 src/XlsData/build/
+
+# commit behind the version number, src/Control/makefile
+src/Control/.build

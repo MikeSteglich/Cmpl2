@@ -942,12 +942,33 @@ namespace cmpl
 
 
 	/**
+	 * get the commit this cmpl was built from, empty if it is unknown
+	 */
+	const char *MainControl::build()
+	{
+#ifdef CMPL_BUILD
+		return CMPL_BUILD;
+#else
+		return "";
+#endif
+	}
+
+	/**
+	 * get version and commit, e.g. 3.0.0 (6ef5ea8)
+	 */
+	string MainControl::versionText()
+	{
+		return string(CMPL_VERSION) + (*build() ? string(" (") + build() + ")" : string());
+	}
+
+
+	/**
 	 * writes version info to stream
 	 * @param s             stream to write to
 	 */
 	void MainControl::version(ostream& s)
 	{
-		s << endl << "CMPL version: " << CMPL_VERSION << endl;
+		s << endl << "CMPL version: " << versionText() << endl;
 		s << "Authors: Thomas Schleiff, Mike Steglich" << endl;
 		s << "Distributed under the GPLv3 " << endl <<endl;
 	}

@@ -160,6 +160,19 @@ def cmpl_version():
     return m.group(1) if m else "unknown"
 
 
+def cmpl_build():
+    """Commit der Quellen, steht hinter der Versionsnummer: 3.0.0 (6ef5ea8), mit + bei geaenderten Quellen."""
+    try:
+        def git(*args):
+            return subprocess.run(["git", "-C", str(CMPLDIR), *args], capture_output=True, text=True)
+        r = git("rev-parse", "--short=7", "HEAD")
+        if r.returncode:
+            return ""
+        return r.stdout.strip() + ("+" if git("diff", "--quiet", "HEAD", "--", "src").returncode else "")
+    except OSError:
+        return ""
+
+
 def ide_version(args):
     """Cmpl Studio hat eine eigene Versionsnummer, unabhaengig von cmpl."""
     m = re.search(r"^version:\s*([0-9.]+)", (Path(args.ide_src) / "pubspec.yaml").read_text(), re.M)
@@ -178,7 +191,7 @@ def build_cmpl(t, work, args):
     # Kopie ohne Objekte; copy2 behaelt die Zeitstempel, so dass ein
     # erneuter Lauf inkrementell baut
     shutil.copytree(CMPLDIR / "src", src, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("*.o", "*.d", ".DS_Store", "build"))
+                    ignore=shutil.ignore_patterns("*.o", "*.d", ".DS_Store", "build", ".build"))
 
     make = which("make", "mingw32-make") if t.is_win else which("make")
     if not make:
@@ -200,7 +213,7 @@ def build_cmpl(t, work, args):
     out = work / "cmpl-bin" / "cmpl"
     out.parent.mkdir(parents=True, exist_ok=True)
     run([make, "-C", src, f"-j{args.jobs}", f"CXX={cxx}", f"CXXFLAGS={cxxflags}",
-         f"LIBS={libs}", f"CMAKEFLAGS={cmakeflags}", f"OUTPUT={out.as_posix()}"])
+         f"LIBS={libs}", f"CMAKEFLAGS={cmakeflags}", f"CMPL_BUILD={cmpl_build()}", f"OUTPUT={out.as_posix()}"])
 
     binary = out.with_name("cmpl" + t.exe)
     if not binary.exists():

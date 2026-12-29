@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <set>
@@ -191,22 +192,77 @@ namespace cmpl
 				ServerConnection con(url, key);
 				CmplOutput(cout, "Solving on CMPL server " + url);
 
-				// without a key ask first, so that the problem is not sent in vain
-				if (key.empty())
-					con.info();
+				// ask first, so that the problem is not sent in vain
+				checkVersions(con);
 
 				JsonValue res = solve(con, problem);
-				insertResults(res);
+				insertResults(res, loc);
 			}
 			catch (ServerException& e) {
 				string msg = string("CMPL server: ") + e.what();
 				if (e.httpCode() == 401)
 					msg += " (set the environment variable CMPL_API_KEY or store the key with: cmpl -url " + url + " -save-key)";
 				_ctrl->errHandler().error(ERROR_LVL_NORMAL, msg.c_str(), loc);
+				if (e.httpCode() == 422)
+					reportVersionDiff(loc);
 			}
 		}
 
 		PROTO_OUTL("End run module " << moduleName());
+	}
+
+	/**
+	 * compare two version numbers
+	 * @return				< 0: a is older / 0: same or one of them is no version number / > 0: a is newer
+	 */
+	static int compareVersions(const string& a, const string& b)
+	{
+		int va[3] = { 0, 0, 0 }, vb[3] = { 0, 0, 0 };
+		if (sscanf(a.c_str(), "%d.%d.%d", va, va + 1, va + 2) < 1 || sscanf(b.c_str(), "%d.%d.%d", vb, vb + 1, vb + 2) < 1)
+			return 0;
+
+		for (int i = 0; i < 3; i++) {
+			if (va[i] != vb[i])
+				return va[i] < vb[i] ? -1 : 1;
+		}
+		return 0;
+	}
+
+	/**
+	 * check whether this cmpl and the server fit together
+	 * @param con			connection to the server; throws ServerException if not
+	 */
+	void TransferToServer::checkVersions(ServerConnection& con)
+	{
+		JsonValue info = con.info();
+		const string& version = info["cmpl"].str();
+		const string& build = info["cmplBuild"].str();
+		string server = version + (build.empty() ? string() : " (" + build + ")");
+
+		if (compareVersions(version, CMPL_MIN_SERVER_VERSION) < 0)
+			throw ServerException("this server has CMPL " + server + ", but at least CMPL " + CMPL_MIN_SERVER_VERSION
+				+ " is needed. The operator of the server has to update it.", 0, false);
+
+		// the server checks this too, a server without this value accepts all versions
+		const string& minClient = info["minClientVersions"]["cmpl"].str();
+		if (compareVersions(CMPL_VERSION, minClient) < 0)
+			throw ServerException("this server needs at least CMPL " + minClient + ", but this is CMPL " + MainControl::versionText()
+				+ ". Please update CMPL.", 0, false);
+
+		int cmp = compareVersions(version, CMPL_VERSION);
+		if (cmp < 0 || (cmp == 0 && !build.empty() && *MainControl::build() && build != MainControl::build()))
+			_versionDiff = "the server has CMPL " + server + ", but this is CMPL " + MainControl::versionText()
+				+ ". This can be the cause of the error.";
+	}
+
+	/**
+	 * after an error on the server: tell that it has another version of cmpl, this can be the cause
+	 * @param loc			location of the option for the server
+	 */
+	void TransferToServer::reportVersionDiff(LocationInfo& loc)
+	{
+		if (!_versionDiff.empty())
+			_ctrl->errHandler().error(ERROR_LVL_WARN, _versionDiff.c_str(), loc);
 	}
 
 	/**
@@ -428,8 +484,9 @@ namespace cmpl
 	/**
 	 * insert the results of the server in the local data and write result files
 	 * @param res			results
+	 * @param loc			location of the option for the server
 	 */
-	void TransferToServer::insertResults(const JsonValue& res)
+	void TransferToServer::insertResults(const JsonValue& res, LocationInfo& loc)
 	{
 		// messages, also part of the output already written
 		const string& messages = res["messages"].str();
@@ -446,6 +503,8 @@ namespace cmpl
 
 		// other errors, e.g. limits of the server or a fatal error of cmpl
 		const string& status = res["status"].str();
+		if (hasError || (status == "error" && res["reason"].str() == "cmpl"))
+			reportVersionDiff(loc);
 		if (status == "error" && !hasError && res["reason"].str() == "cmpl") {
 			// fatal error of cmpl, the output of the server already contains the message
 			throw FatalException(100, moduleName(), "run");

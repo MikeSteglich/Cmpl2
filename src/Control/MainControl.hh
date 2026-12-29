@@ -34,6 +34,10 @@
 
 #define CMPL_VERSION		"3.0.0"
 
+// oldest version of cmpl on a server that this cmpl can work with. To raise only if this cmpl sends something that an
+// older server does not understand or handles in a wrong way, not for each new version.
+#define CMPL_MIN_SERVER_VERSION		"3.0.0"
+
 #include <iostream>
 #include <string>
 #include <vector>
@@ -228,6 +232,16 @@ namespace cmpl
 		/****** functions to run a module from another module ****/
 
 	public:
+		/**
+		 * get the commit this cmpl was built from, empty if it is unknown
+		 */
+		static const char *build();
+
+		/**
+		 * get version and commit, e.g. 3.0.0 (6ef5ea8)
+		 */
+		static string versionText();
+
 		/**
 		 * run directly another module with special options.
 		 * @param modName		name of module to start
