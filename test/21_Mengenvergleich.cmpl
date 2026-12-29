@@ -1,0 +1,34 @@
+# Vergleich von Mengen, Intervallen und Tupeln mit = und ==
+par:
+    a := set(1, 2, 3);
+    m := set([1,1], [1,2], [2,1], [2,2]);
+
+    echo("Mengen");
+    echo(a = set(1, 2, 3));
+    echo(a == set(1, 2, 3));
+    echo(a == set(3, 1, 2));
+    echo(a = set(1, 2, 4));
+    echo(a <> set(1, 2, 4));
+    echo(a != set(1, 2, 3));
+    echo(set("x", 1) == set(1, "x"));
+    echo(set() = a - a);
+    echo(1(2)9 = set(1, 3, 5, 7, 9));
+
+    echo("Intervalle");
+    echo(a = 1..3);
+    echo((2..5) == (2..5));
+    echo((2..5) = (2..6));
+    echo(set(2..) = 2..);
+    echo(a == set(2..));
+
+    echo("Tupel");
+    echo(m = [1..2, 1..2]);
+    echo(m == [1..2, 1..3]);
+    echo([1,2] == [1,2]);
+    echo([1,"a"] == [1,"b"]);
+    echo([1..3,*] == [1..3,*]);
+    echo(set([1], [2,3]) = set([2,3], [1]));
+
+    echo("Verschiedene Typen");
+    echo(a == 1);
+    echo(set(1) == "a");

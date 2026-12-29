@@ -760,8 +760,18 @@ namespace cmpl
         void stringPToStr(ModuleBase *modp, bool disp = true);
 
         /**
+         * write real number in standard format if this is exact, otherwise with so many digits that no precision is lost, as far as the max length allows it
+         * @param buf		buffer for output string
+         * @param sz		size of buffer
+         * @param r			number
+         * @param ms		max length of output string
+         * @return 			length of output string (greater than ms if the number cannot be written within the max length)
+         */
+        static unsigned realToString(char *buf, size_t sz, realType r, unsigned ms);
+
+        /**
          * get numeric value as string suitable for output, this must be TP_REAL, TP_INT or TP_BIN
-         * @param rf		format spezifier for real number output or NULL for standard format
+         * @param rf		format spezifier for real number output or NULL/empty for output without loss of precision (as far as possible)
          * @param ms		max length of output string
          * @return 			numeric value as string
          */

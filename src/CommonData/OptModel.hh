@@ -142,7 +142,7 @@ namespace cmpl
 
             /**
              * get coefficient value as string suitable for output
-             * @param rf		format spezifier for real number output or NULL for standard format
+             * @param rf		format spezifier for real number output or NULL/empty for output without loss of precision (as far as possible)
              * @param ms		max length of output string
              * @return 			coefficient value as string
              */

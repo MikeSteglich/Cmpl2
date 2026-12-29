@@ -1,5 +1,6 @@
 #include "SolutionCsv.hh"
 #include <cmath>
+#include <cstring>
 #include "../../Control/MainControl.hh"
 #include "../../CommonData/Solution.hh"
 
@@ -119,6 +120,23 @@ void SolutionCsv::run()
 }
 
 
+/**
+ * @brief text for a cell: in quotation marks if it could be split into several cells, never a formula for a spreadsheet program
+ * @param text      name of a problem, an objective function, a variable or a constraint
+ */
+static string csvText(string text) {
+    if (!text.empty() && strchr("=+-@\t\r", text[0]))
+        text = "'" + text;
+
+    // some programs separate the cells by commas
+    bool quote = (text.find_first_of(";\"\t\r\n") != string::npos);
+    for (size_t p = 0; !quote && (p = text.find(',', p)) != string::npos; p++)
+        quote = (p + 1 < text.size() && strchr("=+-@", text[p + 1]));
+
+    return (quote ? "\"" + StringStore::replaceAll(text, "\"", "\"\"") + "\"" : text);
+}
+
+
 void SolutionCsv::solutionReport(Solution *sol, FileOutput *file) {
     try {
 
@@ -143,11 +161,11 @@ void SolutionCsv::writeSolReport(Solution *sol, ostream& ostr) {
 
     PROTO_OUTL("Writing CSV solution report");
 
-    ostr <<  "Problem;" <<  sol->problemName() << endl;
+    ostr <<  "Problem;" <<  csvText(sol->problemName()) << endl;
 
     ostr << "Nr. of variables;" << sol->nrOfVariables() << endl;
     ostr <<  "Nr. of constraints;" << sol->nrOfConstraints() << endl;
-    ostr <<  "Objective name;" << sol->objName() << endl;
+    ostr <<  "Objective name;" << csvText(sol->objName()) << endl;
     if (sol->nrOfSolutions()>1) {
         ostr <<  "Nr. of solutions;" << sol->nrOfSolutions() << endl;
     }
@@ -295,7 +313,7 @@ void SolutionCsv::writeVarValues(Solution *sol, unsigned long i, unsigned long j
 
     if ( !_ignoreGeneratedElements || (_ignoreGeneratedElements && !StringStore::startsWith(sol->solution(i)->variable(j)->name(), "__") ) ) {
 
-        ostr <<  sol->solution(i)->variable(j)->name() << ";";
+        ostr <<  csvText(sol->solution(i)->variable(j)->name()) << ";";
         ostr << sol->solution(i)->variable(j)->type() << ";";
         ostr << ( sol->solution(i)->variable(j)->type()=="C" ? sol->solution(i)->variable(j)->activity() : round(sol->solution(i)->variable(j)->activity() )) << ";";
 
@@ -313,7 +331,7 @@ void SolutionCsv::writeConValues(Solution *sol, unsigned long i, unsigned long j
 
     if ( !_ignoreGeneratedElements || (_ignoreGeneratedElements && !StringStore::startsWith(sol->solution(i)->constraint(j)->name(), "__") ) ) {
 
-        ostr << sol->solution(i)->constraint(j)->name() << ";";
+        ostr << csvText(sol->solution(i)->constraint(j)->name()) << ";";
         ostr << sol->solution(i)->constraint(j)->type() << ";";
         ostr << sol->solution(i)->constraint(j)->activity() << ";" ;
 

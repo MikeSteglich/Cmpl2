@@ -1,0 +1,12 @@
+# mehrere Zielfunktionen mit Konstanten, Auswahl mit -obj
+var:
+    x: real[0..10];
+    y: real[0..10];
+obj:
+    f1: x + 2*y + 5 -> max;
+    f2: 3*x + y + 7 -> max;
+    f3: x + y + 3 -> min;
+con:
+    c1: x + y <= 8;
+    c2: x <= 5;
+    c3: x + y >= 1;

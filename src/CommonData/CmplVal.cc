@@ -860,8 +860,43 @@ namespace cmpl
 
 
     /**
+     * write real number in standard format if this is exact, otherwise with so many digits that no precision is lost, as far as the max length allows it
+     * @param buf		buffer for output string
+     * @param sz		size of buffer
+     * @param r			number
+     * @param ms		max length of output string
+     * @return 			length of output string (greater than ms if the number cannot be written within the max length)
+     */
+    unsigned CmplVal::realToString(char *buf, size_t sz, realType r, unsigned ms)
+    {
+        if (ms >= sz)
+            ms = sz - 1;
+
+        unsigned len = snprintf(buf, sz, CMPLREAL_STDFORMAT, r);
+        if (len <= ms && (STR_TO_CMPLREAL(buf) == r || r != r))
+            return len;
+
+        // shortest exact representation
+        for (int prec = 6; prec <= 17; prec++) {
+            len = snprintf(buf, sz, "%.*g", prec, r);
+            if (len <= ms && STR_TO_CMPLREAL(buf) == r)
+                return len;
+        }
+
+        // as many digits as possible
+        for (int prec = 16; prec >= 1; prec--) {
+            if (len <= ms)
+                break;
+            len = snprintf(buf, sz, "%.*g", prec, r);
+        }
+
+        return len;
+    }
+
+
+    /**
      * get numeric value as string suitable for output, this must be TP_REAL, TP_INT or TP_BIN
-     * @param rf		format spezifier for real number output or NULL for standard format
+     * @param rf		format spezifier for real number output or NULL/empty for output without loss of precision (as far as possible)
      * @param ms		max length of output string
      * @return 			numeric value as string
      */
@@ -873,7 +908,7 @@ namespace cmpl
         if (useInt())
             sz = snprintf(vstr, 100, CMPLINT_STDFORMAT, v.i);
         else if (useReal())
-            sz = snprintf(vstr, 100, (rf ?: CMPLREAL_STDFORMAT), v.r);
+            sz = (rf && *rf ? snprintf(vstr, 100, rf, v.r) : realToString(vstr, 100, v.r, ms));
         else {
             *vstr = '\0';
             sz = 0;

@@ -1475,6 +1475,111 @@ namespace cmpl
 
 
     /**
+     * check whether two values are equal as sets or intervals (the user order of the elements is not considered)
+     * @param ctx			execution context
+     * @param a1			argument one value
+     * @param a2			argument two value
+     * @return				1: equal / 0: not equal / -1: values are not comparable as sets or intervals / -2: comparison not implemented for these infinite sets
+     */
+    int SetUtil::equalSet(ExecContext *ctx, const CmplVal& a1, const CmplVal& a2)
+    {
+        if (a1.isInterval() && a2.isInterval()) {
+            bool e1 = Interval::isEmpty(a1);
+            bool e2 = Interval::isEmpty(a2);
+            if (e1 || e2)
+                return (e1 && e2 ? 1 : 0);
+
+            bool hl = Interval::hasLowBound(a1);
+            bool hu = Interval::hasUppBound(a1);
+            if (hl != Interval::hasLowBound(a2) || hu != Interval::hasUppBound(a2))
+                return 0;
+
+            return ((!hl || Interval::lowBoundReal(a1) == Interval::lowBoundReal(a2)) && (!hu || Interval::uppBoundReal(a1) == Interval::uppBoundReal(a2)) ? 1 : 0);
+        }
+
+        // convert to sets without user order; a single index tuple is an element and not a set
+        CmplValAuto s1, s2;
+        for (int i = 0; i < 2; i++) {
+            const CmplVal& a = (i ? a2 : a1);
+            CmplVal& s = (i ? s2 : s1);
+
+            if (a.isInterval() && !Interval::isEmpty(a) && !Interval::isSet(a))
+                return ((i ? a1 : a2).isSet() ? 0 : -1);
+
+            if (!a.isSet() && !a.isInterval() && (!a.isTuple() || a.isITuple()))
+                return -1;
+
+            CmplValAuto c, t;
+            c.copyFrom(a);
+            if (!convertToSetOrTuple(ctx, t, c, typeConversionValue, true) || !t.isSet())
+                return -1;
+
+            SetBase::stripOrder(t, s);
+
+            // marking as non-free is not relevant
+            if (!s.useValP() && s.isSetMnf())
+                SetBase::setMarkNF(s, false);
+        }
+
+        bool f1 = SetBase::finite(s1);
+        if (f1 != SetBase::finite(s2) || SetBase::minRank(s1) != SetBase::minRank(s2) || SetBase::maxRank(s1) != SetBase::maxRank(s2))
+            return (SetBase::empty(s1) && SetBase::empty(s2) ? 1 : 0);
+
+        if (s1 == s2)
+            return 1;
+
+        if (f1) {
+            if (SetBase::cnt(s1) != SetBase::cnt(s2))
+                return 0;
+
+            unsigned long num;
+            SetIterator it(s1, SetIterator::iteratorTupleVal, false);
+            for (it.begin(); it; it++) {
+                if (tupleInSet(ctx, s2, *it, num) != Tuple::rank(*it) + 1)
+                    return 0;
+            }
+
+            return 1;
+        }
+
+        // infinite sets
+        CmplVal l1, u1, l2, u2;
+        if (intRangeBounds(s1, l1, u1) && intRangeBounds(s2, l2, u2))
+            return (l1 == l2 && u1 == u2 ? 1 : 0);
+
+        if (s1.t == TP_SET_INF_TPL && s2.t == TP_SET_INF_TPL) {
+            // compare the parts
+            vector<CmplValAuto> p1, p2;
+            SetBase::partsToVector(s1, p1, false);
+            SetBase::partsToVector(s2, p2, false);
+            if (p1.size() != p2.size())
+                return -2;
+
+            int res = 1;
+            for (unsigned i = 0; i < p1.size(); i++) {
+                for (CmplVal *p : { (CmplVal *)&(p1[i]), (CmplVal *)&(p2[i]) }) {
+                    if (p->isScalarIndex())
+                        p->t = TP_INDEX_VAL_SET(p->t);
+                }
+
+                // with different ranks the parts don't correspond to each other
+                if (SetBase::minRank(p1[i]) != SetBase::minRank(p2[i]) || SetBase::maxRank(p1[i]) != SetBase::maxRank(p2[i]))
+                    return -2;
+
+                int r = equalSet(ctx, p1[i], p2[i]);
+                if (r < 0)
+                    return r;
+                else if (r == 0)
+                    res = 0;
+            }
+            return res;
+        }
+
+        return (s1.t == TP_SET_INF_SET || s2.t == TP_SET_INF_SET ? -2 : 0);
+    }
+
+
+    /**
      * get bounds if the set consists of all integers between two bounds (every bound can be missing)
      * @param set			set (without user order)
      * @param low			return of lower bound (TP_INT or TP_INFINITE)

@@ -700,7 +700,7 @@ namespace cmpl
             string *res;                                ///< pointer to result string
 
             Info(string *rp): res(rp)   { }             ///< constructor
-            ~Info()                     { if (buf) delete buf; }    ///< destructor
+            ~Info()                     { if (buf) delete[] buf; }    ///< destructor
         };
 
         /**

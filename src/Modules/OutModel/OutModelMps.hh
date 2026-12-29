@@ -69,6 +69,7 @@ namespace cmpl
             FormatExtensionGurobi,              ///< format used by solver GUROBI
             FormatExtensionScip,                ///< format used by solver SCIP
             FormatExtensionHighs,               ///< format used by solver HiGHS
+            FormatExtensionGlpk,                ///< format used by solver GLPK
         };
 
 		/************** command line options **********/
@@ -152,6 +153,13 @@ namespace cmpl
          * @return              format extension type
          */
         FormatExtension parseFormatExtName(CmdLineOptList::SingleOption *opt);
+
+        /**
+         * check format for real number output: exactly one printf specifier for a real number
+         * @param f             format
+         * @return              true if valid
+         */
+        static bool validRealFormat(const string& f);
 
         /**
          * initialize use of MPS format extensions

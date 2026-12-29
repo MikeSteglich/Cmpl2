@@ -30,6 +30,7 @@
 
 
 #include <iomanip>
+#include <regex>
 
 #include "OutModelMps.hh"
 #include "OutModelExtData.hh"
@@ -62,7 +63,7 @@ namespace cmpl
 
 		_standardMps = NULL;
 		_freeMps = NULL;
-        _realFormat = CMPLREAL_STDFORMAT;
+        _realFormat.clear();
 
         _addConForUnusedVar = 1;
 
@@ -194,9 +195,11 @@ namespace cmpl
 
         case OPTION_OUT_MODEL_MPS_REALFORMAT:
             if (opt->neg())
-                _realFormat = CMPLREAL_STDFORMAT;
-            else
+                _realFormat.clear();
+            else if (validRealFormat((*opt)[0]))
                 _realFormat = (*opt)[0];
+            else
+                _ctrl->errHandler().error(ERROR_LVL_NORMAL, "invalid format for real number output, only one format specifier for a real number is allowed, e.g. %.8f", opt->loc(true));
             return true;
 
         case OPTION_OUT_MODEL_MPS_OBJNAME:
@@ -276,7 +279,7 @@ namespace cmpl
 
 		s << "  -m [<file>]                   export model in standard MPS format in a file or stdout" << endl;
 		s << "  -fm [<file>]                  export model in Free MPS format in a file or stdout" << endl;
-        s << "  -f% <format>                  format spezifier (printf format) for real number output" << endl;
+        s << "  -f% <format>                  format spezifier (printf format) for real number output (default: without loss of precision, as far as the length allows it)" << endl;
         s << "  -obj <name>                   name of the objective function to be invoked" << endl;
 
         s << "  -add-con-uv [<0-2>]           add pseudo constraint for otherwise unused variable (0: no / 1: yes if unused because of deletion of a constraint / 2: yes for all) (default is 1)" << endl;
@@ -288,6 +291,17 @@ namespace cmpl
         s << "  -int-relax                    integer or binary variables are used as continues variables" << endl;
 
         //TODO: more format extensions
+    }
+
+    /**
+     * check format for real number output: exactly one printf specifier for a real number, because the format is used directly in printf
+     * @param f             format
+     * @return              true if valid
+     */
+    bool OutModelMps::validRealFormat(const string& f)
+    {
+        static const regex rx("%[-+ #0]*[0-9]{0,2}(\\.[0-9]{0,2})?l?[fFeEgGaA]");
+        return regex_match(f, rx);
     }
 
     /**
@@ -313,6 +327,8 @@ namespace cmpl
             return FormatExtensionScip;
         else if (name == "highs")
             return FormatExtensionHighs;
+        else if (name == "glpk")
+            return FormatExtensionGlpk;
 
         return FormatExtensionError;
     }
@@ -634,6 +650,11 @@ namespace cmpl
         fs = true;
         for (unsigned long i = 0; i < rowCnt; i++, rhs++, mode++) {
             if (*mode) {
+                LinearModel::Coefficient rhsv(*rhs);
+
+                // GLPK adds the right hand side of the objective as constant term, all other solvers subtract it
+                if (_formatDefault == FormatExtensionGlpk && objRowNr == i + 1)
+                    rhsv.negate();
 
                // handling of non activated obj functions
                if ( (*mode == '+' || *mode == '-' || *mode == 'N') && i!=om->objIdx() ) {
@@ -653,20 +674,21 @@ namespace cmpl
 
                }
 
-                if (!rhs->isNumNull()) {
+                // (the constant term of a non activated obj function would be a second right hand side for the same row)
+                else if (!rhs->isNumNull()) {
                     if (fs) {
                         fs = false;
                         if (fm)
-                            ostr << ' ' << left << "RHS" << ' ' << rowNames[i] << ' ' << right << rhs->outString(_realFormat.c_str(), mLenVal);
+                            ostr << ' ' << left << "RHS" << ' ' << rowNames[i] << ' ' << right << rhsv.outString(_realFormat.c_str(), mLenVal);
                         else
-                            ostr << "    " << setw(8) << left << "RHS" << "  " << setw(8) << rowNames[i] << "  " << setw(12) << right << rhs->outString(_realFormat.c_str(), mLenVal);
+                            ostr << "    " << setw(8) << left << "RHS" << "  " << setw(8) << rowNames[i] << "  " << setw(12) << right << rhsv.outString(_realFormat.c_str(), mLenVal);
                     }
                     else {
                         fs = true;
                         if (fm)
-                            ostr << ' ' << left << rowNames[i] << ' ' << right << rhs->outString(_realFormat.c_str(), mLenVal) << endl;
+                            ostr << ' ' << left << rowNames[i] << ' ' << right << rhsv.outString(_realFormat.c_str(), mLenVal) << endl;
                         else
-                            ostr <<  "   " << setw(8) << left << rowNames[i] << "  " << setw(12) << right << rhs->outString(_realFormat.c_str(), mLenVal) << endl;
+                            ostr <<  "   " << setw(8) << left << rowNames[i] << "  " << setw(12) << right << rhsv.outString(_realFormat.c_str(), mLenVal) << endl;
                     }
                 }
             }
