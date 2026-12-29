@@ -22,6 +22,8 @@ XLSDATA ?= 1
 CMAKEFLAGS ?=
 ifeq ($(OS),Windows_NT)
 CMAKEGEN := -G "MinGW Makefiles"
+# manifest with UTF-8 as code page: file names in models and arguments are UTF-8 as on the other systems (since Windows 10 1903)
+WINRES := cmpl.res.o
 endif
 ifneq ($(XLSDATA),0)
 XLSLIB := XlsData/build/libxlsdata.a
@@ -41,10 +43,13 @@ SUBDIRS2 := Modules Extensions
 	rm -f $@.$$$$
 
 
-$(OUTPUT) : $(OBJS) subobjs $(XLSLIB)
-	$(CXX) -o $(OUTPUT) $(OBJS) $(SUBDIRS1:%=%/*.o) $(SUBDIRS2:%=%/*/*.o) $(XLSLIB) $(LIBS) -lpthread  
+$(OUTPUT) : $(OBJS) subobjs $(XLSLIB) $(WINRES)
+	$(CXX) -o $(OUTPUT) $(OBJS) $(WINRES) $(SUBDIRS1:%=%/*.o) $(SUBDIRS2:%=%/*/*.o) $(XLSLIB) $(LIBS) -lpthread  
 
 all : $(OUTPUT)
+
+cmpl.res.o : cmpl.rc cmpl.manifest
+	windres -i cmpl.rc -o $@
 
 XlsData/build/libxlsdata.a : XlsData/CMakeLists.txt CommonData/JsonValue.cc CommonData/JsonValue.hh $(wildcard XlsData/*.cpp XlsData/*.h)
 	@cmake --version >/dev/null || { echo "CMake is missing. Install it or build without Excel files: make XLSDATA=0"; exit 1; }

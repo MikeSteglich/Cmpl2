@@ -1,4 +1,4 @@
-# Builds cmpl with HiGHS and SCIP on Windows and runs the tests of test/test-all, for this version and an older one to compare
+# Builds cmpl with HiGHS and SCIP on Windows and runs the tests of test/test-all, for this version and an older one to compare (cmpl.exe with UTF-8 as code page)
 name: Tests on Windows
 
 on:
