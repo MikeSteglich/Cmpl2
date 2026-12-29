@@ -52,6 +52,17 @@ If an option is preceded by `-no-`, it is switched off, for example `-no-warn-un
 | `-display generatedElements` | Also shows the variables and constraints that CMPL has added to the model |
 | `-display solutionPool` | Shows all solutions stored by Gurobi or CPLEX |
 
+## Server
+
+| Option | Meaning |
+|---|---|
+| `-onServer` | Solves the model on the default server |
+| `-url <server>` | Solves the model on this server. Not allowed in the header of the model. |
+| `-save-key` | Together with `-url`: asks for the API key and stores it |
+| `-default-server` | Shows the default server, or changes it together with `-url` |
+
+See [CMPL server](14-server.md).
+
 ## Export of the model
 
 With one of these options, CMPL writes the generated model to a file and does not solve it.
@@ -85,5 +96,5 @@ With one of these options, CMPL writes the generated model to a file and does no
 
 ## Files of CMPL
 
-- The folder `.cmpl3` in the home folder of the user contains the settings of the user. It has the file `solvers` for the [solvers installed by the user](13-solvers.md#using-your-own-solvers) and the file `servers` for the servers.
+- The folder `.cmpl3` in the home folder of the user contains the settings of the user. It has the file `solvers` for the [solvers installed by the user](13-solvers.md#using-your-own-solvers) and the file `servers` for the [servers](14-server.md#the-file-servers).
 - While a model is solved, CMPL uses a temporary folder which is removed afterwards. Several models can be solved at the same time in the same folder.

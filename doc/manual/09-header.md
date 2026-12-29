@@ -16,7 +16,7 @@ The elements of the header correspond to the [command line options](12-command-l
 - Options that have to be evaluated before the CMPL file is read cannot be used in the header.
 - Options that write files can only write into the folder of the model and its subfolders. On the command line, any folder can be used.
 - `-url` is not allowed in the header. The server on which a model is solved can only be chosen on the command line.
-- `%solver` in the header takes precedence over `-solver` on the command line.
+- `-solver` on the command line takes precedence over `%solver` in the header. A model can therefore be solved with another solver without changing it.
 
 The most important uses are options for the solver and for the solution report:
 
