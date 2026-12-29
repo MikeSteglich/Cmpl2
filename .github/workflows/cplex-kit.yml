@@ -53,7 +53,7 @@ jobs:
         shell: powershell
         run: |
           $bad = 0
-          foreach ($d in 'plain', ("try " + [char]0xC4 + " " + [char]0xF6)) {      # umlauts in the script itself would be read wrongly
+          foreach ($d in 'plain', 'with spaces') {
             Copy-Item kit "$d" -Recurse
             try { & "$d\test.ps1" -Solver highs -NoAsk } catch {
               Write-Output ("::error title=script::" + ("$_ " + $_.InvocationInfo.PositionMessage + $_.ScriptStackTrace).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')); exit 1 }
@@ -69,6 +69,9 @@ jobs:
         shell: powershell
         run: |
           try { & kit\test.ps1 -NoAsk; throw 'no error' } catch { if ("$_" -notmatch 'nicht gefunden') { throw } }
+          $d = "try " + [char]0xC4 + " " + [char]0xF6       # umlauts in the script itself would be read wrongly
+          Copy-Item kit "$d" -Recurse
+          try { & "$d\test.ps1" -Solver highs -NoAsk; throw 'no error' } catch { if ("$_" -notmatch 'Umlaute') { throw } }
           if (Test-Path kit\arbeit) { throw 'folder left' }
       - uses: actions/upload-artifact@v4
         id: up

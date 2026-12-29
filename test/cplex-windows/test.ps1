@@ -41,6 +41,12 @@ function Start-Program([string]$exe, [string]$arguments, [string]$dir, [hashtabl
     return @{ Code = $code; Text = $text }
 }
 
+if ($root -match '[^ -~]') {
+    $m = "Der Pfad dieses Ordners enthaelt Umlaute oder Sonderzeichen: $root`r`nBitte den Ordner z. B. nach C:\CPLEX-Test verschieben und den Test dort starten."
+    if ($NoAsk) { throw $m }
+    Write-Host $m; exit 1
+}
+
 $lines = New-Object System.Collections.ArrayList
 function Out([string]$t) { [void]$lines.Add($t.Replace($env:USERPROFILE, '%USERPROFILE%')) }
 
