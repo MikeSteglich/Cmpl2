@@ -77,7 +77,7 @@ jobs:
         if: ${{ !cancelled() && matrix.name == 'new' }}
         run: |
           python -m pip install -q pytest openpyxl numpy
-          CMPLHOME="$(cygpath -m "$PWD/stage")/" python -m pytest -q pyCmpl/tests 2>&1 | tee results/pycmpl.txt
+          CMPLHOME="$(cygpath -w "$PWD/stage")\\" python -m pytest -q pyCmpl/tests 2>&1 | tee results/pycmpl.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
