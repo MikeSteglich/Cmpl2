@@ -343,6 +343,9 @@ namespace cmpl
             cb = (lb ? bnd->numCmp(lb) : 1);
 
         if (cb == (upp ? -1 : 1)) {
+            if (ov->binVar())
+                ov->setFixedBin();
+
             (upp ? ub : lb).copyFrom(bnd);
             return 1;
         }
