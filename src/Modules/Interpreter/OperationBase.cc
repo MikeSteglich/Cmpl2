@@ -1660,6 +1660,20 @@ namespace cmpl
             return;
         }
 
+        // compare as sets or intervals
+        if (a1->isSet() || a2->isSet() || (a1->isInterval() && a2->isInterval())) {
+            int r = SetUtil::equalSet(ctx, *a1, *a2);
+            if (r == -2)
+                ctx->valueError("comparison not implemented for such infinite sets", *a2, se);
+            else if (r < 0)
+                ctx->valueError("comparison of values with incompatible types", *a2, se);
+            else if (!eq && r == 0)
+                ctx->valueError("sets and intervals can only be compared for equality", *a2, se);
+
+            bge = ble = (r == 1);
+            return;
+        }
+
         // compare as number
         CmplValAuto n1, n2;
         bool bn1 = a1->toNumber(n1, typeConversionExact, ctx->modp());
@@ -1756,8 +1770,8 @@ namespace cmpl
             }
         }
 
-        //TODO: fehlt noch: Interval, Sets (auch aus Tupel oder Intervall)
-        ctx->internalError("comparison for such value types not implemented");
+        ctx->valueError("comparison of values with incompatible types", *a2, se);
+        bge = ble = false;
     }
 
     /**
@@ -1788,6 +1802,18 @@ namespace cmpl
     {
         if (*a1 == *a2)
             return true;
+
+        // compare as sets or intervals
+        if (a1->isSet() || a2->isSet() || (a1->isInterval() && a2->isInterval())) {
+            int r = SetUtil::equalSet(ctx, *a1, *a2);
+            if (r == -2) {
+                CmplValAuto v;
+                v.copyFrom(a2);
+                ctx->valueError("comparison not implemented for such infinite sets", v, se);
+            }
+
+            return (r == 1);
+        }
 
         // compare as number
         CmplValAuto n1, n2;
@@ -1831,7 +1857,23 @@ namespace cmpl
             }
         }
 
-        //TODO: Intervall, Tupel, Set, Formel/OptVar
+        // compare tuple values
+        if (a1->t == TP_ITUPLE || a1->t == TP_TUPLE) {
+            if (a2->t != TP_ITUPLE && a2->t != TP_TUPLE)
+                return false;
+
+            unsigned rank = Tuple::rank(a1);
+            if (rank != Tuple::rank(a2))
+                return false;
+
+            for (unsigned r = 0; r < rank; r++) {
+                if (!compEq2(ctx, se, a1->tuple()->at(r), a2->tuple()->at(r)))
+                    return false;
+            }
+            return true;
+        }
+
+        //TODO: Formel/OptVar
 
         return false;
     }

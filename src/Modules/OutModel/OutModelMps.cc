@@ -62,7 +62,7 @@ namespace cmpl
 
 		_standardMps = NULL;
 		_freeMps = NULL;
-        _realFormat = CMPLREAL_STDFORMAT;
+        _realFormat.clear();
 
         _addConForUnusedVar = 1;
 
@@ -194,7 +194,7 @@ namespace cmpl
 
         case OPTION_OUT_MODEL_MPS_REALFORMAT:
             if (opt->neg())
-                _realFormat = CMPLREAL_STDFORMAT;
+                _realFormat.clear();
             else
                 _realFormat = (*opt)[0];
             return true;
@@ -276,7 +276,7 @@ namespace cmpl
 
 		s << "  -m [<file>]                   export model in standard MPS format in a file or stdout" << endl;
 		s << "  -fm [<file>]                  export model in Free MPS format in a file or stdout" << endl;
-        s << "  -f% <format>                  format spezifier (printf format) for real number output" << endl;
+        s << "  -f% <format>                  format spezifier (printf format) for real number output (default: without loss of precision, as far as the length allows it)" << endl;
         s << "  -obj <name>                   name of the objective function to be invoked" << endl;
 
         s << "  -add-con-uv [<0-2>]           add pseudo constraint for otherwise unused variable (0: no / 1: yes if unused because of deletion of a constraint / 2: yes for all) (default is 1)" << endl;
@@ -653,7 +653,8 @@ namespace cmpl
 
                }
 
-                if (!rhs->isNumNull()) {
+                // (the constant term of a non activated obj function would be a second right hand side for the same row)
+                else if (!rhs->isNumNull()) {
                     if (fs) {
                         fs = false;
                         if (fm)

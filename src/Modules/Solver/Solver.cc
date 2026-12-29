@@ -109,6 +109,7 @@ void Solver::init(MainControl *ctrl, MainData *data, const char *name)
 #define OPTION_SOLVER_INTEGERRELAXATION          40
 #define OPTION_OUT_MODEL_MPS_ADD_CON_UV         50
 #define OPTION_SOLVER_THREADS       60
+#define OPTION_SOLVER_OBJNAME       70
 
 
 
@@ -133,6 +134,8 @@ void Solver::regModOptions(vector<CmdLineOptList::RegOption> &modOptReg)
     REG_CMDL_OPTION( OPTION_OUT_MODEL_MPS_ADD_CON_UV, "add-con-uv", 0, 1, CMDL_OPTION_NEG_NO_ARG, true );
 
     REG_CMDL_OPTION( OPTION_SOLVER_THREADS, "solver-threads", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
+
+    REG_CMDL_OPTION( OPTION_SOLVER_OBJNAME, "obj", 1, 1, CMDL_OPTION_NEG_NO_ARG, true );
 
 
 
@@ -223,6 +226,11 @@ bool Solver::parseOption(int ref, int prio, CmdLineOptList::SingleOption *opt)
         _solverThreadsArg = (opt->neg() ? "" : (*opt)[0]);
         _solverThreadsLoc = opt->loc(true);
         return true;
+
+    case OPTION_SOLVER_OBJNAME:
+        // is given to the module writing the instance file
+        _objName = (opt->neg() ? "" : (*opt)[0]);
+        return true;
      }
     return false;
 }
@@ -237,6 +245,7 @@ void Solver::usage(ostream& s)
 
     s << "  -solver <solverName>                       specifies the Solver to be invoked" << endl;
     s << "  -opt <solverName> [<option>[=<val>] ...]   specifies the Solver to be invoked" << endl;
+    s << "  -obj <name>                                name of the objective function to be used (default: the first one)" << endl;
     s << "  -solver-threads <n>                        number of threads used by the solver, only for HiGHS and SCIP" << endl;
     s << "                                             (n>1: HiGHS with parallel search, SCIP with concurrent solving)" << endl;
     s << "                                             (default: no parallel search and no concurrent solving)" << endl;
@@ -493,6 +502,13 @@ void Solver::writeInstanceFile(string opts) {
     opts += _ctrl->printBuffer(" -add-con-uv!!! %d", _addConForUnusedVar);
 
     clOpts.addOption(opts, pos);
+
+    // as separate option object, because the name can contain any characters (with explicit priority as above)
+    if (!_objName.empty()) {
+        string objOpt = "-obj!!!";
+        clOpts.addOption(objOpt, pos, true)->arg(_objName, pos);
+    }
+
     _ctrl->runModuleFunc((nlFile ? "writeNl" : (nl ? "writeMpsNl" : "writeMps")), &clOpts);
 
     if (!FileBase::exists(_instanceFileName)) {

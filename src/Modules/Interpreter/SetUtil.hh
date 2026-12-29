@@ -255,6 +255,15 @@ namespace cmpl
          */
         static void subtractSet(ExecContext *ctx, CmplVal *res, unsigned se, CmplVal *a1, CmplVal *a2);
 
+        /**
+         * check whether two values are equal as sets or intervals (the user order of the elements is not considered)
+         * @param ctx			execution context
+         * @param a1			argument one value
+         * @param a2			argument two value
+         * @return				1: equal / 0: not equal / -1: values are not comparable as sets or intervals / -2: comparison not implemented for these infinite sets
+         */
+        static int equalSet(ExecContext *ctx, const CmplVal& a1, const CmplVal& a2);
+
     private:
         /**
          * convert the arguments of a set operation to sets without user order

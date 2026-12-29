@@ -1,0 +1,11 @@
+# Schranken und Koeffizienten ohne Verlust von Stellen
+var:
+    x: real[0..];
+    y: real[0..];
+    z: real[0..2.5];
+obj:
+    f: x + y + 1/3*z -> max;
+con:
+    c1: 3*x <= 1;
+    c2: 3000000*y <= 1;
+    c3: x + 2/3*y + z <= 10/3;

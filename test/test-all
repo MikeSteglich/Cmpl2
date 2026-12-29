@@ -67,6 +67,9 @@ if [ "$r0" = 0 -o "$r1" = 0 ]; then
     ./test-cmpl 18_Einermengen.cmpl -silent
     ./test-cmpl 19_Mengen.cmpl -silent
     ./test-cmpl 20_LogischeVergleiche.cmpl -solver highs -silent -solutionAscii
+    ./test-cmpl 21_Mengenvergleich.cmpl -silent
+    ./test-cmpl 21a_Zielauswahl.cmpl -solver highs -obj f2 -silent -solutionAscii
+    ./test-cmpl 21b_Genauigkeit.cmpl -fm -silent
     ./test-cmpl 14_Datenfehler.cmpl -silent
     ./test-cmpl 16_DatenOhneProzent.cmpl -silent
     ./test-cmpl 16a_FehlendeKlammer.cmpl -silent
