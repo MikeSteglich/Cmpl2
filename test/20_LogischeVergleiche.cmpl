@@ -25,3 +25,5 @@ constraints:
 	0 - y <= 3.5;			# always fulfilled, only a bound
 	!(0 - x >= 1);
 	!(x = 9 && y = 1);
+	!c || u <= 15;
+	(c && x > y) || (!c && x < y);

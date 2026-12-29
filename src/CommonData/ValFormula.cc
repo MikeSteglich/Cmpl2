@@ -139,7 +139,7 @@ namespace cmpl
     bool ValFormulaVar::isBool() const
     {
         // boolean expression if optimization variable is binary without factor
-        return (_optVar.t == TP_OPT_VAR && _factor.isNumOne(true) && _optVar.optVar()->binVar());
+        return (_optVar.t == TP_OPT_VAR && _factor.isNumOne(true) && _optVar.optVar()->logicVar());
     }
 
     /**
@@ -587,7 +587,7 @@ namespace cmpl
     {
         if (_linear && _terms.size() == 2 && _terms[0].isNumOne() && _constTerm.isNumNull(true)) {
             CmplVal& v = _terms[1];
-            if (v.t == TP_OPT_VAR && v.optVar()->binVar()) {
+            if (v.t == TP_OPT_VAR && v.optVar()->logicVar()) {
                 neg = false;
                 return v.optVar();
             }

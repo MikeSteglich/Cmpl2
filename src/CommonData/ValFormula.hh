@@ -985,13 +985,20 @@ namespace cmpl
         bool _compNeg;						///< negate comparison
 
         bool _autogen;                      ///< automatically generated within linearization
+        realType _strictDist = 0;           ///< distance used by linearization for a strict comparison, already included in the formula / 0: no strict comparison
 
     public:
+        /**
+         * get and set distance used by linearization for a strict comparison
+         */
+        inline realType strictDist() const          { return _strictDist; }
+        inline void setStrictDist(realType d)       { _strictDist = d; }
+
         /**
          * copy constructor
          * @param f			source formula
          */
-        inline ValFormulaCompare(ValFormulaCompare *f): ValFormula(f->syntaxElem()), _leftSide(f->_leftSide), _rightSide(f->_rightSide), _compGe(f->_compGe), _compLe(f->_compLe), _compNeg(f->_compNeg), _autogen(f->_autogen)             { }
+        inline ValFormulaCompare(ValFormulaCompare *f): ValFormula(f->syntaxElem()), _leftSide(f->_leftSide), _rightSide(f->_rightSide), _compGe(f->_compGe), _compLe(f->_compLe), _compNeg(f->_compNeg), _autogen(f->_autogen), _strictDist(f->_strictDist)             { }
 
         /**
          * constructor

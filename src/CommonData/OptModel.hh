@@ -821,6 +821,7 @@ namespace cmpl
         bool _hasDataType;								///< data type is fixed (when false, then _dataType is the default data type for variables)
 
         bool _intVar;									///< integer optimization variable
+        bool _fixedBin = false;							///< binary variable whose bounds are changed by remodeling of a row to a bound
         CmplVal _lowBound;								///< lower bound (can only be TP_EMPTY, TP_INT, TP_REAL)
         CmplVal _uppBound;								///< upper bound (can only be TP_EMPTY, TP_INT, TP_REAL)
 
@@ -867,6 +868,16 @@ namespace cmpl
          * get whether this is a binary optimization variable
          */
         inline bool binVar() const                  { return (_intVar && _uppBound.t == TP_INT && _uppBound.v.i == 1 && _lowBound.t == TP_INT && _lowBound.v.i == 0); }
+
+        /**
+         * get whether variable can be used as logical value: binary variable, also if it has been fixed to 0 or 1 by the remodeling of a row to a bound
+         */
+        inline bool logicVar() const                { return (binVar() || _fixedBin); }
+
+        /**
+         * set mark for a binary variable whose bounds are changed by remodeling
+         */
+        inline void setFixedBin()                   { _fixedBin = true; }
 
         /**
          * set whether this is an integer optimization variable

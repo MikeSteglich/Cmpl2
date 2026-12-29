@@ -84,6 +84,7 @@ namespace cmpl
 
         realType _strictDist;             ///< minimal distance between both sides of a strict comparison with real values
         atomic<bool> _warnedBigM;         ///< warning about missing bounds is already given
+        atomic<bool> _warnedStrict { false };   ///< warning about too small distance for strict comparisons is already given
 
         RemodelCache<unordered_map<FormulaCacheKey, OptVar *, FormulaCacheKeyHash>> _linOrCache[2];    ///< caches for linearizations of logical Or (index 1: parts to be negated)
 
@@ -248,6 +249,16 @@ namespace cmpl
          * @param se        syntax element of the constraint
          */
         realType bigMForMissingBound(Interpreter *modp, unsigned se);
+
+        /**
+         * check whether the distance for a strict comparison is large enough in relation to the big-M used together with it, and give a warning if not
+         * (solvers accept values of binary variables with a deviation of about 1e-6, multiplied with big-M this can hide the distance)
+         * @param modp      intepreter module calling the extension
+         * @param se        syntax element
+         * @param dist      distance for strict comparison
+         * @param bigM      big-M
+         */
+        void checkStrictDist(Interpreter *modp, unsigned se, const CmplVal& dist, const CmplVal& bigM);
 
         /**
          * linearization of negated comparison formula

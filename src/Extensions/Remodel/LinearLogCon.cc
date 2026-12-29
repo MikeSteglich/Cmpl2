@@ -464,9 +464,9 @@ namespace cmpl
      */
     void LinearLogCon::constraintForOrPart(Interpreter *modp, OptModel *om, OptCon *oc, CmplVal& frml, CmplVal& vbv, string& name, CmplVal& tpl)
     {
-        // if frml consists of other formulas connected by logical And then recursiv call for all parts
+        // if frml consists of other formulas connected by logical And then recursiv call for all parts (but a negated formula is a negated single binary variable)
         ValFormulaLogCon *fl = dynamic_cast<ValFormulaLogCon *>(frml.valFormula());
-        if (fl && !(fl->logOr())) {
+        if (fl && !(fl->logOr()) && !(fl->logNeg())) {
             string nm2;
             CmplValAuto tp2;
             CmplVal *tpit = NULL;
@@ -512,6 +512,8 @@ namespace cmpl
                 fc->getSide(true, lhs);
                 fc->getSide(false, rhs);
                 switchOffFactor(modp, oc->syntaxElem(), lhs, rhs, ge, fact);
+                if (fc->strictDist() > 0)
+                    checkStrictDist(modp, oc->syntaxElem(), CmplVal(TP_REAL, fc->strictDist()), fact);
                 if (!ge)
                     negateNumber(fact);
                 ag = fc->autogen();
@@ -646,6 +648,28 @@ namespace cmpl
     }
 
     /**
+     * check whether the distance for a strict comparison is large enough in relation to the big-M used together with it, and give a warning if not
+     * (solvers accept values of binary variables with a deviation of about 1e-6, multiplied with big-M this can hide the distance)
+     * @param modp      intepreter module calling the extension
+     * @param se        syntax element
+     * @param dist      distance for strict comparison
+     * @param bigM      big-M
+     */
+    void LinearLogCon::checkStrictDist(Interpreter *modp, unsigned se, const CmplVal& dist, const CmplVal& bigM)
+    {
+        realType d = ::fabs(dist.numAsReal());
+        realType m = ::fabs(bigM.numAsReal());
+
+        // the warning about missing bounds includes this problem
+        if (d <= 1e-6 * m * (1 + 1e-6) && !_warnedBigM && !_warnedStrict.exchange(true)) {
+            ostringstream ostr;
+            ostr << "distance " << d << " for a strict comparison (>, <, <> or negated) is too small for big-M = " << m << ", the solution can violate the comparison; please specify tighter bounds for the variables or a larger distance with -strict-dist (at least about 1e-5 * big-M)";
+            modp->ctrl()->errHandler().error(ERROR_LVL_WARN, ostr.str().c_str(), modp->syntaxElement(se)->loc());
+        }
+    }
+
+
+    /**
      * linearization of negated comparison formula
      * @param modp      intepreter module calling the extension
      * @param om		optimization model
@@ -681,7 +705,9 @@ namespace cmpl
                 negateNumber(dist);
             OperationBase::plus(modp->baseExecCtx(), &nrhs, oc->syntaxElem(), &rhs, &dist);
 
-            res.set(TP_FORMULA, new ValFormulaCompareOp(oc->syntaxElem(), &lhs, &nrhs, !ge, ge, false, fc->autogen()));
+            ValFormulaCompareOp *fr = new ValFormulaCompareOp(oc->syntaxElem(), &lhs, &nrhs, !ge, ge, false, fc->autogen());
+            fr->setStrictDist(::fabs(dist.numAsReal()));
+            res.set(TP_FORMULA, fr);
             return true;
         }
     }
@@ -1040,7 +1066,7 @@ namespace cmpl
     int LinearLogCon::linearizeCondToBin(Interpreter *modp, OptModel *om, OptCon *oc, CmplVal& frm, bool oneg, bool alsoNeg, bool fixVar, CmplVal& res, CmplVal& res2, bool &negres)
     {
         // check for special cases
-        if ((frm.t == TP_BIN && !fixVar) || (frm.t == TP_OPT_VAR && frm.optVar()->binVar())) {
+        if ((frm.t == TP_BIN && !fixVar) || (frm.t == TP_OPT_VAR && frm.optVar()->logicVar())) {
             res.copyFrom(frm);
             negres = oneg;
             return (frm.t == TP_OPT_VAR ? 1 : 0);
@@ -1486,6 +1512,11 @@ namespace cmpl
                 // (cmpLb == 0 ? (lhs - lb(lhs)) : (ub(lhs) - lhs)) >= dist * bvar;
                 CmplValAuto dist;
                 strictDistance(om, *lhsv, *rhsv, (cmpLb == 0), dist);
+                if (ub && ub.t != TP_INFINITE && lb && lb.t != TP_INFINITE) {
+                    CmplVal rng(ub);
+                    rng.numAdd(lb, true);
+                    checkStrictDist(modp, se, dist, rng);
+                }
 
                 CmplValAuto nrhs(TP_FORMULA, new ValFormulaVarOp(se, bvar1.optVar(), dist));
                 CmplValAuto nc(TP_FORMULA, new ValFormulaCompareOp(se, &nlhsb, &nrhs, true, false, false, true));
@@ -1554,7 +1585,9 @@ namespace cmpl
 
                     CmplValAuto fact;
                     strictDistance(om, *lhsv, *rhsv, (side == 0), fact);
+                    CmplVal dist(fact);
                     fact.numAdd(rng);
+                    checkStrictDist(modp, se, dist, fact);
 
                     CmplValAuto facbvar(TP_FORMULA, new ValFormulaVarOp(se, bvar.optVar(), fact));
                     CmplValAuto nlhs;
