@@ -433,6 +433,45 @@ def scip_read_conda(version):
     return files, origin, licenses
 
 
+def scip_single_libs(dest):
+    """macOS: jede Bibliothek von SCIP nur einmal und ohne Symlinks, denn ein Wheel kennt keine und enthielte statt
+    dessen Kopien (OpenBLAS vierfach). Die Datei bekommt den Namen, unter dem sie geladen wird. Bei mehreren Namen
+    (libblas, liblapack) wird der Verweis in den ladenden Dateien geaendert."""
+    lib = (dest / "lib").resolve()
+    names = {}                                           # Bibliothek -> alle ihre Namen
+    for f in sorted(lib.iterdir()):
+        names.setdefault(f.resolve(), set()).add(f.name)
+    loads = {}                                           # Name -> (ladende Datei, Verweis darin)
+    for f in [dest.resolve() / "bin/scip", *names]:
+        for line in run(["otool", "-L", f], capture=True).splitlines()[1:]:
+            ref = line.strip().split(" (")[0]
+            if ref.startswith("@"):
+                loads.setdefault(ref.split("/")[-1], []).append((f, ref))
+
+    changed, keep = set(), {}
+    for real, known in names.items():
+        # otool -L nennt auch den eigenen Namen der Bibliothek
+        used = sorted(n for n in known if any(f != real for f, _ in loads.get(n, [])))
+        if used:
+            keep[real] = used[0]
+        else:                                            # erst zur Laufzeit geladen (Teile von TBB), unter dem eigenen Namen
+            own = run(["otool", "-D", real], capture=True).split()[-1].split("/")[-1]
+            keep[real] = own if own in known else real.name
+        for name in used[1:]:
+            for f, ref in loads[name]:
+                if f != real:
+                    # nicht @rpath/...: derselbe Verweis zweimal in einer Datei waere fehlerhaft
+                    folder = "@loader_path" if f.parent == real.parent else "@loader_path/../lib"
+                    run(["install_name_tool", "-change", ref, f"{folder}/{keep[real]}", f], capture=True)
+                    changed.add(f)
+    for f in sorted(changed):                            # die Aenderung macht die Signatur ungueltig
+        codesign_file(["--force"], "-", f)
+    for real, known in names.items():
+        for name in known - {real.name}:
+            (lib / name).unlink()
+        real.rename(lib / keep[real])
+
+
 def fetch_scip(t, work, args):
     """Liefert das Verzeichnis mit bin/scip(.exe), den benoetigten Bibliotheken und den Lizenzen. Die Aufteilung
     des Pakets bleibt, weil scip seine Bibliotheken relativ zum Programm sucht (../lib, ../lib64, Windows: bin)."""
@@ -492,6 +531,8 @@ def fetch_scip(t, work, args):
         copy_vc_runtime(dest / "bin", "SCIP")
     else:
         make_executable(dest / exe)
+    if t.is_mac:
+        scip_single_libs(dest)
     notice = (RESOURCES / "scip-NOTICE.txt").read_text()
     if conda:
         a = "unchanged, from the binary package of the release:\n\n    https://github.com/scipopt/scip/releases/tag/v@VERSION@\n"
@@ -504,7 +545,8 @@ def fetch_scip(t, work, args):
                                     f"    {u}\n" for u in urls if u.split("/")[-1].rsplit("-", 2)[0] in used)) \
             .replace("tgz at the address above", "tgz of the release at https://github.com/scipopt/scip/releases")
     (dest / "NOTICE.txt").write_text(notice.replace("@VERSION@", version))
-    print(f"    {exe} mit {len(needed)} Bibliotheken")
+    count = len(list((dest / "lib").iterdir())) if t.is_mac else len(needed)
+    print(f"    {exe} mit {count} Bibliotheken")
     return dest
 
 
