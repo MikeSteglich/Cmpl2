@@ -791,7 +791,8 @@ def codesign_all(stage, identity):
 def notarize(path, profile):
     """Schickt path (.zip, .dmg) an den Notarisierungsdienst von Apple und wartet auf das Ergebnis."""
     log(f"Notarisieren: {path.name} (Profil {profile})")
-    out = run(["xcrun", "notarytool", "submit", path, "--keychain-profile", profile, "--wait"], capture=True)
+    out = run(["xcrun", "notarytool", "submit", path, "--keychain-profile", profile, "--wait",
+               "--timeout", "25m"], capture=True)   # sonst wartet es unbegrenzt, wenn der Dienst nicht antwortet
     print("    " + "\n    ".join(out.strip().splitlines()[-4:]))
     if not re.search(r"status:\s*Accepted", out):
         m = re.search(r"id:\s*([0-9a-f-]{36})", out)
