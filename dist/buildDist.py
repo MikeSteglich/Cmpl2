@@ -3,8 +3,8 @@
 # Baut fuer das Betriebssystem, auf dem das Skript laeuft (Windows, Linux oder
 # macOS), die drei Produkte von CMPL:
 #
-#   CmplStudio-<os>-<arch>   die IDE Cmpl Studio, CMPL und die Solver darin
-#   Cmpl-<os>-<arch>         CMPL fuer die Kommandozeile mit HiGHS und SCIP
+#   CmplStudio-<os>-<arch>   die IDE Cmpl Studio, CMPL und die Solver darin (macOS .dmg, sonst .zip)
+#   Cmpl-<os>-<arch>         CMPL fuer die Kommandozeile mit HiGHS und SCIP (.zip)
 #   pycmpl-<version>-...whl  pyCmpl fuer pip, CMPL und die Solver darin (--wheel)
 #
 # Ablauf:
@@ -705,6 +705,14 @@ def add_docs(dest):
         shutil.copy2(CMPLDIR / f, dest / f)
 
 
+def add_ide_licenses(licenses, args):
+    licenses.mkdir(exist_ok=True)
+    for f in ("LICENSE", "AUTHORS"):
+        shutil.copy2(CMPLDIR / f, licenses / f"{f}-CMPL")
+    if (Path(args.ide_src) / "LICENSE").exists():
+        shutil.copy2(Path(args.ide_src) / "LICENSE", licenses / f"LICENSE-{IDE_NAME.replace(' ', '-')}")
+
+
 def copy_vc_runtime(dest, what):
     sysdir = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
     for dll in VC_RUNTIME:
@@ -842,6 +850,36 @@ def make_dmg(source, dmg, volname, identity, work):
     return dmg
 
 
+def assemble_ide(t, stage, cmpl_bin, highs, scip, manual, ide, args):
+    """Windows, Linux: oben liegt sichtbar das Programm zum Oeffnen, CMPL im Ordner cmpl neben dem Programm der IDE.
+    Windows verlangt dessen DLLs direkt neben dem Programm, deshalb liegt es dort im Ordner app, und oben startet es
+    ein kleines Programm (CmplIde/windows/starter)."""
+    app = stage / "app" if t.is_win else stage
+    copy_tree(ide, app)
+    # CMake erlaubt im Namen des Programms kein Leerzeichen, deshalb erst hier umbenennen;
+    # Flutter sucht data/ und lib/ neben dem Programm, unabhaengig von dessen Namen
+    name = IDE_NAME + t.exe
+    program = app / ("cmpl_ide" + t.exe)
+    if program.exists():
+        program.rename(app / name)
+    elif not (app / name).exists():
+        raise BuildError(f"Programm der IDE nicht gefunden: {program}")
+    if t.is_win:
+        copy_vc_runtime(app, "IDE")
+        starter = app / "starter" / name
+        if not starter.exists():
+            raise BuildError(f"Startprogramm nicht gefunden: {starter}")
+        if b"vcruntime" in starter.read_bytes().lower():
+            raise BuildError("Das Startprogramm braucht die VC++ Runtime, die oben im Paket nicht liegt")
+        starter.rename(stage / name)
+        shutil.rmtree(app / "starter")
+    assemble_runtime(t, app / "cmpl", cmpl_bin, highs, scip, manual)
+    add_ide_licenses(stage / "licenses", args)
+    (stage / "README.txt").write_text((RESOURCES / f"studio-README.{t.os}.txt").read_text(encoding="utf-8"),
+                                      encoding="utf-8", newline="\r\n" if t.is_win else "\n")
+    return app / "cmpl"
+
+
 def assemble(t, stage, cmpl_bin, highs, scip, manual, ide, args):
     log(f"{IDE_NAME if ide else 'CMPL'} zusammenstellen: {stage}")
     if stage.exists():
@@ -860,37 +898,20 @@ def assemble(t, stage, cmpl_bin, highs, scip, manual, ide, args):
                 shutil.rmtree(runtime)
             assemble_runtime(t, runtime, cmpl_bin, highs, scip, manual)
             # im .dmg liegt nur die App
-            licenses = app / "Contents/Resources/licenses"
-            licenses.mkdir(exist_ok=True)
-            for f in ("LICENSE", "AUTHORS"):
-                shutil.copy2(CMPLDIR / f, licenses / f"{f}-CMPL")
-            if (Path(args.ide_src) / "LICENSE").exists():
-                shutil.copy2(Path(args.ide_src) / "LICENSE", licenses / f"LICENSE-{IDE_NAME.replace(' ', '-')}")
+            add_ide_licenses(app / "Contents/Resources/licenses", args)
             codesign_app(app, args)
             runtime_root = runtime
         else:
             assemble_runtime(t, stage, cmpl_bin, highs, scip, manual)
             runtime_root = stage
+    elif ide:
+        runtime_root = assemble_ide(t, stage, cmpl_bin, highs, scip, manual, ide, args)
     else:
-        # Windows/Linux: die IDE sucht cmpl(.bat) im Verzeichnis ueber ihrem Programm
         assemble_runtime(t, stage, cmpl_bin, highs, scip, manual)
         runtime_root = stage
-        if ide:
-            ide_dir = stage / IDE_NAME
-            copy_tree(ide, ide_dir)
-            # CMake erlaubt im Namen des Programms kein Leerzeichen, deshalb erst hier umbenennen;
-            # Flutter sucht data/ und lib/ neben dem Programm, unabhaengig von dessen Namen
-            program = ide_dir / ("cmpl_ide" + t.exe)
-            if program.exists():
-                program.rename(ide_dir / (IDE_NAME + t.exe))
-            elif not (ide_dir / (IDE_NAME + t.exe)).exists():
-                raise BuildError(f"Programm der IDE nicht gefunden: {program}")
-            if t.is_win:
-                copy_vc_runtime(ide_dir, "IDE")
 
-    add_docs(stage)
-    if ide and (Path(args.ide_src) / "LICENSE").exists():
-        shutil.copy2(Path(args.ide_src) / "LICENSE", stage / f"LICENSE-{IDE_NAME.replace(' ', '-')}")
+    if not ide:
+        add_docs(stage)
     for junk in list(stage.rglob(".DS_Store")) + list(stage.rglob("__pycache__")):
         shutil.rmtree(junk) if junk.is_dir() else junk.unlink()
     return runtime_root
@@ -946,38 +967,44 @@ def smoke_test(t, runtime_root, work, scip):
 
 
 def pack(t, stage, name, args):
+    """Cmpl Studio fuer macOS als .dmg, alles andere als .zip"""
     outdir = DISTDIR / "out"
     outdir.mkdir(exist_ok=True)
-    log("Archiv packen")
-    archives = []
-    if t.is_linux:
-        archive = outdir / f"{name}.tar.gz"
-        with tarfile.open(archive, "w:gz") as tf:
-            tf.add(stage, arcname=stage.name)
-        archives.append(archive)
+    log("Paket packen")
+    app = stage / f"{IDE_NAME}.app"
+    if t.is_mac and app.exists():
+        archive = make_dmg(app, outdir / f"{name}.dmg", IDE_NAME, signing_identity(args), DISTDIR / "build" / str(t))
+        if args.notarize:
+            notarize(archive, args.notarize)
+            staple(archive)
     elif t.is_mac:
         # ditto erhaelt Rechte, Symlinks und Signaturen; an ein Zip laesst sich kein Ticket
         # heften, Gatekeeper prueft dann online
         archive = outdir / f"{name}.zip"
-        if archive.exists():
-            archive.unlink()
+        archive.unlink(missing_ok=True)
         run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", stage, archive])
-        archives.append(archive)
-        app = stage / f"{IDE_NAME}.app"
-        if app.exists() and args.dmg:
-            dmg = make_dmg(app, outdir / f"{name}.dmg", IDE_NAME, signing_identity(args),
-                           DISTDIR / "build" / str(t))
-            if args.notarize:
-                notarize(dmg, args.notarize)
-                staple(dmg)
-            archives.append(dmg)
-        elif args.notarize:
+        if args.notarize:
             notarize(archive, args.notarize)
     else:
-        archives.append(Path(shutil.make_archive(str(outdir / name), "zip", stage.parent, stage.name)))
-    for a in archives:
-        print(f"    {a}  ({a.stat().st_size / 1e6:.1f} MB)")
-    return archives
+        # make_archive erhaelt die Ausfuehrungsrechte, legt aber statt eines Symlinks eine Kopie an
+        links = [str(f.relative_to(stage)) for f in stage.rglob("*") if f.is_symlink()]
+        if links:
+            raise BuildError(f"Symlinks im Paket: {', '.join(links)}")
+        archive = Path(shutil.make_archive(str(outdir / name), "zip", stage.parent, stage.name))
+        if t.is_linux:
+            check_zip_modes(archive, stage)
+    print(f"    {archive}  ({archive.stat().st_size / 1e6:.1f} MB)")
+    return archive
+
+
+def check_zip_modes(archive, stage):
+    """Linux: jedes Programm ist auch im Zip ausfuehrbar"""
+    with zipfile.ZipFile(archive) as z:
+        modes = {i.filename: i.external_attr >> 16 for i in z.infolist()}
+    for f in stage.rglob("*"):
+        name = f.relative_to(stage.parent).as_posix()
+        if f.is_file() and modes[name] & 0o777 != f.stat().st_mode & 0o777:
+            raise BuildError(f"Rechte im Zip falsch: {name}")
 
 
 # ---------------------------------------------------------------- main
@@ -1026,17 +1053,17 @@ def main():
     ap.add_argument("--sign", metavar="IDENTITY",
                     help="macOS: Signatur-Identitaet, z.B. 'Developer ID Application: ...' (Default: "
                          "$CMPL_CODESIGN_IDENTITY; die App wird sonst ad hoc signiert, ohne App wird nicht signiert)")
-    ap.add_argument("--dmg", action="store_true", help="macOS: Cmpl Studio zusaetzlich als .dmg (signiert mit --sign)")
+    # frueher: zusaetzlich als .dmg, das ist jetzt immer so
+    ap.add_argument("--dmg", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--notarize", metavar="PROFILE",
                     help="macOS: App, .dmg und das Paket CMPL mit notarytool notarisieren und die Tickets anheften "
-                         "(Keychain-Profil von notarytool store-credentials, braucht --sign, setzt --dmg)")
+                         "(Keychain-Profil von notarytool store-credentials, braucht --sign)")
     ap.add_argument("--no-test", action="store_true", help="Test-Modell nicht loesen")
     ap.add_argument("--no-archive", action="store_true", help="nur die Verzeichnisse in dist/build anlegen")
     args = ap.parse_args()
     if args.notarize:
         if not signing_identity(args) or signing_identity(args) == "-":
             ap.error("--notarize braucht --sign (Developer ID)")
-        args.dmg = True
     if args.no_ide and args.no_cmpl:
         ap.error("--no-ide und --no-cmpl schliessen sich aus")
     if args.wheel and (args.no_cmpl or args.core):

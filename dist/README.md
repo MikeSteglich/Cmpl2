@@ -4,8 +4,8 @@
 
 | Produkt | Datei in `dist/out/` | |
 |---|---|---|
-| Cmpl Studio | `CmplStudio-<os>-<arch>.zip`, Linux `.tar.gz`, macOS `.dmg` | die IDE mit CMPL darin |
-| CMPL | `Cmpl-<os>-<arch>.zip`, Linux `.tar.gz` | Kommandozeile |
+| Cmpl Studio | `CmplStudio-<os>-<arch>.zip`, macOS `.dmg` | die IDE mit CMPL darin |
+| CMPL | `Cmpl-<os>-<arch>.zip` | Kommandozeile |
 | pyCMPL | `pycmpl-<version>-py3-none-<plattform>.whl` | mit `--wheel`, fuer `pip` |
 
 `<os>-<arch>` ist `windows-x86_64`, `linux-x86_64`, `macos-arm64` oder `macos-x86_64`. Die Namen enthalten keine Version, damit Links auf das neueste Release gueltig bleiben (nur beim Wheel verlangt `pip` sie). Ausgepackt liegen die Pakete unter `dist/build/<os>-<arch>/CmplStudio/` und `…/Cmpl/`.
@@ -42,8 +42,26 @@ Der **Kern** (`--core`) ist fuer Anwendungen gedacht, die pyCmpl mit `CMPLHOME` 
 
 ## Inhalt der Pakete
 
+Cmpl Studio, oben liegt nur, was der Nutzer braucht:
+
 ```
-Cmpl/                          CMPL; CmplStudio/ unter Windows und Linux ebenso, dazu Cmpl Studio/
+macOS (.dmg)              Windows (.zip)               Linux (.zip)
+Cmpl Studio.app           CmplStudio/                  CmplStudio/
+Applications (Verweis)      Cmpl Studio.exe              Cmpl Studio
+                            README.txt                   README.txt
+                            licenses/                    licenses/
+                            app/                         cmpl/        CMPL, siehe unten
+                              Cmpl Studio.exe, *.dll     data/ lib/   Flutter
+                              data/        Flutter
+                              cmpl/        CMPL
+```
+
+Unter Windows muessen die DLLs von Flutter neben dem Programm liegen. Deshalb liegt es im Ordner `app`, und `Cmpl Studio.exe` oben ist ein kleines Startprogramm (`windows/starter` im Projekt CmplIde). Es reicht seine Argumente weiter und sagt Bescheid, wenn das Zip nicht ausgepackt wurde.
+
+CMPL:
+
+```
+Cmpl/                          in Cmpl Studio ebenso als cmpl/, ohne die letzte Zeile
   cmpl | cmpl.bat              Startskript (setzt CMPLHOME)
   bin/
     cmpl[.exe]                 statisch gelinkt (libstdc++/libgcc bzw. -static unter MinGW)
@@ -52,17 +70,17 @@ Cmpl/                          CMPL; CmplStudio/ unter Windows und Linux ebenso,
   Thirdparty/Highs/            highs[.exe] + Lizenz (MIT)
   Thirdparty/Scip/             bin/scip[.exe], Bibliotheken, NOTICE.txt und licenses/
                                (Windows: inkl. VC++-Runtime-DLLs)
-  Cmpl Studio/                 nur in CmplStudio/: Cmpl Studio[.exe] mit Flutter-Bibliotheken
-                               (Windows: inkl. VC++-Runtime-DLLs)
   doc/                         Handbuch von CMPL (HTML)
   README.md LICENSE AUTHORS
 ```
+
+Die Zips fuer Linux enthalten die Ausfuehrungsrechte, das Skript prueft das. Symlinks duerfen in den Paketen fuer Windows und Linux nicht vorkommen.
 
 cmpl liest und schreibt Excel-Dateien selbst und loest mit `-onServer` (Standardserver) oder `-url https://<server>` auf einem CMPL-Server, Python wird fuer beides nicht gebraucht. Fuer den Server ruft cmpl das Programm `curl` auf, das zu macOS und Windows gehoert und auf Linux-Systemen meist installiert ist. Den API-Key nimmt cmpl aus der Umgebungsvariablen `CMPL_API_KEY` oder aus der Datei `~/.cmpl3/servers`, in der ihn `cmpl -url https://<server> -save-key` ablegt. Der erste so gespeicherte Server ist der Standardserver, `cmpl -url https://<server> -default-server` aendert ihn. Der CMPL-Server ist ein eigenes Projekt und nicht Teil der Pakete.
 
 `cmpl -v` zeigt hinter der Versionsnummer den Commit, aus dem es gebaut ist, z.B. `3.0.0 (6ef5ea8)`, mit `+` bei geaenderten Quellen. Vor dem Senden eines Modells prueft cmpl, ob es zum Server passt: `CMPL_MIN_SERVER_VERSION` in `src/Control/MainControl.hh` ist die aelteste cmpl-Version, mit der es auf einem Server zurechtkommt, und der Server nennt die aelteste cmpl-Version, die er annimmt. Beide Werte steigen nur bei unvertraeglichen Aenderungen (siehe `docs/api.md` im Projekt CmplServer), sie wirken nur, wenn dabei auch `CMPL_VERSION` steigt.
 
-Die IDE sucht `cmpl` bzw. `cmpl.bat` im Verzeichnis ueber ihrem Programm, also in `CmplStudio/`.
+Die IDE sucht CMPL im Ordner `cmpl` neben ihrem Programm.
 
 Das Startskript `cmpl` funktioniert unter Linux und macOS auch ueber einen Symlink, z.B. `/usr/local/bin/cmpl`.
 
@@ -83,7 +101,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
   3. Das Zip von CMPL wird ebenfalls notarisiert.
   4. Bei einer Ablehnung zeigt das Tool das Protokoll von `notarytool log`.
 - **Zip:** Ein Zip bekommt kein Ticket, Gatekeeper prüft dann online.
-- **`--dmg` ohne `--notarize`:** baut nur das Image von Cmpl Studio.
+- **Ohne `--notarize`:** Cmpl Studio kommt ebenfalls als `.dmg`, aber ohne Ticket.
 
 ## Quellen und Optionen
 
