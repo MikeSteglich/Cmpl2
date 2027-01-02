@@ -4,11 +4,11 @@
 
 | Produkt | Datei in `dist/out/` | |
 |---|---|---|
-| Cmpl Studio | `CmplStudio-<os>-<arch>.zip`, macOS `.dmg` | die IDE mit CMPL darin |
-| CMPL | `Cmpl-<os>-<arch>.zip` | Kommandozeile |
+| Cmpl Studio | `CmplStudio-<version>-<os>-<arch>.zip`, macOS `.dmg` | die IDE mit CMPL darin |
+| CMPL | `Cmpl-<version>-<os>-<arch>.zip` | Kommandozeile |
 | pyCMPL | `pycmpl-<version>-py3-none-<plattform>.whl` | mit `--wheel`, fuer `pip` |
 
-`<os>-<arch>` ist `windows-x86_64`, `linux-x86_64`, `macos-arm64` oder `macos-x86_64`. Die Namen enthalten keine Version, damit Links auf das neueste Release gueltig bleiben (nur beim Wheel verlangt `pip` sie). Ausgepackt liegen die Pakete unter `dist/build/<os>-<arch>/CmplStudio/` und `…/Cmpl/`.
+`<os>-<arch>` ist `windows-x86_64`, `linux-x86_64`, `macos-arm64` oder `macos-x86_64`. Die Webseite liest die Version aus den Dateinamen. Ausgepackt liegen die Pakete unter `dist/build/<os>-<arch>/CmplStudio/` und `…/Cmpl/`.
 
 1. **cmpl** aus `src/` kompilieren (in einer Kopie unter `dist/build/`, der Arbeitsstand mit `bin/cmpl` bleibt unberuehrt)
 2. **HiGHS** als statisches Binary vom [HiGHS-Release](https://github.com/ERGO-Code/HiGHS/releases) laden (Cache in `dist/cache/`)
@@ -97,7 +97,7 @@ python3 dist/buildDist.py --sign "Developer ID Application: ... (TEAMID)" --nota
 - **Signieren von CMPL** (auch mit `--no-ide`, `--core`): Signiert wird nur mit `--sign`. Dann bekommt jede Mach-O-Datei eine Signatur (cmpl, highs, scip und ihre `*.so` und `*.dylib`), mit Hardened Runtime, Zeitstempel und `resources/entitlements.plist`. Der Test läuft danach mit den signierten Dateien.
 - **`--notarize`:**
   1. Die App wird notarisiert und bekommt das Ticket angeheftet (`stapler staple`), so läuft sie auch nach dem Kopieren aus dem `.dmg` ohne Netz.
-  2. Danach entsteht `CmplStudio-macos-….dmg` mit der App und einem Verweis auf `/Applications` zum Hineinziehen, die Lizenzen liegen in der App. Es wird signiert, notarisiert und bekommt ebenfalls das Ticket.
+  2. Danach entsteht `CmplStudio-…-macos-….dmg` mit der App und einem Verweis auf `/Applications` zum Hineinziehen, die Lizenzen liegen in der App. Es wird signiert, notarisiert und bekommt ebenfalls das Ticket.
   3. Das Zip von CMPL wird ebenfalls notarisiert.
   4. Bei einer Ablehnung zeigt das Tool das Protokoll von `notarytool log`.
 - **Zip:** Ein Zip bekommt kein Ticket, Gatekeeper prüft dann online.

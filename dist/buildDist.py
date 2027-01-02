@@ -3,9 +3,9 @@
 # Baut fuer das Betriebssystem, auf dem das Skript laeuft (Windows, Linux oder
 # macOS), die drei Produkte von CMPL:
 #
-#   CmplStudio-<os>-<arch>   die IDE Cmpl Studio, CMPL und die Solver darin (macOS .dmg, sonst .zip)
-#   Cmpl-<os>-<arch>         CMPL fuer die Kommandozeile mit HiGHS und SCIP (.zip)
-#   pycmpl-<version>-...whl  pyCmpl fuer pip, CMPL und die Solver darin (--wheel)
+#   CmplStudio-<version>-<os>-<arch>   die IDE Cmpl Studio, CMPL und die Solver darin (macOS .dmg, sonst .zip)
+#   Cmpl-<version>-<os>-<arch>         CMPL fuer die Kommandozeile mit HiGHS und SCIP (.zip)
+#   pycmpl-<version>-...whl            pyCmpl fuer pip, CMPL und die Solver darin (--wheel)
 #
 # Ablauf:
 #
@@ -1138,7 +1138,7 @@ def main():
     scip = None if args.no_scip else fetch_scip(t, work, args)
     manual = build_manual(work, args)
 
-    # Namen ohne Version, damit Links auf das neueste Release gueltig bleiben
+    # die Webseite liest die Version aus den Dateinamen im Ordner /download/
     if not args.no_cmpl:
         stage = Path(args.stage).resolve() if args.stage else work / "Cmpl"
         root = assemble(t, stage, cmpl_bin, highs, scip, manual, None, args)
@@ -1147,7 +1147,7 @@ def main():
         if not args.no_test:
             smoke_test(t, root, work, scip)
         if not args.no_archive:
-            pack(t, stage, f"Cmpl-{t}", args)
+            pack(t, stage, f"Cmpl-{version}-{t}", args)
         if args.wheel:
             build_wheel(t, pycmpl_source(work, args), stage, work)
         log(f"Fertig: {stage}")
@@ -1164,7 +1164,7 @@ def main():
             if args.notarize:
                 notarize_app(stage / ide.name, work, args.notarize)
         if not args.no_archive:
-            pack(t, stage, f"CmplStudio-{t}", args)
+            pack(t, stage, f"CmplStudio-{ide_version(args)}-{t}", args)
         log(f"Fertig: {stage}")
 
 
