@@ -15,7 +15,7 @@ These programs belong to CMPL:
 - **pyCMPL**, the application programming interface for Python. It has [its own manual](https://github.com/MikeSteglich/pyCmpl/blob/devCmpl3/doc/manual/README.md).
 - **CmplServer**, a server on which models can be solved remotely, see [CMPL server](14-server.md)
 
-CMPL and pyCMPL are open-source software under the GPL version 3. Cmpl Studio and CmplServer are licensed under the AGPL version 3.
+CMPL is open-source software under the GPL version 3, pyCMPL under the LGPL version 3. Cmpl Studio and CmplServer are licensed under the AGPL version 3.
 
 This manual describes CMPL 3. [Changes from CMPL 2](c-changes.md) lists the differences from the previous version.
 
